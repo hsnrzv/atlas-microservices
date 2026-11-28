@@ -1,5 +1,7 @@
 package dev.myatlas.profile;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.media.Schema.RequiredMode;
 import jakarta.validation.Valid;
@@ -11,6 +13,7 @@ public record PersonalContext(@Schema(requiredMode = RequiredMode.REQUIRED, null
 
 	public static final PersonalContext EMPTY = new PersonalContext(null, null, null);
 
+	@JsonIgnore
 	public boolean isEmpty() {
 		return height == null && weight == null && relationshipStatus == null;
 	}

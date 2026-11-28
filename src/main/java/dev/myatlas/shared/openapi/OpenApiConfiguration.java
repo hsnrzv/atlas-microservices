@@ -3,6 +3,7 @@ package dev.myatlas.shared.openapi;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
@@ -12,6 +13,7 @@ import io.swagger.v3.oas.models.info.License;
 import io.swagger.v3.oas.models.media.ArraySchema;
 import io.swagger.v3.oas.models.media.Content;
 import io.swagger.v3.oas.models.media.IntegerSchema;
+import io.swagger.v3.oas.models.media.JsonSchema;
 import io.swagger.v3.oas.models.media.MediaType;
 import io.swagger.v3.oas.models.media.ObjectSchema;
 import io.swagger.v3.oas.models.media.Schema;
@@ -86,6 +88,46 @@ class OpenApiConfiguration {
 				add(responses, "500", "Unexpected error (INTERNAL_ERROR, with traceId)");
 			}));
 		};
+	}
+
+	/**
+	 * springdoc renders a nullable reference as {@code $ref} next to {@code type: "null"}, which OpenAPI 3.1 reads
+	 * as "both at once"; rewrites it to {@code anyOf: [{$ref}, {type: "null"}]} so generated clients get
+	 * {@code T | null}.
+	 */
+	@Bean
+	OpenApiCustomizer nullableReferences() {
+		return openApi -> {
+			if (openApi.getComponents() == null || openApi.getComponents().getSchemas() == null) {
+				return;
+			}
+			openApi.getComponents().getSchemas().values().forEach(OpenApiConfiguration::rewriteNullableReferences);
+		};
+	}
+
+	@SuppressWarnings({ "rawtypes", "unchecked" })
+	static void rewriteNullableReferences(Schema<?> schema) {
+		Map<String, Schema> properties = schema.getProperties();
+		if (properties == null) {
+			return;
+		}
+		properties.replaceAll((name, property) -> isNullableReference(property) ? nullableReference(property)
+				: property);
+	}
+
+	static boolean isNullableReference(Schema<?> schema) {
+		if (schema.get$ref() == null) {
+			return false;
+		}
+		return "null".equals(schema.getType()) || (schema.getTypes() != null && schema.getTypes().contains("null"))
+				|| Boolean.TRUE.equals(schema.getNullable());
+	}
+
+	@SuppressWarnings("rawtypes")
+	static Schema<?> nullableReference(Schema<?> schema) {
+		Schema<?> reference = new JsonSchema().$ref(schema.get$ref());
+		Schema<?> nullType = new JsonSchema().types(Set.of("null"));
+		return new JsonSchema().anyOf(List.<Schema>of(reference, nullType)).description(schema.getDescription());
 	}
 
 	private static boolean hasHeader(Operation operation, String name) {
