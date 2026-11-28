@@ -8,7 +8,7 @@ import com.jayway.jsonpath.JsonPath;
 import dev.myatlas.ApiIntegrationTest;
 
 /** Helpers for the goals API tests. */
-abstract class GoalApiTest extends ApiIntegrationTest {
+public abstract class GoalApiTest extends ApiIntegrationTest {
 
 	protected String createGoal(String body) {
 		return read(post("/api/v1/goals").body(body).exchange().expectStatus().isCreated()).read("$.id");
@@ -24,6 +24,11 @@ abstract class GoalApiTest extends ApiIntegrationTest {
 				{ "parentId": %s, "nodeType": "%s", "title": "%s" }""".formatted(parent, type, title))
 			.exchange()
 			.expectStatus().isCreated()).read("$.id");
+	}
+
+	protected String createNode(String goalId, String body) {
+		return read(post("/api/v1/goals/{g}/nodes", goalId).body(body).exchange().expectStatus().isCreated())
+			.read("$.id");
 	}
 
 	protected DocumentContext getJson(String uri, Object... vars) {

@@ -17,6 +17,7 @@ import dev.myatlas.profile.Height;
 import dev.myatlas.profile.PersonalContext;
 import dev.myatlas.profile.Preferences;
 import dev.myatlas.profile.PreferencesChanged;
+import dev.myatlas.profile.ProfileQueries;
 import dev.myatlas.profile.ProfileOnboarding;
 import dev.myatlas.profile.Weight;
 import dev.myatlas.profile.domain.AppUser;
@@ -35,7 +36,7 @@ import dev.myatlas.shared.web.ETags;
 /** Profile use cases (BE-3.10, BE-3.11). Every confirmed change of the baseline data appends a snapshot (D-7). */
 @Service
 @Transactional
-public class ProfileService implements ProfileOnboarding {
+public class ProfileService implements ProfileOnboarding, ProfileQueries {
 
 	private final AppUserRepository users;
 
@@ -161,6 +162,12 @@ public class ProfileService implements ProfileOnboarding {
 		OwnerId owner = OwnerId.of(user.getId());
 		return new ProfileView(user.getDisplayName(), currentPreferences(owner), currentContext(owner),
 				user.getVersion());
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public Preferences preferences(OwnerId owner) {
+		return currentPreferences(owner);
 	}
 
 	private Preferences currentPreferences(OwnerId owner) {

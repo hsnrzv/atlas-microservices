@@ -1,6 +1,255 @@
 {
   "components" : {
     "schemas" : {
+      "AchievedWaypoint" : {
+        "properties" : {
+          "areaKey" : {
+            "enum" : [ "CAREER", "FINANCE", "HEALTH", "LOVE", "PASSION", "FRIENDSHIP", "FAMILY" ],
+            "type" : [ "string", "null" ]
+          },
+          "completedAt" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "goalId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "nodeId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "progress" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/Progress"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "areaKey", "completedAt", "goalId", "nodeId", "progress", "title" ],
+        "type" : "object"
+      },
+      "Dashboard" : {
+        "properties" : {
+          "activeGoals" : {
+            "items" : {
+              "$ref" : "#/components/schemas/DashboardGoal"
+            },
+            "type" : "array"
+          },
+          "focus" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/DashboardFocus"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "inProgress" : {
+            "items" : {
+              "$ref" : "#/components/schemas/DashboardNodeRef"
+            },
+            "type" : "array"
+          },
+          "lifeBalance" : {
+            "items" : {
+              "$ref" : "#/components/schemas/LifeBalanceEntry"
+            },
+            "type" : "array"
+          },
+          "moneySnapshot" : {
+            "description" : "null until Phase 6",
+            "type" : "null"
+          },
+          "recentAchievements" : {
+            "items" : {
+              "$ref" : "#/components/schemas/RecentAchievement"
+            },
+            "type" : "array"
+          },
+          "summary" : {
+            "$ref" : "#/components/schemas/DashboardSummary"
+          },
+          "timeCapacity" : {
+            "description" : "null until Phase 6",
+            "type" : "null"
+          },
+          "today" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "upcomingDeadlines" : {
+            "items" : {
+              "$ref" : "#/components/schemas/UpcomingDeadline"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "activeGoals", "focus", "inProgress", "lifeBalance", "moneySnapshot", "recentAchievements", "summary", "timeCapacity", "today", "upcomingDeadlines" ],
+        "type" : "object"
+      },
+      "DashboardAvailability" : {
+        "properties" : {
+          "state" : {
+            "enum" : [ "AVAILABLE", "LOCKED", "OVERRIDDEN" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "state" ],
+        "type" : "object"
+      },
+      "DashboardFocus" : {
+        "properties" : {
+          "goalId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "nodeId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "reason" : {
+            "example" : "NEXT_AVAILABLE_NODE",
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "goalId", "nodeId", "reason", "title" ],
+        "type" : "object"
+      },
+      "DashboardGoal" : {
+        "properties" : {
+          "achievedWaypoints" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "keyDates" : {
+            "items" : {
+              "$ref" : "#/components/schemas/KeyDate"
+            },
+            "type" : "array"
+          },
+          "nextNode" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/DashboardNextNode"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "primaryAreaKey" : {
+            "enum" : [ "CAREER", "FINANCE", "HEALTH", "LOVE", "PASSION", "FRIENDSHIP", "FAMILY" ],
+            "type" : [ "string", "null" ]
+          },
+          "progress" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/Progress"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "reward" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/GoalReward"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "targetDate" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/PlannedDate"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "achievedWaypoints", "id", "keyDates", "nextNode", "primaryAreaKey", "progress", "reward", "targetDate", "title" ],
+        "type" : "object"
+      },
+      "DashboardNextNode" : {
+        "properties" : {
+          "availability" : {
+            "$ref" : "#/components/schemas/DashboardAvailability"
+          },
+          "dueDate" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/PlannedDate"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "nodeType" : {
+            "enum" : [ "MILESTONE", "CHECKPOINT", "TASK" ],
+            "type" : "string"
+          },
+          "progress" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/Progress"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "status" : {
+            "enum" : [ "NOT_STARTED", "IN_PROGRESS", "COMPLETED", "SKIPPED", "CANCELLED" ],
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "availability", "dueDate", "id", "nodeType", "progress", "status", "title" ],
+        "type" : "object"
+      },
+      "DashboardNodeRef" : {
+        "properties" : {
+          "goalId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "nodeId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "nodeType" : {
+            "enum" : [ "MILESTONE", "CHECKPOINT", "TASK" ],
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "goalId", "nodeId", "nodeType", "title" ],
+        "type" : "object"
+      },
+      "DashboardSummary" : {
+        "properties" : {
+          "achievedWaypoints" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "activeGoals" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "achievedWaypoints", "activeGoals" ],
+        "type" : "object"
+      },
       "DependencyRequest" : {
         "properties" : {
           "dependentNodeId" : {
@@ -741,6 +990,50 @@
         "type" : "object"
       },
       "JsonNode" : { },
+      "KeyDate" : {
+        "properties" : {
+          "date" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/PlannedDate"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "nodeId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "date", "nodeId", "title" ],
+        "type" : "object"
+      },
+      "LifeBalanceEntry" : {
+        "properties" : {
+          "activeGoals" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "areaKey" : {
+            "enum" : [ "CAREER", "FINANCE", "HEALTH", "LOVE", "PASSION", "FRIENDSHIP", "FAMILY" ],
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "progress" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/Progress"
+            }, {
+              "type" : "null"
+            } ]
+          }
+        },
+        "required" : [ "activeGoals", "areaKey", "label", "progress" ],
+        "type" : "object"
+      },
       "LockOverride" : {
         "properties" : {
           "createdAt" : {
@@ -1334,6 +1627,106 @@
         "required" : [ "goalId", "nodes", "policy", "progress" ],
         "type" : "object"
       },
+      "RecentAchievement" : {
+        "properties" : {
+          "completedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "goalId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "nodeId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "nodeType" : {
+            "enum" : [ "MILESTONE", "CHECKPOINT", "TASK" ],
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "completedAt", "goalId", "nodeId", "nodeType", "title" ],
+        "type" : "object"
+      },
+      "RewardCounts" : {
+        "properties" : {
+          "earned" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "planned" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "redeemed" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "earned", "planned", "redeemed" ],
+        "type" : "object"
+      },
+      "RewardItem" : {
+        "properties" : {
+          "areaKey" : {
+            "enum" : [ "CAREER", "FINANCE", "HEALTH", "LOVE", "PASSION", "FRIENDSHIP", "FAMILY" ],
+            "type" : [ "string", "null" ]
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "earnedAt" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "goalId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "nodeId" : {
+            "format" : "uuid",
+            "type" : [ "string", "null" ]
+          },
+          "redeemedAt" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "sourceTitle" : {
+            "type" : "string"
+          },
+          "status" : {
+            "enum" : [ "PLANNED", "EARNED", "REDEEMED" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "areaKey", "description", "earnedAt", "goalId", "nodeId", "redeemedAt", "sourceTitle", "status" ],
+        "type" : "object"
+      },
+      "RewardOverview" : {
+        "properties" : {
+          "achievedWaypoints" : {
+            "items" : {
+              "$ref" : "#/components/schemas/AchievedWaypoint"
+            },
+            "type" : "array"
+          },
+          "rewards" : {
+            "items" : {
+              "$ref" : "#/components/schemas/RewardItem"
+            },
+            "type" : "array"
+          },
+          "summary" : {
+            "$ref" : "#/components/schemas/RewardCounts"
+          }
+        },
+        "required" : [ "achievedWaypoints", "rewards", "summary" ],
+        "type" : "object"
+      },
       "RewardRequest" : {
         "properties" : {
           "description" : {
@@ -1383,6 +1776,69 @@
         "required" : [ "areaKey", "weight" ],
         "type" : "object"
       },
+      "Timeline" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/TimelineItem"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "items" ],
+        "type" : "object"
+      },
+      "TimelineItem" : {
+        "properties" : {
+          "areaKey" : {
+            "enum" : [ "CAREER", "FINANCE", "HEALTH", "LOVE", "PASSION", "FRIENDSHIP", "FAMILY" ],
+            "type" : [ "string", "null" ]
+          },
+          "date" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/PlannedDate"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "goalId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "goalTitle" : {
+            "type" : "string"
+          },
+          "nodeId" : {
+            "format" : "uuid",
+            "type" : [ "string", "null" ]
+          },
+          "nodeType" : {
+            "enum" : [ "MILESTONE", "CHECKPOINT", "TASK" ],
+            "type" : [ "string", "null" ]
+          },
+          "parentId" : {
+            "format" : "uuid",
+            "type" : [ "string", "null" ]
+          },
+          "progress" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/Progress"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "status" : {
+            "description" : "GoalStatus for goal items, NodeStatus for node items",
+            "enum" : [ "DRAFT", "ACTIVE", "PAUSED", "ARCHIVED", "NOT_STARTED", "IN_PROGRESS", "COMPLETED", "SKIPPED", "CANCELLED" ],
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "areaKey", "date", "goalId", "goalTitle", "nodeId", "nodeType", "parentId", "progress", "status", "title" ],
+        "type" : "object"
+      },
       "UnlockConditionRequest" : {
         "properties" : {
           "unlockCondition" : {
@@ -1391,6 +1847,26 @@
           }
         },
         "required" : [ "unlockCondition" ],
+        "type" : "object"
+      },
+      "UpcomingDeadline" : {
+        "properties" : {
+          "dueDate" : {
+            "$ref" : "#/components/schemas/PlannedDate"
+          },
+          "goalId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "nodeId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "dueDate", "goalId", "nodeId", "title" ],
         "type" : "object"
       },
       "Weight" : {
@@ -1428,6 +1904,66 @@
   },
   "openapi" : "3.1.0",
   "paths" : {
+    "/api/v1/dashboard" : {
+      "get" : {
+        "operationId" : "getDashboard",
+        "parameters" : [ {
+          "description" : "Deadline horizon in days, 1–365",
+          "in" : "query",
+          "name" : "horizonDays",
+          "required" : false,
+          "schema" : {
+            "default" : 30,
+            "format" : "int32",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Dashboard"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Malformed request or validation failed"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Authentication required"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected error (INTERNAL_ERROR, with traceId)"
+          }
+        },
+        "summary" : "The dashboard view model, computed per request",
+        "tags" : [ "Dashboard" ]
+      }
+    },
     "/api/v1/goals" : {
       "get" : {
         "operationId" : "listGoals",
@@ -5936,6 +6472,137 @@
         },
         "summary" : "Replace the profile",
         "tags" : [ "Profile" ]
+      }
+    },
+    "/api/v1/rewards" : {
+      "get" : {
+        "operationId" : "getRewardOverview",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RewardOverview"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Malformed request or validation failed"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Authentication required"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected error (INTERNAL_ERROR, with traceId)"
+          }
+        },
+        "summary" : "The owner's rewards and achieved Waypoints (FQ-16)",
+        "tags" : [ "Timeline and rewards" ]
+      }
+    },
+    "/api/v1/timeline" : {
+      "get" : {
+        "operationId" : "getTimeline",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "from",
+          "required" : false,
+          "schema" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "to",
+          "required" : false,
+          "schema" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "goalId",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "nodeType",
+          "required" : false,
+          "schema" : {
+            "enum" : [ "MILESTONE", "CHECKPOINT", "TASK" ],
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Timeline"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Malformed request or validation failed"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Authentication required"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected error (INTERNAL_ERROR, with traceId)"
+          }
+        },
+        "summary" : "Goals and nodes with their planned dates; from/to filter dated items only (FQ-14)",
+        "tags" : [ "Timeline and rewards" ]
       }
     }
   },
