@@ -31,8 +31,18 @@ All schema changes for the `atlas` PostgreSQL schema live here. Hibernate only *
    of the product (for example the seven Life Dimension keys) and keep it idempotent.
 8. **Test every migration**: `./mvnw verify` applies all migrations to a fresh PostgreSQL 18 container.
 
-## Baseline
+## Applied migrations
 
 | Version | Purpose |
 |---|---|
 | `V1__baseline.sql` | Documents the `atlas` schema conventions. No tables. |
+| `V2__profile_create_app_user.sql` | `profile_app_user` (owner per issuer + subject), `profile_preferences`, `profile_personal_context`. |
+| `V3__profile_create_baseline_snapshot.sql` | `profile_baseline_snapshot`: immutable JSONB snapshots (D-7). |
+| `V4__onboarding_create_progress.sql` | `onboarding_progress` and `onboarding_step` (step keys of DB-2.2). |
+| `V5__ikigai_create_area.sql` | `ikigai_area`: the owner's seven Life Dimensions (label, colour, order, hidden, focused). |
+| `V6__goals_create_goal.sql` | `goal` and `goal_ikigai_area` (primary + secondary Life Dimensions). |
+| `V7__goals_create_node.sql` | `goal_node`: the goal plan tree (stages, waypoints, tasks). |
+| `V8__goals_create_dependency.sql` | `goal_node_dependency` and `goal_lock_override` (FQ-11, FQ-12). |
+| `V9__goals_create_reward_note.sql` | `goal_reward` (goal or node) and `goal_note`. |
+| `V10__goals_create_link_change_log.sql` | `goal_link` (goal links, FQ-15) and `goal_change_log` (history). |
+| `V11__goals_create_idempotency_key.sql` | `goal_idempotency_key`: stored responses for `Idempotency-Key` (API-CONTRACT §8). |

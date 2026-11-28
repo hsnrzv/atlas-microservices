@@ -30,6 +30,16 @@ public final class ETags {
 		}
 	}
 
+	/**
+	 * For actions where {@code If-Match} is optional (API-CONTRACT §3): checks it only when the client sent one.
+	 */
+	public static void checkIfPresent(String ifMatch, long currentVersion) {
+		if (ifMatch != null && !ifMatch.isBlank() && !matches(ifMatch, currentVersion)) {
+			throw new AtlasException(ErrorCode.VERSION_CONFLICT,
+					"The resource was changed in the meantime; reload and retry.", null, of(currentVersion));
+		}
+	}
+
 	static boolean matches(String ifMatch, long currentVersion) {
 		String current = of(currentVersion);
 		for (String tag : ifMatch.split(",")) {

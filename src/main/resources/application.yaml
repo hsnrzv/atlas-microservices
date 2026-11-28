@@ -16,6 +16,8 @@ spring:
       maximum-pool-size: 10
       minimum-idle: 2
       connection-timeout: 10000 # ms
+      # Unqualified table names in JDBC queries resolve to the application schema (search_path).
+      schema: atlas
   jpa:
     open-in-view: false
     hibernate:
