@@ -155,9 +155,14 @@ note text.
 | `profile` | `OwnerRegistered`, `PreferencesChanged` (currency, timezone, week start) | `dashboard` cache invalidation (if any) |
 | `onboarding` | `OnboardingCompleted`, `OnboardingReopened` | (frontend reads state; no backend consumer yet) |
 | `ikigai` | `IkigaiAreasChanged` | `dashboard` (if cached) |
-| `goals` | `GoalCreated`, `GoalUpdated`, `GoalArchived`, `GoalDeleted`, `GoalNodeCompleted`, `GoalNodeReopened`, `GoalDependencyChanged` | `finance` and `capacity` (reference clean-up on archive/delete), `dashboard`, later `ai` audit |
+| `goals` | `GoalCreated`, `GoalUpdated`, `GoalArchived`, `GoalRestored`, `GoalDeleted`, `GoalNodeCompleted`, `GoalNodeReopened`, `GoalDependencyChanged` | `finance` and `capacity` (reference clean-up on archive/delete), `dashboard`, later `ai` audit |
 | `finance` | `FinancialBaselineChanged`, `GoalFinancialImpactChanged` | `dashboard` |
 | `capacity` | `TimeCapacityChanged` | `dashboard` |
+
+Phase 3 status: the `profile` and `goals` events are published (`GoalRestored` was added for the archive/restore
+pair). `OnboardingCompleted`, `OnboardingReopened` and `IkigaiAreasChanged` are not published yet because nothing
+consumes them; they are added together with their first consumer. The dashboard is computed per request and needs
+no events.
 
 Delivery rules:
 

@@ -1,6 +1,7 @@
 # Common configuration for every profile (local, dev, staging, prod) and tests.
 # Environment-specific values come from environment variables, never from this file:
-#   SPRING_PROFILES_ACTIVE, SPRING_DATASOURCE_URL, SPRING_DATASOURCE_USERNAME, SPRING_DATASOURCE_PASSWORD
+#   SPRING_PROFILES_ACTIVE, SPRING_DATASOURCE_URL, SPRING_DATASOURCE_USERNAME, SPRING_DATASOURCE_PASSWORD,
+#   SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI, SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_AUDIENCES
 # See README.md#configuration.
 spring:
   application:
@@ -15,6 +16,8 @@ spring:
       maximum-pool-size: 10
       minimum-idle: 2
       connection-timeout: 10000 # ms
+      # Unqualified table names in JDBC queries resolve to the application schema (search_path).
+      schema: atlas
   jpa:
     open-in-view: false
     hibernate:
@@ -32,6 +35,17 @@ spring:
   mvc:
     problemdetails:
       enabled: true
+  web:
+    # Validation messages and problem titles are English; the frontend localises from `code` (API-CONTRACT §4).
+    locale: en
+    locale-resolver: fixed
+  jackson:
+    deserialization:
+      # Unknown request properties are rejected (400 MALFORMED_REQUEST, field code `Unknown`).
+      fail-on-unknown-properties: true
+  # ADR-0005: spring.security.oauth2.resourceserver.jwt.issuer-uri (OIDC discovery + JWKS) and .audiences (mandatory)
+  # come from the environment only (SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI / _AUDIENCES). Without
+  # them, and without the local identity, the application does not start.
   lifecycle:
     timeout-per-shutdown-phase: 20s
 
@@ -49,6 +63,22 @@ management:
       probes:
         enabled: true
       show-details: never
+
+atlas:
+  security:
+    dev-identity:
+      # Fixed local identity for development without an identity provider; only 'local' and tests (ADR-0005 §6).
+      enabled: false
+
+springdoc:
+  api-docs:
+    # The OpenAPI document is enabled in 'local' and tests; the committed snapshot is docs/api/openapi.json.
+    enabled: false
+  default-produces-media-type: application/json
+  override-with-generic-response: false
+  writer-with-order-by-keys: true
+  writer-with-default-pretty-printer: true
+  paths-to-match: /api/**
 
 logging:
   structured:

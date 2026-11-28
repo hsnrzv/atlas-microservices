@@ -1,12 +1,14 @@
 # API contract draft (atlas-backend)
 
-- Status: **Draft / Proposed** (Phase 0). No business endpoints exist yet. Phase 1 serves only the
-  actuator endpoints listed in [§12](#12-non-api-endpoints-phase-1-implemented).
+- Status: **Phase 3 implemented (2026-11-28).** The endpoints of §9.1–§9.7a exist; the binding contract is the
+  committed OpenAPI snapshot [`docs/api/openapi.json`](../api/openapi.json) ([§11](#11-openapi-generation-implemented-phase-3)).
+  Where the implementation differs from this draft, [§11.1](#111-published-snapshot-phase-3) lists it. §9.7b–§9.10
+  are still planned.
 - Decision record: [ADR-0006](../adr/0006-rest-api-openapi-problem-details.md) (REST + OpenAPI + Problem
   Details). Authentication: [ADR-0005](../adr/0005-authentication-provider-neutral-oidc.md).
 - Source: `project-instruction.md` §3, §5, §7, §11.5–§11.6, §12.4, §13.4.
-- The binding contract will be the generated OpenAPI document (Phase 3). This file explains the
-  conventions and the planned endpoint families. Names may still change during Phase 3 review.
+- The binding contract is the generated OpenAPI document. This file explains the conventions and the endpoint
+  families.
 - Phase 2 alignment with the delivered frontend (2026-11-27): A-1…A-6 resolved, FQ-1…FQ-22 answered; see
   [phase-2-contract-review.md](../implementation/phase-2-contract-review.md). "(FQ-n)" marks a field or rule
   added by that review.
@@ -446,6 +448,8 @@ all counted children `COMPLETED` → `COMPLETED` (earns its reward); any child `
 
 ### 9.7 Timeline / Journey Overview (Phase 5; read model built in Phase 3)
 
+Implemented in Phase 3 (`getTimeline`); Phase 5 adds the visualisations.
+
 `GET /api/v1/timeline?from=2026-01-01&to=2028-12-31&goalId=…&nodeType=MILESTONE`: flat list of dated
 goals/nodes with precision, status, area and parent references for `vis-timeline`/calendar views.
 
@@ -460,6 +464,8 @@ status. Undated items (`date: null`) are always returned for the selected goals;
 only (FQ-14). `progress` is `null` when there is nothing to measure.
 
 ### 9.7a Milestone Awards (Phase 5, FQ-16)
+
+Implemented in Phase 3 (`getRewardOverview`, schema `RewardOverview`).
 
 `GET /api/v1/rewards`: owner-wide read model, unpaginated ([§6](#6-pagination-filtering-sorting)).
 
@@ -540,7 +546,7 @@ cases).
 - Deprecation: mark it in OpenAPI (`deprecated: true`), send `Deprecation`/`Sunset` response headers,
   and record it in this document.
 
-## 11. OpenAPI generation (Proposed, Phase 3)
+## 11. OpenAPI generation (implemented, Phase 3)
 
 - Code-first with springdoc-openapi (`springdoc-openapi-starter-webmvc-api`, Apache-2.0). Spike BE-2.3
   (2026-11-27): **3.2.1** works with Spring Boot 4.2.0 and Jackson 3.1.8 and produces OpenAPI 3.1.0. The
@@ -560,6 +566,45 @@ cases).
 - `/v3/api-docs` is enabled for `local`/`dev` only. There is no Swagger UI in staging/prod.
 - The frontend (`atlas`) generates TypeScript types/client from the published document; drift checks
   live in its CI.
+
+Implemented in BE-3.05 and published in BE-3.82: `OpenApiSnapshotIT` compares `/v3/api-docs` with
+[`docs/api/openapi.json`](../api/openapi.json) (refresh with `./mvnw verify -Dopenapi.update=true`), and
+`backend-ci` uploads the snapshot as the artifact `backend-openapi`. `/v3/api-docs` is enabled in `local` and
+tests (`springdoc.api-docs.enabled`); `dev` can enable it by environment variable.
+
+### 11.1 Published snapshot (Phase 3)
+
+The snapshot (OpenAPI 3.1.0, 34 paths, operation IDs stable) was reviewed on 2026-11-28 against the hand-written
+wire types in `atlas` (`core/data-access/http/api-types.ts`, `core/models`), which F3-5 replaces:
+
+- **Request bodies** match (`GoalCreateRequest`/`GoalPatch`, `NodeCreateRequest`, `DependencyRequest`,
+  `NoteCreateRequest`/`NotePatch`, `RewardRequest`, `OnboardingStepRequest`).
+- **Responses** contain every field the frontend models read. Additional backend fields: `Goal`
+  (`achievedWaypoints`, `archivedAt`, `completedAt`, `manualProgressPercent`, `progressPolicy`), `GoalNode`
+  (`completedAt`, `createdAt`, `effortEstimateMinutes`, `manualProgressPercent`, `noteCount`, `progressPolicy`,
+  `unlockCondition`, `updatedAt`), `GoalTree.goalVersion`, `GoalDependency.createdAt`.
+- **Schema names** differ in one place: `RewardOverview` (frontend `Awards`).
+- **Nullability:** `primaryAreaKey` (goal) and `areaKey` (timeline and reward items) may be `null` for goals created
+  without an area; the frontend types them as non-null. Nullable references render as
+  `anyOf: [{ $ref }, { type: "null" }]` (OpenAPI 3.1).
+- `GET …/dependencies` and `GET …/links` return plain arrays; notes and goals are paged (§6).
+  `GET /connections` is Phase 6 (§9.7b).
+
+Differences from the draft in §9, decided during implementation:
+
+| Area | Implementation |
+|---|---|
+| Security | No scope check yet; the owner scope arrives with the identity provider (ADR-0005 §2, Phase 9). Every other owner's goal resource answers `404` (`SecurityIT`). |
+| `If-Match` | Operations where `If-Match` is optional (create-or-replace on first write) still document `412`/`428`. |
+| Onboarding | `PUT /onboarding/steps/{stepKey}` with `status: COMPLETED` and `payload: null` confirms the stored data. |
+| Ikigai | `sortOrder` is 1-based. |
+| Goals | `PATCH` on an archived goal is allowed. `targetFrom`/`targetTo` compare the stored (normalised period-start) target date. There is no goal-completion command yet, so a goal-level reward stays `PLANNED`; node rewards are earned on node completion. `GoalRestored` is published on restore (DOMAIN-MODULES §4). |
+| Nodes | `DELETE …/lock-override` answers `200` with the node instead of `204`. |
+| Dependencies, links | A duplicate `POST` answers `200` with the existing resource instead of `409`. |
+| Notes | Creating, editing or deleting a note does not change the goal's version/`ETag`. |
+| Rewards | No `GET …/reward`; the reward state is embedded in `Goal`/`GoalNode` and in `GET /rewards`. `GET /rewards` excludes archived goals. |
+| Timeline | Without `goalId`, archived goals are excluded; with `goalId`, that goal is returned in any status and an unknown id gives an empty list. A `nodeType` filter removes goal items. A node's `date` is its `dueDate`. `from` after `to` → `400` (`to`, `InvalidRange`). |
+| Dashboard | `horizonDays` (1–365, default 30) bounds `upcomingDeadlines`, which lists open nodes of active goals and is not capped. `lifeBalance` omits hidden areas. `moneySnapshot` and `timeCapacity` are `null` until Phase 6. |
 
 ## 12. Non-API endpoints (Phase 1, implemented)
 
