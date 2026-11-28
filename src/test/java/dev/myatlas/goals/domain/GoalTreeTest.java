@@ -93,6 +93,39 @@ class GoalTreeTest {
 		assertThat(progress.excludedNodes()).isEmpty();
 	}
 
+	/** The three-level tree that {@code GoalPersistenceIT} stores and reloads; both must give the same result. */
+	@Test
+	void threeLevelTreeWithWeightsExclusionsAndManualNodes() {
+		GoalNode m1 = node(null, NodeType.MILESTONE, "M1");
+		m1.setProgressWeight(dec("2"));
+		GoalNode c1 = node(m1, NodeType.CHECKPOINT, "C1");
+		node(c1, NodeType.TASK, "t1").changeStatus(NodeStatus.COMPLETED, NOW);
+		node(c1, NodeType.TASK, "t2");
+		node(c1, NodeType.TASK, "t3").changeStatus(NodeStatus.SKIPPED, NOW);
+		node(m1, NodeType.CHECKPOINT, "C2").setProgress(ProgressPolicy.MANUAL, dec("40"));
+		node(m1, NodeType.TASK, "t4").changeStatus(NodeStatus.CANCELLED, NOW);
+		GoalNode m2 = node(null, NodeType.MILESTONE, "M2");
+		GoalNode t5 = node(m2, NodeType.TASK, "t5");
+		t5.setProgressWeight(dec("3"));
+		t5.changeStatus(NodeStatus.COMPLETED, NOW);
+		node(m2, NodeType.TASK, "t6");
+		GoalNode m3 = node(null, NodeType.MILESTONE, "M3");
+		node(m3, NodeType.TASK, "t7").changeStatus(NodeStatus.CANCELLED, NOW);
+
+		GoalTree tree = tree();
+		Progress progress = tree.goalProgress();
+
+		// C1 = 1/2, C2 = 40 %, M1 = (0.5 + 0.4) / 2 = 0.45; M2 = 3/4; M3 excluded → (2 × 0.45 + 0.75) / 3 = 55 %
+		assertThat(tree.nodeProgress(c1).percent()).isEqualByComparingTo("50.0");
+		assertThat(tree.nodeProgress(m1).percent()).isEqualByComparingTo("45.0");
+		assertThat(tree.nodeProgress(m2).percent()).isEqualByComparingTo("75.0");
+		assertThat(tree.nodeProgress(m3)).isNull();
+		assertThat(progress.percent()).isEqualByComparingTo("55.0");
+		assertThat(progress.countedWeight()).isEqualByComparingTo("1.65");
+		assertThat(progress.totalWeight()).isEqualByComparingTo("3");
+		assertThat(progress.excludedNodes()).extracting(ExcludedNode::title).containsExactly("t3", "t4", "t7");
+	}
+
 	@Test
 	void percentRoundsHalfEvenToOneDecimal() {
 		assertThat(GoalTree.percent(BigDecimal.ONE, dec("3"))).isEqualByComparingTo("33.3");
