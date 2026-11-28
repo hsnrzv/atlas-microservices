@@ -72,7 +72,7 @@ jobs:
             exit 1
           fi
 
-      # Report only (BE-1.12); coverage thresholds are enforced from Phase 3 (BE-3.06).
+      # Summary only; the coverage thresholds are enforced by the JaCoCo check in `verify` (BE-3.06).
       - name: Coverage summary (unit + integration)
         if: ${{ !cancelled() && hashFiles('target/site/jacoco/jacoco.csv') != '' }}
         run: |
@@ -100,6 +100,15 @@ jobs:
         with:
           name: backend-sbom
           path: target/classes/META-INF/sbom/application.cdx.json
+          retention-days: 30
+          if-no-files-found: error
+
+      # Published OpenAPI snapshot for the frontend (BE-3.05); OpenApiSnapshotIT fails the build if it is stale.
+      - name: Upload OpenAPI snapshot
+        uses: actions/upload-artifact@v7
+        with:
+          name: backend-openapi
+          path: docs/api/openapi.json
           retention-days: 30
           if-no-files-found: error
 
