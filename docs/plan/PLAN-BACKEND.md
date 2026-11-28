@@ -538,87 +538,91 @@ No backend feature code. The backend side of Phase 2 makes Phase 3 unambiguous.
 
 ### Phase 3: core backend domain and database (order per §18)
 
+Status 2026-11-28: all items implemented on the local branch `feat/phase-3-core-domain`; `./mvnw verify` is green
+with the coverage gates. Contract deviations found during implementation are listed in
+[API-CONTRACT §11.1](../architecture/API-CONTRACT.md#111-published-snapshot-phase-3).
+
 **3.0 Foundations**
 
-- [ ] **BE-3.01** `shared` module (`@ApplicationModule(type = OPEN)`): `OwnerId`, `CurrentOwner`,
+- [x] **BE-3.01** `shared` module (`@ApplicationModule(type = OPEN)`): `OwnerId`, `CurrentOwner`,
   `Money`/`CurrencyCode`, `Frequency`, `DatePrecision`/`PlannedDate`, `Measurement`/`Unit`, `Clock`
   bean, base exceptions; Jackson configuration (money as string, fail on unknown properties); unit tests.
   Serialise every `BigDecimal` as a JSON string (amounts, percentages, weights; spike S-3).
-- [ ] **BE-3.02** Error model: global `@RestControllerAdvice`, error `code` catalogue (§4.4), validation
+- [x] **BE-3.02** Error model: global `@RestControllerAdvice`, error `code` catalogue (§4.4), validation
   error list, `traceId` for 5xx; API tests per code.
-- [ ] **BE-3.03** Security baseline: resource server, issuer/audience validation, public health/info,
+- [x] **BE-3.03** Security baseline: resource server, issuer/audience validation, public health/info,
   `CurrentOwner` adapter (owner provisioning lands in BE-3.10), `local` development identity with
   start-up guard (B-2), security tests (401, wrong issuer/audience, expired). Audience through
   `spring.security.oauth2.resourceserver.jwt.audiences`; Problem Details for `401`/`403`
   (`UNAUTHENTICATED`/`FORBIDDEN`); configure the existing integration tests before adding the starter
   (spike S-6…S-8).
-- [ ] **BE-3.04** HTTP conventions support: `ETag`/`If-Match` (412/428), pagination defaults (size 20,
+- [x] **BE-3.04** HTTP conventions support: `ETag`/`If-Match` (412/428), pagination defaults (size 20,
   max 100, sort allow-list), `Idempotency-Key` support component with per-module storage SPI.
-- [ ] **BE-3.05** OpenAPI: springdoc (3.2.1 or later), `/v3/api-docs` enabled only in `local`/`dev`, snapshot
+- [x] **BE-3.05** OpenAPI: springdoc (3.2.1 or later), `/v3/api-docs` enabled only in `local`/`dev`, snapshot
   test, `docs/api/openapi.json`, CI artifact. Reproducible and accurate document per spike S-3…S-5: `BigDecimal`
   as `string`, fixed title/version/`servers`, `application/json` instead of `*/*`, required properties, bearer
   scheme, `ETag`/`If-Match` headers.
-- [ ] **BE-3.06** Architecture tests (layering, no `now()` without `Clock`) and JaCoCo gates (§8).
+- [x] **BE-3.06** Architecture tests (layering, no `now()` without `Clock`) and JaCoCo gates (§8).
 
 **3.1 Profile and onboarding**
 
-- [ ] **BE-3.10** `profile`: `profile_app_user` (issuer, subject → `owner_id`, just-in-time creation),
+- [x] **BE-3.10** `profile`: `profile_app_user` (issuer, subject → `owner_id`, just-in-time creation),
   `profile_preferences`, `profile_personal_context`; `GET`/`PUT /api/v1/profile`; `OwnerRegistered`,
   `PreferencesChanged`; cross-owner tests.
-- [ ] **BE-3.11** `profile_baseline_snapshot`: immutable snapshot of preferences and personal context on
+- [x] **BE-3.11** `profile_baseline_snapshot`: immutable snapshot of preferences and personal context on
   each confirmed change (finance baseline snapshots join in Phase 6).
-- [ ] **BE-3.12** `onboarding`: progress and step state, `GET /onboarding`, `PUT /steps/{stepKey}`
+- [x] **BE-3.12** `onboarding`: progress and step state, `GET /onboarding`, `PUT /steps/{stepKey}`
   (delegates to profile), `complete`, `reopen`; `financial-baseline` per B-10.
 
 **3.2 Ikigai and goal areas**
 
-- [ ] **BE-3.20** `ikigai`: lazily created per-owner settings for the 7 canonical keys; `GET`/`PATCH
+- [x] **BE-3.20** `ikigai`: lazily created per-owner settings for the 7 canonical keys; `GET`/`PATCH
   /api/v1/ikigai/areas`; published `IkigaiAreaKeys` validation API.
 
 **3.3 Goal aggregate and node tree**
 
-- [ ] **BE-3.30** `goals`: `goal` + `goal_ikigai_area` (primary + secondary with weight); create (title
+- [x] **BE-3.30** `goals`: `goal` + `goal_ikigai_area` (primary + secondary with weight); create (title
   only required), list (filters, sort, pagination), detail, patch, archive/restore, permanent delete
   (A-1); goal events.
-- [ ] **BE-3.31** `goal_node` tree: create, patch, move (parent/sort order with cycle-free parent
+- [x] **BE-3.31** `goal_node` tree: create, patch, move (parent/sort order with cycle-free parent
   check), delete subtree (`cascade=true`), `GET /tree`, focus view with breadcrumbs; bounds B-12.
 
 **3.4 Dependencies and unlocks**
 
-- [ ] **BE-3.40** `goal_node_dependency`: add/remove, same-goal rule, cycle detection, unlock condition
+- [x] **BE-3.40** `goal_node_dependency`: add/remove, same-goal rule, cycle detection, unlock condition
   ALL/ANY, derived `availability` with reasons.
-- [ ] **BE-3.41** Complete/reopen actions (`409 NODE_LOCKED`, state-idempotent complete, optional
+- [x] **BE-3.41** Complete/reopen actions (`409 NODE_LOCKED`, state-idempotent complete, optional
   `Idempotency-Key`); lock override with mandatory reason, audited.
 
 **3.5 Progress and rewards**
 
-- [ ] **BE-3.50** Progress calculator (pure domain): leaf roll-up, weights (default 1), no
+- [x] **BE-3.50** Progress calculator (pure domain): leaf roll-up, weights (default 1), no
   parent/descendant double counting, cancelled excluded, skipped per D-2, manual policy;
   `GET /progress` explanation.
-- [ ] **BE-3.51** Rewards: one per goal/node, `PLANNED → EARNED` on completion, `EARNED → REDEEMED` by
+- [x] **BE-3.51** Rewards: one per goal/node, `PLANNED → EARNED` on completion, `EARNED → REDEEMED` by
   the user; reopening a node reverts `EARNED` to `PLANNED` and leaves `REDEEMED` unchanged (proposed),
   recorded in the change log.
 
 **3.6 Notes, history and links**
 
-- [ ] **BE-3.60** Notes on goals and nodes (Markdown stored as text, size limit, sanitised at render
+- [x] **BE-3.60** Notes on goals and nodes (Markdown stored as text, size limit, sanitised at render
   time in the frontend).
-- [ ] **BE-3.61** `goal_change_log`: status, dates, dependency overrides, progress-policy changes;
+- [x] **BE-3.61** `goal_change_log`: status, dates, dependency overrides, progress-policy changes;
   paginated `GET /history`.
-- [ ] **BE-3.62** Goal links (`SUPPORTS`, `DEPENDS_ON`, `CONFLICTS_WITH`, `AFFECTS`, `RELATED_TO`), DAG
+- [x] **BE-3.62** Goal links (`SUPPORTS`, `DEPENDS_ON`, `CONFLICTS_WITH`, `AFFECTS`, `RELATED_TO`), DAG
   check for `DEPENDS_ON`.
 
 **3.7 Dashboard and timeline read model**
 
-- [ ] **BE-3.70** `goals` published query API (`GoalQueries`) and `GET /api/v1/timeline` read model.
-- [ ] **BE-3.71** `dashboard`: `GET /api/v1/dashboard` (focus, life balance, active goals, upcoming
+- [x] **BE-3.70** `goals` published query API (`GoalQueries`) and `GET /api/v1/timeline` read model.
+- [x] **BE-3.71** `dashboard`: `GET /api/v1/dashboard` (focus, life balance, active goals, upcoming
   deadlines, recent achievements; `moneySnapshot`/`timeCapacity` = `null` until Phase 6), B-13.
 
 **Phase 3 exit**
 
-- [ ] **BE-3.80** `MigrationIT` from previous version with representative data (PLAN-DATABASE §10).
-- [ ] **BE-3.81** Cross-owner/unauthenticated security matrix covering every Phase 3 endpoint family.
-- [ ] **BE-3.82** Publish the OpenAPI snapshot for the frontend; update API-CONTRACT to point to it.
+- [x] **BE-3.80** `MigrationIT` from previous version with representative data (PLAN-DATABASE §10).
+- [x] **BE-3.81** Cross-owner/unauthenticated security matrix covering every Phase 3 endpoint family.
+- [x] **BE-3.82** Publish the OpenAPI snapshot for the frontend; update API-CONTRACT to point to it.
 
 ### Phase 4: frontend/backend integration
 

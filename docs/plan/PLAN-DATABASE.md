@@ -568,7 +568,7 @@ connects through Flyway; `atlas.flyway_schema_history` contains `V1`; `public` c
 history; `ddl-auto=validate` is active; all of this is asserted by `AtlasApplicationIT` on every
 `./mvnw verify`.
 
-**Phase 3 (proposed):**
+**Phase 3 (met on 2026-11-28, branch `feat/phase-3-core-domain`):**
 
 - Migrations `V2…V11` (or equivalent) apply from an empty database and from `N-1` with data in CI.
 - Every `ck_`/`uq_`/`ux_`/`fk_` constraint in the Phase 3 tables has at least one negative test.
@@ -577,6 +577,14 @@ history; `ddl-auto=validate` is active; all of this is asserted by `AtlasApplica
 - Progress tests cover ≥ 3 levels with weights, cancelled, skipped and manual nodes; dependency tests
   cover cycles, cross-goal attempts and ALL/ANY.
 - Date tests cover each precision's normalisation and latest day, plus DST boundaries.
+
+Evidence: `MigrationIT` (every version from empty, `V10` → latest with data), `*ConstraintsIT` per module and
+`ConstraintCoverageIT` (fails when a `ck_`/`uq_`/`fk_`/`ux_` name in the live catalog has no negative test or an
+owner FK is not `RESTRICT`), `GoalTreeTest` and `GoalPersistenceIT` (three levels, weights, skipped, cancelled,
+manual; cycles, cross-goal and ALL/ANY dependencies), `PlannedDateTest` and `DashboardTodayTest` (leap years,
+Europe/Berlin DST 2027-03-28 and 2027-10-31, America/Los_Angeles). Known limitation: the `*_not_blank` checks use
+`btrim()`, which removes spaces only; whitespace-only text with tabs or line breaks is rejected by API validation
+(`@NotBlank`), not by the database.
 
 **Phase 6 (preview):** the degree example (EUR 1,000 over 2.5 years) and the move/rental scenario are
 modelled as separate impacts without changing baseline rows; realising an impact creates exactly one
@@ -605,19 +613,19 @@ IDs continue the PLAN-BACKEND backlog (database items are part of the same PRs w
   ([phase-2-contract-review.md §3](../implementation/phase-2-contract-review.md#3-enum-value-lists-db-22));
   expense categories deferred to the Phase 6 finance contract.
 
-### Phase 3 (each item ships with its module PR in PLAN-BACKEND)
+### Phase 3 (each item ships with its module PR in PLAN-BACKEND; done 2026-11-28)
 
-- [ ] **DB-3.1** `MigrationIT` scaffold (empty → latest, `N-1` → latest) and `ConstraintsIT` base class
-  (with BE-3.01).
-- [ ] **DB-3.2** `V2`/`V3` profile tables (with BE-3.10/BE-3.11).
-- [ ] **DB-3.3** `V4` onboarding tables (with BE-3.12).
-- [ ] **DB-3.4** `V5` `ikigai_area` (with BE-3.20).
-- [ ] **DB-3.5** `V6`/`V7` `goal`, `goal_ikigai_area`, `goal_node` (with BE-3.30/BE-3.31).
-- [ ] **DB-3.6** `V8` dependencies and lock overrides (with BE-3.40/BE-3.41).
-- [ ] **DB-3.7** `V9` rewards and notes (with BE-3.51/BE-3.60).
-- [ ] **DB-3.8** `V10` links and change log (with BE-3.61/BE-3.62).
-- [ ] **DB-3.9** `V11` idempotency keys + purge task (with BE-3.04/BE-3.41).
-- [ ] **DB-3.10** Date/DST and progress test suites (§10).
+- [x] **DB-3.1** `MigrationIT` (empty → latest, `N-1` → latest) and `AbstractConstraintsIT` base class with
+  per-module `*ConstraintsIT` and `ConstraintCoverageIT`.
+- [x] **DB-3.2** `V2`/`V3` profile tables (with BE-3.10/BE-3.11).
+- [x] **DB-3.3** `V4` onboarding tables (with BE-3.12).
+- [x] **DB-3.4** `V5` `ikigai_area` (with BE-3.20).
+- [x] **DB-3.5** `V6`/`V7` `goal`, `goal_ikigai_area`, `goal_node` (with BE-3.30/BE-3.31).
+- [x] **DB-3.6** `V8` dependencies and lock overrides (with BE-3.40/BE-3.41).
+- [x] **DB-3.7** `V9` rewards and notes (with BE-3.51/BE-3.60).
+- [x] **DB-3.8** `V10` links and change log (with BE-3.61/BE-3.62).
+- [x] **DB-3.9** `V11` idempotency keys + purge task (`IdempotencyKeyPurge`, hourly; with BE-3.04/BE-3.41).
+- [x] **DB-3.10** Date/DST and progress test suites (§10).
 
 ### Phase 4
 
