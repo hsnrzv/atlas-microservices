@@ -1,0 +1,28 @@
+{
+  "components" : {
+    "schemas" : { },
+    "securitySchemes" : {
+      "bearerAuth" : {
+        "bearerFormat" : "JWT",
+        "scheme" : "bearer",
+        "type" : "http"
+      }
+    }
+  },
+  "info" : {
+    "description" : "Atlas backend REST API. Conventions: docs/architecture/API-CONTRACT.md.",
+    "license" : {
+      "name" : "Proprietary"
+    },
+    "title" : "Atlas API",
+    "version" : "v1"
+  },
+  "openapi" : "3.1.0",
+  "paths" : { },
+  "security" : [ {
+    "bearerAuth" : [ ]
+  } ],
+  "servers" : [ {
+    "url" : "/"
+  } ]
+}

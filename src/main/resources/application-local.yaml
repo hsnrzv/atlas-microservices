@@ -7,6 +7,18 @@ spring:
       # Starts compose.yaml on boot and runs `docker compose stop` on shutdown (data volume is kept).
       lifecycle-management: start-and-stop
 
+atlas:
+  security:
+    dev-identity:
+      # Requests without an Authorization header act as this user (ADR-0005 §6, PLAN-BACKEND B-2).
+      enabled: true
+      issuer: urn:atlas:local
+      subject: local-user
+
+springdoc:
+  api-docs:
+    enabled: true
+
 logging:
   structured:
     format:

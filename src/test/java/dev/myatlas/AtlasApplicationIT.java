@@ -20,6 +20,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 /**
  * Boots the full application against a real PostgreSQL 18 container and checks the Phase 1 runtime contract:
  * Flyway migrations, health probes, actuator exposure and Problem Details errors.
+ * The security matrix of {@code /api/**} is covered by {@code SecurityIT}.
  *
  * <p>Skipped (not failed) when no Docker daemon is available; CI asserts that it actually ran.
  */
@@ -72,10 +73,22 @@ class AtlasApplicationIT {
 
 	@Test
 	void unknownApiPathsReturnProblemDetails() {
-		http.get().uri("/api/v1/does-not-exist").exchange()
+		http.get().uri("/api/v1/does-not-exist").headers(h -> h.setBearerAuth(TestJwt.newUser())).exchange()
 			.expectStatus().isNotFound()
 			.expectHeader().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON)
-			.expectBody().jsonPath("$.status").isEqualTo(404);
+			.expectBody()
+			.jsonPath("$.status").isEqualTo(404)
+			.jsonPath("$.code").isEqualTo("RESOURCE_NOT_FOUND")
+			.jsonPath("$.type").isEqualTo("urn:problem:atlas:resource-not-found");
+	}
+
+	@Test
+	void frameworkErrorsCarryACatalogueCode() {
+		http.delete().uri("/actuator/health").exchange()
+			.expectStatus().isEqualTo(405)
+			.expectBody()
+			.jsonPath("$.code").isEqualTo("METHOD_NOT_ALLOWED")
+			.jsonPath("$.type").isEqualTo("urn:problem:atlas:method-not-allowed");
 	}
 
 }
