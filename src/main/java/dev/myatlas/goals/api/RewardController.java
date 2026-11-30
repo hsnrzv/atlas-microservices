@@ -23,12 +23,14 @@ import dev.myatlas.goals.application.RewardService;
 import dev.myatlas.goals.application.RewardView;
 import dev.myatlas.shared.CurrentOwner;
 import dev.myatlas.shared.web.ETags;
+import dev.myatlas.shared.web.RetryOnConcurrentWrite;
 
 /**
  * Rewards (UI: Milestone Awards) of goals and nodes (API-CONTRACT §9.6, FQ-10). The {@code ETag} is the version of
  * the goal or node that owns the reward.
  */
 @RestController
+@RetryOnConcurrentWrite
 @RequestMapping("/api/v1/goals/{goalId}")
 @Tag(name = "Goal rewards")
 class RewardController {

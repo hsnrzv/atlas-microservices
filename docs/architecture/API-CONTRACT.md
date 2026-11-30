@@ -209,6 +209,19 @@ versioned resources require `If-Match`:
 
 There are no silent lost updates.
 
+Concurrent writes (BE-4.3, implemented):
+
+- Every `412` carries the resource's current `ETag`, the same value a fresh `GET` returns, so the client
+  can refetch or retry without an extra round trip (`PreconditionsIT`).
+- Writes to *different* nodes of one goal all increment the goal version, so two such requests can
+  collide when they commit. They are not conflicts from the client's point of view. Write endpoints
+  (`@RetryOnConcurrentWrite`) therefore retry a commit-time `ConcurrencyFailureException` up to four times,
+  with 20–100 ms jittered backoff. A retry re-runs the `If-Match` check: a request whose version is still
+  current succeeds, and a stale one gets a proper `412` with the `ETag`. With the same `If-Match`, exactly
+  one of several concurrent edits wins (`ConcurrentWritesIT`).
+- If the retries are exhausted under sustained contention, the response is still `412 VERSION_CONFLICT`,
+  but without an `ETag`. The client should `GET` the resource and retry.
+
 Which `ETag` a write needs (FQ-21):
 
 | Write | `If-Match` |
@@ -242,6 +255,9 @@ Server behaviour:
 - The same key with the same payload replays the original status and body.
 - The same key with a different payload returns `422 IDEMPOTENCY_KEY_REUSED`.
 - A request still in progress with the same key returns `409`.
+- A replay returns the *original* response, including its `ETag` and `Location`, even if the resource
+  has changed since. Replaying a completion after the node was reopened does not complete it again
+  (`PreconditionsIT`). Clients should treat the replayed `ETag` as possibly stale.
 
 ## 9. Planned endpoint families
 

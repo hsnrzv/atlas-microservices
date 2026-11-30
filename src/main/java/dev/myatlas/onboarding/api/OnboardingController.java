@@ -16,9 +16,11 @@ import jakarta.validation.Valid;
 import dev.myatlas.onboarding.application.OnboardingService;
 import dev.myatlas.onboarding.application.OnboardingView;
 import dev.myatlas.shared.CurrentOwner;
+import dev.myatlas.shared.web.RetryOnConcurrentWrite;
 
 /** API-CONTRACT §9.3. Every call answers with the whole onboarding state; no {@code If-Match} (§3). */
 @RestController
+@RetryOnConcurrentWrite
 @RequestMapping("/api/v1/onboarding")
 @Tag(name = "Onboarding")
 class OnboardingController {

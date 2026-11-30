@@ -97,7 +97,7 @@ Needs Gate 3 and, for BE-4.5, infra Phase 4 (staging).
 |---|---|---|---|
 | BE-4.1 | `openapi-publish.yml`: versioned artifact per main build + breaking-change check | `atlas` F4-1 regeneration; infra INF-4.1 | done 2026-11-30 (`feat/phase-4-integration`): oasdiff 1.41.0 (Apache-2.0, SHA-256 pinned) fails PRs with breaking changes unless labelled `api-breaking-change`; main uploads `openapi-v1-<sha12>` (API-CONTRACT §11.2). Fixed the missing `Problem` schema the snapshot referenced |
 | BE-4.2 | Local integration guide: `local` profile + Angular proxy + development identity | `atlas` F4-4, F4-6 | open |
-| BE-4.3 | `412` carries the current `ETag`; idempotent replays return the original response | `atlas` F4-3 end to end | open |
+| BE-4.3 | `412` carries the current `ETag`; idempotent replays return the original response | `atlas` F4-3 end to end | done 2026-11-30: `PreconditionsIT` covers stale `If-Match` on goal, node, note, reward, profile and area writes, plus create/complete replays. Concurrent writes to different nodes of one goal returned spurious `412`s (shared goal version), so write endpoints now retry commit-time conflicts (`@RetryOnConcurrentWrite`, Spring Framework 7 `@Retryable`; `ConcurrentWritesIT`; API-CONTRACT §7–§8) |
 | BE-4.4 | Guarded demo-data switch (B-11), off by default | — | open |
 | BE-4.5 | Staging readiness: JWT issuer/audience env, DB secrets, access model per R-2; e2e green | `atlas` Gate 9; infra Gate 4 | open |
 | BE-4.6 | Performance check: p95 < 300 ms for dashboard and a 500-node tree in staging | — | open |

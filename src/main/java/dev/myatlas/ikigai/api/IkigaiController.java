@@ -22,8 +22,10 @@ import dev.myatlas.ikigai.application.AreaPatch;
 import dev.myatlas.ikigai.application.IkigaiService;
 import dev.myatlas.shared.CurrentOwner;
 import dev.myatlas.shared.web.ETags;
+import dev.myatlas.shared.web.RetryOnConcurrentWrite;
 
 @RestController
+@RetryOnConcurrentWrite
 @RequestMapping("/api/v1/ikigai/areas")
 @Tag(name = "Ikigai")
 class IkigaiController {

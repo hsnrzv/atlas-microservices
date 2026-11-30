@@ -630,8 +630,9 @@ with the coverage gates. Contract deviations found during implementation are lis
   against the previous snapshot (tool selected and licence-checked). Done: oasdiff, API-CONTRACT §11.2.
 - [ ] **BE-4.2** Local integration guide: backend `local` profile + Angular dev proxy (`/api` →
   `:8080`) + development identity; documented in README and `atlas` README.
-- [ ] **BE-4.3** Behaviour needed by optimistic UI updates: `412` responses carry the current `ETag`;
-  idempotent replays return the original response; tests.
+- [x] **BE-4.3** Behaviour needed by optimistic UI updates: `412` responses carry the current `ETag`;
+  idempotent replays return the original response; tests. Done: `PreconditionsIT`, `ConcurrentWritesIT`;
+  commit-time conflicts between independent writes are retried (API-CONTRACT §7).
 - [ ] **BE-4.4** Demo data switch per B-11 (guarded, uses normal use cases).
 - [ ] **BE-4.5** Staging readiness with `atlas-infra`: JWT issuer/audience environment variables, database
   credentials from secrets, staging access model per R-2; e2e run green in staging.

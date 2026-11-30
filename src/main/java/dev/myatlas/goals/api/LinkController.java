@@ -24,9 +24,11 @@ import dev.myatlas.goals.application.GoalLinkView;
 import dev.myatlas.goals.application.LinkService;
 import dev.myatlas.shared.CurrentOwner;
 import dev.myatlas.shared.web.ETags;
+import dev.myatlas.shared.web.RetryOnConcurrentWrite;
 
 /** Typed links between goals (API-CONTRACT §9.5). */
 @RestController
+@RetryOnConcurrentWrite
 @RequestMapping("/api/v1/goals/{goalId}/links")
 @Tag(name = "Goal links")
 class LinkController {
