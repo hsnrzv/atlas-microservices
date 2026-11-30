@@ -43,7 +43,7 @@ Security yet (shared contract, user decision 1).
 | Build rules | `maven-enforcer-plugin` 3.6.3: Java ≥ 25 (`java.version`), Maven ≥ 3.10.1, dependency convergence | `./mvnw -B verify` |
 | Modularity | Spring Modulith **2.2.0**; `ModularityTests` runs `ApplicationModules.verify()` and writes module docs to `target/spring-modulith-docs/` | `src/test/java/dev/myatlas/ModularityTests.java` |
 | Database | PostgreSQL **18** (`postgres:18.6-alpine`), Flyway 12.11.0 with schema `atlas`, `V1__baseline.sql` (schema comment, no tables), Hibernate `ddl-auto=validate` | `src/main/resources/db/migration/` |
-| Configuration | `application.yaml` (common), `application-local.yaml` (plain-text logs, Docker Compose on). No `dev`/`staging`/`prod` files: these environments are configured only through environment variables | `src/main/resources/` |
+| Configuration | `application.yaml` (common), `application-local.yaml` (plain-text logs, Docker Compose on). No `test`/`prod` files: the deployed stages are configured only through environment variables | `src/main/resources/` |
 | Health | `/actuator/health`, `/actuator/health/liveness`, `/actuator/health/readiness`, `/actuator/info`; nothing else exposed; no health details | `AtlasApplicationIT` |
 | Errors | Spring MVC Problem Details enabled (`application/problem+json` for framework errors) | `AtlasApplicationIT` |
 | Logging | ECS JSON on the console outside `local`; human-readable in `local` | `application*.yaml` |
@@ -164,7 +164,7 @@ Decision record: ADR-0005 (Accepted 2026-11-27). Implementation is phased:
 |---|---|
 | 1 (done) | No Spring Security dependency. Only `health`/`info` actuator endpoints are exposed, without details. Not deployed to any reachable environment. |
 | 3 | `spring-boot-starter-security-oauth2-resource-server`: every `/api/**` request authenticated; actuator `health/**` and `info` public; JWT validation of signature, issuer, expiry and audience (`spring.security.oauth2.resourceserver.jwt.issuer-uri` and `.audiences`, both Boot properties); `CurrentOwner` resolves `(iss, sub)` to `owner_id` (just-in-time row in `profile_app_user`); owner-scoped repositories; cross-owner → 404; stateless (no session yet). Local development identity per B-2. |
-| 4 | Frontend integration locally through the Angular dev proxy (no CORS). Staging e2e needs the Entra External ID tenant set up early **or** a non-public staging environment (see risk R-2). |
+| 4 | Frontend integration locally through the Angular dev proxy (no CORS). Test-stage e2e needs the Entra External ID tenant set up early **or** a non-public test stage (see risk R-2). |
 | 9 | BFF for the web (`spring-boot-starter-security-oauth2-client`, Spring Session JDBC, `__Host-` cookie, CSRF), Microsoft Entra External ID integration, threat-model review. |
 | 10 | Native PKCE flow; CORS allow-list for Capacitor origins if needed. |
 
@@ -175,8 +175,8 @@ Rules that apply from the first secured endpoint:
 - Application services always load aggregates **by `(id, owner_id)`**. There is no repository method
   that loads an aggregate root by ID alone (reviewed in PRs; checked by a test that lists repository
   methods per module).
-- The test/dev identity can never be active together with the `dev`, `staging` or `prod` profile: the
-  application fails to start (verified by a test).
+- The test/dev identity can never be active together with the `test` or `prod` profile (or the retired
+  `dev`/`staging` names): the application fails to start (verified by a test).
 - Security headers: Spring Security defaults (HSTS on HTTPS requests, `X-Content-Type-Options: nosniff`,
   `X-Frame-Options: DENY`, cache-control headers that disable caching of API responses).
 
@@ -212,9 +212,11 @@ addresses at any level; SQL logging off except locally on demand.
 |---|---|---|
 | `local` | Developer machine | `application-local.yaml`; datasource from `compose.yaml` through Docker Compose support |
 | (tests) | `./mvnw verify` | Testcontainers `@ServiceConnection`; Docker Compose support disabled |
-| `dev`, `staging`, `prod` | Kubernetes / containers | Environment variables only: `SPRING_PROFILES_ACTIVE`, `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`; from Phase 3 also `SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUERURI` and `SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_AUDIENCES` |
+| `test`, `prod` | Kubernetes on Azure (`atlas-infra`) | Environment variables only: `SPRING_PROFILES_ACTIVE`, `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`; from Phase 3 also `SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUERURI` and `SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_AUDIENCES` |
 
-- Profile-specific YAML files for `dev`/`staging`/`prod` are added only when they contain more than
+- Stages (2026-12-01): **local**, **test** and **prod** only; `dev` and `staging` are retired. The
+  `atlas-infra/local` container stack also runs the `local` profile (with `SPRING_DATASOURCE_*`).
+- Profile-specific YAML files for `test`/`prod` are added only when they contain more than
   secrets or environment-specific endpoints (none so far).
 - Application-specific properties use the prefix `atlas.` and a `@ConfigurationProperties` record with
   validation; `spring-boot-configuration-processor` is added together with the first such record.
@@ -387,7 +389,7 @@ Contract for `atlas-infra` (also in README):
 | Shutdown | graceful, `timeout-per-shutdown-phase: 20s` → `terminationGracePeriodSeconds` ≥ 30 |
 | Memory | `JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError`; set a memory **limit** so the percentage is meaningful |
 | Filesystem | Writable `/tmp` (`emptyDir`) if `readOnlyRootFilesystem: true` |
-| Env vars | `SPRING_PROFILES_ACTIVE` (`dev`/`staging`/`prod`), `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`; Phase 3 adds the two JWT variables in §4.8 |
+| Env vars | `SPRING_PROFILES_ACTIVE` (`test`/`prod`), `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`; Phase 3 adds the two JWT variables in §4.8 |
 | Database | PostgreSQL 18, database `atlas`; the user needs rights to create schema `atlas` on first start (or the schema is pre-created and owned by it); see PLAN-DATABASE D-4 |
 | Migrations | Run at application start (Flyway lock serialises replicas). Moving them to a Job/PreSync hook is B-7 |
 | Replicas | 1 is sufficient for the MVP. Several replicas need no code change until the BFF (sessions in JDBC) |
@@ -397,7 +399,7 @@ Contract for `atlas-infra` (also in README):
 | ID | Risk | Likelihood | Impact | Mitigation |
 |---|---|---|---|---|
 | R-1 | Spring Boot 4.x / Jackson 3 / Hibernate 7 ecosystem gaps (libraries not yet compatible, e.g. springdoc) | Medium | Medium | Verify each addition against the current Boot version before adding; time-boxed spikes in Phase 2 (BE-2.3; springdoc 3.2.1 verified on Boot 4.2 on 2026-11-27); keep dependencies minimal |
-| R-2 | Phase 4 "e2e tests pass in staging" needs authentication, but the IdP integration is planned for Phase 9 (the IdP itself was decided on 2026-11-12, B-1) | High | High | Set up the Entra External ID tenant and resource-server configuration before Phase 4, **or** keep staging non-public (private network/port-forward) until Phase 9; never enable the dev identity outside `local` |
+| R-2 | Phase 4 "e2e tests pass in the test stage" (formerly staging) needs authentication, but the IdP integration is planned for Phase 9 (the IdP itself was decided on 2026-11-12, B-1) | High | High | Set up the Entra External ID tenant and resource-server configuration before Phase 4, **or** keep the test stage non-public (private network/port-forward) until Phase 9; never enable the dev identity outside `local` |
 | R-3 | Owner check forgotten in a new query → data leak between owners | Low (single user first) | High | Owner-scoped repository methods only, cross-owner tests per endpoint family, PR checklist item |
 | R-4 | Progress/dependency rules drift between backend and frontend | Medium | Medium | Backend returns derived values (progress, availability, reasons); frontend does not recalculate |
 | R-5 | Migration applied at start-up locks or fails during rollout | Low | High | Expand/contract, migration tests from previous version, small migrations; B-7 if migrations get long |
@@ -439,9 +441,9 @@ Contract for `atlas-infra` (also in README):
 
 - The frontend uses only the HTTP repository against the backend (no demo-only domain data) for
   onboarding, goal CRUD, node CRUD, completion, notes and rewards.
-- End-to-end tests pass in staging with authentication (see R-2).
+- End-to-end tests pass in the test stage with authentication (see R-2).
 - p95 latency < 300 ms for `GET /dashboard` and `GET /goals/{id}/tree` with a goal of 500 nodes on the
-  staging environment (proposed target; measured with a simple load script, not a gate before Phase 9).
+  test stage (proposed target; measured with a simple load script, not a gate before Phase 9).
 
 ## 13. Open decisions
 
@@ -452,7 +454,7 @@ decision.
 
 | ID | Decision | Recommended default | Trade-offs | Decide by |
 |---|---|---|---|---|
-| B-1 | Identity provider (§21.1) | **Decided 2026-11-12: Microsoft Entra External ID** for deployed environments (free up to 50,000 MAU); provider-neutral configuration; Keycloak only as optional local test IdP (ADR-0005) | Managed: less operations; no SMS factor and no custom sign-in domain without Front Door. Azure AD B2C is closed to new customers. Keycloak: control and parity, but another stateful workload to patch and back up | Decided; tenant set up before staging becomes reachable (R-2), at the latest Phase 9 |
+| B-1 | Identity provider (§21.1) | **Decided 2026-11-12: Microsoft Entra External ID** for deployed environments (free up to 50,000 MAU); provider-neutral configuration; Keycloak only as optional local test IdP (ADR-0005) | Managed: less operations; no SMS factor and no custom sign-in domain without Front Door. Azure AD B2C is closed to new customers. Keycloak: control and parity, but another stateful workload to patch and back up | Decided; tenant set up before the test stage becomes reachable (R-2), at the latest Phase 9 |
 | B-2 | Development identity before the IdP exists | Tests: `spring-security-test` JWT post-processors. Local manual/frontend work: a `local`-only development identity (fixed subject) that is rejected at start-up with any other profile. Optional: Keycloak in `atlas-infra/local` for realistic flows | Fast and simple, but the local flow differs from production until the BFF lands. Keycloak locally is realistic but heavier for daily work | Start of Phase 3 |
 | B-3 | Owner of goal-to-area assignment | `goals` owns `goal_ikigai_area` and references stable area keys ([DOMAIN-MODULES §1](../architecture/DOMAIN-MODULES.md#proposed-refinement-goal-to-area-assignment-is-owned-by-goals)) | Atomic goal creation, no cycle; deviates from the §11.3 wording (ikigai "goal-area assignments") | Phase 2 review |
 | B-4 | JPA annotations on domain entities or separate persistence models | JPA annotations on aggregate classes in `domain` (pragmatic); pure-Java calculators (progress, dependency graph) operate on plain value objects and have no JPA/Spring imports | Less mapping code; domain is not 100 % persistence-free. Separate models are purer but double the classes for a single-user app | Phase 3.0 |
@@ -462,7 +464,7 @@ decision.
 | B-8 | Single-user vs multi-user (§21.12) | Multi-tenant-ready data model (owner everywhere), single-user operation: sign-up is restricted at the IdP (Entra External ID user flow with `isSignUpAllowed: false`; the owner account is created by an admin); no sharing features | Keeps future options open at low cost; restricting access at the IdP keeps the app free of user-management code | Phase 9 with B-1 |
 | B-9 | Boilerplate tooling | Java records + hand-written mappers; no Lombok, no MapStruct | More explicit code; fewer build plugins and no annotation-processor coupling to new JDKs | Phase 3.0 |
 | B-10 | Onboarding financial-baseline step before the finance module exists (Phase 6) | Phase 3 onboarding has the steps `preferences` and `personal-context`; `financial-baseline` is defined as optional and shown as "available later" until Phase 6, when reopening onboarding lets the user complete it | Keeps Phase 3 small and in §18 order; first-run onboarding is incomplete until Phase 6. Alternative: pull the finance baseline tables forward into Phase 3 | Phase 2 review with PLAN-FRONTEND |
-| B-11 | Demo data ("exactly one sample Master's goal in demo mode", §20.2) | Backend seeding is off by default. A property `atlas.demo-data.enabled` (default `false`) creates the sample goal for the current owner through normal use cases; start-up fails if it is `true` with `prod`. Phase 2's sample stays in the frontend mock | Real API data in demos; one more guarded switch. Alternative: frontend-only demo mode, which cannot demo the backend | Phase 4 |
+| B-11 | Demo data ("exactly one sample Master's goal in demo mode", §20.2) | Backend seeding, **local stage only** (2026-12-01): `atlas.demo-data.enabled` is `true` in `application-local.yaml` and `false` elsewhere; it creates the sample goal for each new owner through normal use cases; start-up fails if it is `true` without `local` or with `test`/`prod`. The frontend has no mock or sample data any more | Real API data in demos; one more guarded switch. Alternative: frontend-only demo mode, which cannot demo the backend | Phase 4 |
 | B-12 | Bounds for the goal tree | Max 500 nodes per goal and depth 10, enforced in the domain and returned as `422` | Protects the unpaginated tree endpoint; limits are initial guesses to revisit with real usage | Phase 3 step 3 |
 | B-13 | Dashboard read model | Computed per request from published module queries; no persisted read model or cache | Simple and always consistent; add caching only if the p95 target (§12) is missed | Phase 3 step 7 |
 
@@ -526,7 +528,7 @@ No backend feature code. The backend side of Phase 2 makes Phase 3 unambiguous.
   in [phase-2-contract-review.md](../implementation/phase-2-contract-review.md) §4 and in ADR-0005/0006; the spike branch was deleted unmerged.
 - [x] **BE-2.4** `backend-container.yml` publishes `main-<sha>` to GHCR on `main` (OIDC `GITHUB_TOKEN`
   `packages: write`, provenance, SBOM from BE-1.13, image scan) and opens the bump PR to `atlas-infra`
-  `environments/dev` through the GitHub App. Starts once `atlas-infra` ADR-0007 is accepted. The published image
+  `environments/dev` (since 2026-12-01 `environments/test`) through the GitHub App. Starts once `atlas-infra` ADR-0007 is accepted. The published image
   also carries the third-party licence texts (`/licenses`; open item in
   [THIRD-PARTY-NOTICES](../../THIRD-PARTY-NOTICES.md#open-licence-items)). Implemented 2026-11-27: `publish` job
   (only job with `packages: write`, main only) pushes `main-<12-char sha>` with `provenance: mode=max` and `sbom: true`,
@@ -630,20 +632,20 @@ with the coverage gates. Contract deviations found during implementation are lis
   against the previous snapshot (tool selected and licence-checked). Done: oasdiff, API-CONTRACT §11.2.
 - [x] **BE-4.2** Local integration guide: backend `local` profile + Angular dev proxy (`/api` →
   `:8080`) + development identity; documented in README and `atlas` README. Done: README "Local integration
-  with the frontend"; verified with the frontend's HTTP adapters (`npm start -- --configuration production`).
+  with the frontend"; verified with the frontend's HTTP adapters (`npm start`, HTTP-only since 2026-12-01).
 - [x] **BE-4.3** Behaviour needed by optimistic UI updates: `412` responses carry the current `ETag`;
   idempotent replays return the original response; tests. Done: `PreconditionsIT`, `ConcurrentWritesIT`;
   commit-time conflicts between independent writes are retried (API-CONTRACT §7).
 - [x] **BE-4.4** Demo data switch per B-11 (guarded, uses normal use cases). Done: `DemoDataSeeder` in `goals`
   listens to `OwnerRegistered` (DOMAIN-MODULES §4), `DemoDataIT`; the optional thesis keeps weight 1 because
-  weights must be positive.
-- [ ] **BE-4.5** Staging readiness with `atlas-infra`: JWT issuer/audience environment variables, database
-  credentials from secrets, staging access model per R-2; e2e run green in staging. Backend side done:
-  start-up fails without an issuer (outside `local`) or without an audience; README "Staging readiness".
-  Blocked on INF-4.2 (staging live) and R-2.
+  weights must be positive. 2026-12-01: local stage only, on by default in `application-local.yaml`.
+- [ ] **BE-4.5** Test-stage readiness with `atlas-infra` (formerly "staging"): JWT issuer/audience environment
+  variables, database credentials from secrets, access model per R-2; e2e run green in the test stage. Backend
+  side done: start-up fails without an issuer (outside `local`) or without an audience; README "Test-stage
+  readiness". Blocked on INF-4.2 (test stage live) and R-2.
 - [ ] **BE-4.6** Performance check of dashboard and tree endpoints against the §12 target; record
-  results. `scripts/perf-check.sh` is ready; local reference (not staging) p95 30 ms dashboard, 20 ms tree.
-  Blocked on INF-4.2.
+  results. `scripts/perf-check.sh` is ready; local reference (not the test stage) p95 30 ms dashboard, 20 ms
+  tree. Blocked on INF-4.2.
 
 ### Later phases (outline only)
 

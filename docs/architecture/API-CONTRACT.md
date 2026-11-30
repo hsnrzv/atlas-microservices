@@ -580,14 +580,14 @@ cases).
 - CI uploads the document as an artifact. `openapi-publish.yml` (BE-4.1) publishes versioned documents and runs
   a breaking-change check with [oasdiff](https://github.com/oasdiff/oasdiff) (Apache-2.0, OpenAPI 3.1 support,
   release binary pinned by SHA-256), see §11.2.
-- `/v3/api-docs` is enabled for `local`/`dev` only. There is no Swagger UI in staging/prod.
+- `/v3/api-docs` is enabled for `local` only. There is no Swagger UI in test/prod.
 - The frontend (`atlas`) generates TypeScript types/client from the published document; drift checks
   live in its CI.
 
 Implemented in BE-3.05 and published in BE-3.82: `OpenApiSnapshotIT` compares `/v3/api-docs` with
 [`docs/api/openapi.json`](../api/openapi.json) (refresh with `./mvnw verify -Dopenapi.update=true`), and
 `backend-ci` uploads the snapshot as the artifact `backend-openapi`. `/v3/api-docs` is enabled in `local` and
-tests (`springdoc.api-docs.enabled`); `dev` can enable it by environment variable.
+tests (`springdoc.api-docs.enabled`); the deployed stages (`test`, `prod`) keep it off.
 
 ### 11.1 Published snapshot (Phase 3)
 

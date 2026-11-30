@@ -69,7 +69,8 @@ Proposed default:
    - Tests use `spring-security-test` JWT/OIDC request post-processors.
    - Local full-stack development uses Keycloak from `atlas-infra/local` when needed (open, see below).
    - A test/dev identity, if introduced, is only active in profiles `local`/test. The application fails
-     to start if it is enabled together with `dev`, `staging` or `prod`.
+     to start if it is enabled together with `dev`, `staging` or `prod`. (Amended 2026-12-01: the stages are
+     now `local`, `test` and `prod`; the guard refuses `test`, `prod` and the retired `dev`/`staging`.)
 7. **Phasing.** Phase 3 adds the resource server, owner mapping and owner checks (Phase 3 exit
    criterion). The BFF login flow and the production provider follow in Phase 9, or earlier if any
    environment becomes reachable from the internet.

@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.regex.Pattern;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -16,8 +17,17 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-/** Authenticates requests without an {@code Authorization} header as the local identity. */
+/**
+ * Authenticates requests without an {@code Authorization} header as the local identity. A request may name another
+ * local subject in {@value #USER_HEADER}, so automated tests (the frontend's Playwright suite) get one fresh owner,
+ * with its own demo data, per test. The header is read only while the local identity is enabled, which is never on a
+ * deployed stage ({@link DevIdentityGuard}).
+ */
 class DevIdentityFilter extends OncePerRequestFilter {
+
+	static final String USER_HEADER = "X-Atlas-Dev-User";
+
+	private static final Pattern SUBJECT = Pattern.compile("[A-Za-z0-9._:-]{1,64}");
 
 	private final DevIdentityProperties properties;
 
@@ -32,11 +42,19 @@ class DevIdentityFilter extends OncePerRequestFilter {
 	protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
 			throws ServletException, IOException {
 		if (request.getHeader(HttpHeaders.AUTHORIZATION) == null) {
+			String subject = request.getHeader(USER_HEADER);
+			if (subject == null) {
+				subject = properties.subject();
+			}
+			else if (!SUBJECT.matcher(subject).matches()) {
+				response.sendError(HttpServletResponse.SC_BAD_REQUEST, USER_HEADER + " must match " + SUBJECT);
+				return;
+			}
 			Instant now = clock.instant();
 			Jwt jwt = Jwt.withTokenValue("local")
 				.header("alg", "none")
 				.issuer(properties.issuer())
-				.subject(properties.subject())
+				.subject(subject)
 				.issuedAt(now)
 				.expiresAt(now.plusSeconds(3600))
 				.build();

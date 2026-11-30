@@ -5,7 +5,11 @@
   `backend-container` are green on GitHub. **Phase 2 is complete and Gate 2 is met (2026-11-27)**, including BE-2.4 (GHCR publishing and auto-merged `atlas-infra` dev bump PRs). **Phase 3 is complete (2026-11-28)**: BE-3.01…BE-3.82
   merged to `main` in PR #15 with green CI; of Gate 3 only the staging access decision (R-2) is open. **Phase 4
   is in progress (2026-11-30)** on the local branch `feat/phase-4-integration`: BE-4.1…BE-4.4 are done and the
-  backend side of BE-4.5/BE-4.6 is prepared; both wait for staging (infra INF-4.2) and R-2.
+  backend side of BE-4.5/BE-4.6 is prepared; both wait for the test stage (infra INF-4.2) and R-2.
+- **Stages (2026-12-01):** to reduce cost there are three stages: **local** (developer machine, demo data and
+  development identity), **test** and **prod** (both on the shared Azure setup in `atlas-infra`). `dev` and
+  `staging` are retired; "staging" in older entries below means the test stage. Image bumps go to
+  `environments/test`.
 - Purpose: set the order in which the backend is built, phase by phase, with an explicit gate between phases and the
   cross-repository hand-offs that unblock the frontend and infrastructure.
 - Maps the cross-repository phases P0–P11 in `atlas` `docs/plan/IMPLEMENTATION-ROADMAP.md` onto the existing backlog
@@ -93,20 +97,20 @@ decision.
 
 ### Phase 4 — Frontend/backend integration
 
-Needs Gate 3 and, for BE-4.5, infra Phase 4 (staging).
+Needs Gate 3 and, for BE-4.5, infra Phase 4 (test stage).
 
 | ID | Item | Unblocks | Status |
 |---|---|---|---|
 | BE-4.1 | `openapi-publish.yml`: versioned artifact per main build + breaking-change check | `atlas` F4-1 regeneration; infra INF-4.1 | done 2026-11-30 (`feat/phase-4-integration`): oasdiff 1.41.0 (Apache-2.0, SHA-256 pinned) fails PRs with breaking changes unless labelled `api-breaking-change`; main uploads `openapi-v1-<sha12>` (API-CONTRACT §11.2). Fixed the missing `Problem` schema the snapshot referenced |
-| BE-4.2 | Local integration guide: `local` profile + Angular proxy + development identity | `atlas` F4-4, F4-6 | done 2026-11-30: README "Local integration with the frontend"; checked live with `atlas` on its HTTP adapters (`npm start -- --configuration production`): onboarding state, dashboard and recent progress load through the proxy. `atlas` README section on its local branch `docs/local-backend-integration` |
+| BE-4.2 | Local integration guide: `local` profile + Angular proxy + development identity | `atlas` F4-4, F4-6 | done 2026-11-30: README "Local integration with the frontend"; checked live with `atlas` on its HTTP adapters (`npm start -- --configuration production`; plain `npm start` since the frontend became HTTP-only on 2026-12-01): onboarding state, dashboard and recent progress load through the proxy. `atlas` README section on its local branch `docs/local-backend-integration` |
 | BE-4.3 | `412` carries the current `ETag`; idempotent replays return the original response | `atlas` F4-3 end to end | done 2026-11-30: `PreconditionsIT` covers stale `If-Match` on goal, node, note, reward, profile and area writes, plus create/complete replays. Concurrent writes to different nodes of one goal returned spurious `412`s (shared goal version), so write endpoints now retry commit-time conflicts (`@RetryOnConcurrentWrite`, Spring Framework 7 `@Retryable`; `ConcurrentWritesIT`; API-CONTRACT §7–§8) |
-| BE-4.4 | Guarded demo-data switch (B-11), off by default | — | done 2026-11-30: `atlas.demo-data.enabled` (`ATLAS_DEMO_DATA_ENABLED`) seeds the sample Master's goal for each new owner after registration commits, through `GoalService`/`NodeService`/`RewardService`; start-up fails with `prod`. `goals` now may depend on `profile` (event only; DOMAIN-MODULES §3) |
-| BE-4.5 | Staging readiness: JWT issuer/audience env, DB secrets, access model per R-2; e2e green | `atlas` Gate 9; infra Gate 4 | backend side done 2026-11-30, blocked on infra INF-4.2 and R-2: start-up now fails without an issuer (outside `local`) or with an issuer but no audience (`ResourceServerGuard`); an unreachable issuer gives `500` Problem Details instead of Boot's error JSON; README "Staging readiness". The `atlas-infra` overlays still set no issuer/audience. Open: staging live, e2e green |
-| BE-4.6 | Performance check: p95 < 300 ms for dashboard and a 500-node tree in staging | — | script done 2026-11-30 (`scripts/perf-check.sh`); local reference p95 30 ms dashboard, 20 ms tree (not staging). Open: run against staging (INF-4.2) |
+| BE-4.4 | Guarded demo-data switch (B-11), local stage only | — | done 2026-11-30, local-only since 2026-12-01 (on in `application-local.yaml`, start-up fails without `local` or with `test`/`prod`): `atlas.demo-data.enabled` (`ATLAS_DEMO_DATA_ENABLED`) seeds the sample Master's goal for each new owner after registration commits, through `GoalService`/`NodeService`/`RewardService`; start-up fails with `prod`. `goals` now may depend on `profile` (event only; DOMAIN-MODULES §3) |
+| BE-4.5 | Test-stage (formerly staging) readiness: JWT issuer/audience env, DB secrets, access model per R-2; e2e green | `atlas` Gate 9; infra Gate 4 | backend side done 2026-11-30, blocked on infra INF-4.2 and R-2: start-up now fails without an issuer (outside `local`) or with an issuer but no audience (`ResourceServerGuard`); an unreachable issuer gives `500` Problem Details instead of Boot's error JSON; README "Test-stage readiness". The `atlas-infra` overlays still set no issuer/audience. Open: test stage live, e2e green |
+| BE-4.6 | Performance check: p95 < 300 ms for dashboard and a 500-node tree in the test stage | — | script done 2026-11-30 (`scripts/perf-check.sh`); local reference p95 30 ms dashboard, 20 ms tree (not the test stage). Open: run against the test stage (INF-4.2) |
 
 **Gate 4:** PLAN-BACKEND §12 "Phase 4" criteria met: the frontend runs on the HTTP adapters only; e2e green in
-staging with the agreed access model (R-2). **Status 2026-11-30:** pending; the backend items are ready, but
-staging (INF-4.2), the R-2 decision and the frontend's HTTP-only switch (`atlas` F4) are still open.
+the test stage with the agreed access model (R-2). **Status 2026-12-01:** pending; the backend items are ready and
+the frontend is HTTP-only (no mock data), but the test stage (INF-4.2) and the R-2 decision are still open.
 
 ### Phases 5–11 — Outline
 

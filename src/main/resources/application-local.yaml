@@ -14,6 +14,10 @@ atlas:
       enabled: true
       issuer: urn:atlas:local
       subject: local-user
+  demo-data:
+    # Local stage only: every new owner gets the sample goal (B-11). Set ATLAS_DEMO_DATA_ENABLED=false for an empty
+    # account. Start-up fails if it is true without 'local' or together with 'test'/'prod'.
+    enabled: true
 
 springdoc:
   api-docs:
