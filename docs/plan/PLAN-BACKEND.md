@@ -633,7 +633,9 @@ with the coverage gates. Contract deviations found during implementation are lis
 - [x] **BE-4.3** Behaviour needed by optimistic UI updates: `412` responses carry the current `ETag`;
   idempotent replays return the original response; tests. Done: `PreconditionsIT`, `ConcurrentWritesIT`;
   commit-time conflicts between independent writes are retried (API-CONTRACT §7).
-- [ ] **BE-4.4** Demo data switch per B-11 (guarded, uses normal use cases).
+- [x] **BE-4.4** Demo data switch per B-11 (guarded, uses normal use cases). Done: `DemoDataSeeder` in `goals`
+  listens to `OwnerRegistered` (DOMAIN-MODULES §4), `DemoDataIT`; the optional thesis keeps weight 1 because
+  weights must be positive.
 - [ ] **BE-4.5** Staging readiness with `atlas-infra`: JWT issuer/audience environment variables, database
   credentials from secrets, staging access model per R-2; e2e run green in staging.
 - [ ] **BE-4.6** Performance check of dashboard and tree endpoints against the §12 target; record

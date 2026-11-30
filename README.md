@@ -50,6 +50,10 @@ In `local`, requests **without** an `Authorization` header act as the fixed deve
 refuses to start when this identity is enabled with any other profile. The OpenAPI document is served at
 `/v3/api-docs` in `local` only.
 
+For a demo with data, start with `ATLAS_DEMO_DATA_ENABLED=true`. The sample goal is created when an owner is
+registered, so for the existing `local-user` either reset the database (`docker compose down -v`) or use a
+fresh subject (`ATLAS_SECURITY_DEV_IDENTITY_SUBJECT=demo-user`).
+
 If port 5432 is already used on your machine (for example by a natively installed PostgreSQL), pick
 another host port:
 
@@ -94,6 +98,7 @@ not in structure. Secrets are never stored in this repository.
 | `SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI` | `https://login.example/tenant/v2.0` | JWT issuer (OIDC discovery and JWKS; ADR-0005). Required outside `local`. |
 | `SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_AUDIENCES` | `api://atlas` | Accepted JWT audience(s). Required outside `local`. |
 | `ATLAS_IDEMPOTENCY_PURGE_CRON` | `0 17 * * * *` (default) | Spring cron of the hourly purge of expired `Idempotency-Key` records (24 h lifetime). Optional. |
+| `ATLAS_DEMO_DATA_ENABLED` | `false` (default) | Demo mode ([B-11](docs/plan/PLAN-BACKEND.md)): every owner registered while it is `true` gets exactly one sample goal (the Master's degree of the frontend's sample plan), created through the normal use cases. Owners that already exist are not changed. Start-up fails if it is `true` with `prod`. Optional. |
 | `JAVA_TOOL_OPTIONS` | `-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError` | JVM options (image default shown). |
 
 | Profile | Where | Database | Logs |
