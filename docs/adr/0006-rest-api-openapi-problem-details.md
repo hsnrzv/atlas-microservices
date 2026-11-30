@@ -59,8 +59,9 @@ Proposed default:
    3.2.1 or later, added in Phase 3; compatibility with Boot 4.2 verified by spike BE-2.3).
    - A Testcontainers integration test writes `target/openapi/openapi.json`, and a committed snapshot
      `docs/api/openapi.json` must match it. The PR diff then shows every contract change.
-   - CI publishes the document as a build artifact. `openapi-publish.yml` with breaking-change detection
-     (tool to be selected and license-checked) follows in Phase 4.
+   - CI publishes the document as a build artifact. `openapi-publish.yml` (Phase 4, BE-4.1) publishes a
+     versioned document per main build and fails pull requests with breaking changes, detected with oasdiff
+     (Apache-2.0).
    - The `atlas` repository generates its TypeScript client/types from the published document.
    - `/v3/api-docs` is enabled only for `local` and `dev`. No Swagger UI in staging/prod.
 6. **Versioning:** additive changes (new optional fields, new endpoints, new enum values announced in
@@ -76,7 +77,7 @@ Proposed default:
 - The frontend depends on the published document. CI in `atlas` should fail if generated types drift
   (owned by `atlas`).
 - Code-first can lead to accidental contract changes (renamed record components). The snapshot test and
-  the later breaking-change check are the guard.
+  the breaking-change check in `openapi-publish.yml` are the guard.
 - Mobile apps stay installed for a long time, so `v1` compatibility must be kept longer than for the web
   client alone.
 

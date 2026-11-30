@@ -35,9 +35,11 @@ import dev.myatlas.goals.application.UnlockConditionRequest;
 import dev.myatlas.shared.CurrentOwner;
 import dev.myatlas.shared.idempotency.IdempotencyExecutor;
 import dev.myatlas.shared.web.ETags;
+import dev.myatlas.shared.web.RetryOnConcurrentWrite;
 
 /** Goal nodes and their dependencies (API-CONTRACT §9.6). */
 @RestController
+@RetryOnConcurrentWrite
 @RequestMapping("/api/v1/goals/{goalId}")
 @Tag(name = "Goal nodes")
 class NodeController {

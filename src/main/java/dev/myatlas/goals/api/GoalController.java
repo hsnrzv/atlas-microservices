@@ -38,9 +38,11 @@ import dev.myatlas.shared.idempotency.IdempotencyExecutor;
 import dev.myatlas.shared.idempotency.IdempotentResult;
 import dev.myatlas.shared.web.ETags;
 import dev.myatlas.shared.web.PageResponse;
+import dev.myatlas.shared.web.RetryOnConcurrentWrite;
 
 /** Goals (API-CONTRACT §9.5). */
 @RestController
+@RetryOnConcurrentWrite
 @RequestMapping("/api/v1/goals")
 @Tag(name = "Goals")
 class GoalController {

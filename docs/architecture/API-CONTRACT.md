@@ -118,7 +118,7 @@ verified by `AtlasApplicationIT`). Phase 3 adds one global `@RestControllerAdvic
   | `GOAL_TOO_LARGE` | `422` | Node count or depth bound exceeded (PLAN-BACKEND B-12) |
   | `BUSINESS_RULE_VIOLATED` | `422` | Other semantically invalid requests (`detail` explains) |
   | `PRECONDITION_REQUIRED` | `428` | Missing `If-Match` |
-  | `INTERNAL_ERROR` | `500` | Unexpected error; carries `traceId` |
+  | `INTERNAL_ERROR` | `500` | Unexpected error; carries `traceId`. Also used for errors raised before the controller, e.g. an unreachable identity provider while a bearer token is validated (the `/error` fallback renders Problem Details too) |
 
   Field-violation codes in `errors[].code` are the Jakarta constraint names (`NotBlank`, `NotNull`,
   `NotEmpty`, `Size`, `Range`, `Pattern`, ...) plus `InvalidEnum`, `InvalidFormat` and `Unknown` (unknown
@@ -209,6 +209,19 @@ versioned resources require `If-Match`:
 
 There are no silent lost updates.
 
+Concurrent writes (BE-4.3, implemented):
+
+- Every `412` carries the resource's current `ETag`, the same value a fresh `GET` returns, so the client
+  can refetch or retry without an extra round trip (`PreconditionsIT`).
+- Writes to *different* nodes of one goal all increment the goal version, so two such requests can
+  collide when they commit. They are not conflicts from the client's point of view. Write endpoints
+  (`@RetryOnConcurrentWrite`) therefore retry a commit-time `ConcurrencyFailureException` up to four times,
+  with 20–100 ms jittered backoff. A retry re-runs the `If-Match` check: a request whose version is still
+  current succeeds, and a stale one gets a proper `412` with the `ETag`. With the same `If-Match`, exactly
+  one of several concurrent edits wins (`ConcurrentWritesIT`).
+- If the retries are exhausted under sustained contention, the response is still `412 VERSION_CONFLICT`,
+  but without an `ETag`. The client should `GET` the resource and retry.
+
 Which `ETag` a write needs (FQ-21):
 
 | Write | `If-Match` |
@@ -242,6 +255,9 @@ Server behaviour:
 - The same key with the same payload replays the original status and body.
 - The same key with a different payload returns `422 IDEMPOTENCY_KEY_REUSED`.
 - A request still in progress with the same key returns `409`.
+- A replay returns the *original* response, including its `ETag` and `Location`, even if the resource
+  has changed since. Replaying a completion after the node was reopened does not complete it again
+  (`PreconditionsIT`). Clients should treat the replayed `ETag` as possibly stale.
 
 ## 9. Planned endpoint families
 
@@ -561,8 +577,9 @@ cases).
 - An integration test fetches `/v3/api-docs` and writes `target/openapi/openapi.json`. A committed
   snapshot `docs/api/openapi.json` must match it (the test fails with a diff otherwise), so every
   contract change is visible in review.
-- CI uploads the document as an artifact. `openapi-publish.yml` (Phase 4) publishes versioned
-  documents and runs a breaking-change check (tool to be selected and license-checked).
+- CI uploads the document as an artifact. `openapi-publish.yml` (BE-4.1) publishes versioned documents and runs
+  a breaking-change check with [oasdiff](https://github.com/oasdiff/oasdiff) (Apache-2.0, OpenAPI 3.1 support,
+  release binary pinned by SHA-256), see §11.2.
 - `/v3/api-docs` is enabled for `local`/`dev` only. There is no Swagger UI in staging/prod.
 - The frontend (`atlas`) generates TypeScript types/client from the published document; drift checks
   live in its CI.
@@ -605,6 +622,24 @@ Differences from the draft in §9, decided during implementation:
 | Rewards | No `GET …/reward`; the reward state is embedded in `Goal`/`GoalNode` and in `GET /rewards`. `GET /rewards` excludes archived goals. |
 | Timeline | Without `goalId`, archived goals are excluded; with `goalId`, that goal is returned in any status and an unknown id gives an empty list. A `nodeType` filter removes goal items. A node's `date` is its `dueDate`. `from` after `to` → `400` (`to`, `InvalidRange`). |
 | Dashboard | `horizonDays` (1–365, default 30) bounds `upcomingDeadlines`, which lists open nodes of active goals and is not capped. `lifeBalance` omits hidden areas. `moneySnapshot` and `timeCapacity` are `null` until Phase 6. |
+
+### 11.2 Publishing and breaking-change check (Phase 4, BE-4.1)
+
+[`.github/workflows/openapi-publish.yml`](../../.github/workflows/openapi-publish.yml) works on the committed
+snapshot, which `OpenApiSnapshotIT` keeps equal to the served document:
+
+- **Pull requests:** `oasdiff breaking` compares the snapshot with the one on the base commit
+  ([`.github/scripts/openapi-diff.sh`](../../.github/scripts/openapi-diff.sh)) and fails on any change oasdiff
+  rates `ERR` (removed endpoint or property, new required input, changed type, …; §10). A PR that implements a
+  breaking change through `/api/v2` or a documented expand/contract plan carries the label `api-breaking-change`;
+  the findings then become warnings. The changelog of every PR is written to the job summary. The job runs on
+  every PR (no path filter), so it can be made a required check.
+- **Main:** every build uploads the artifact `openapi-v1-<commit, 12 characters>` (90 days) with `openapi.json`,
+  `changelog.md` (against the previous main commit) and `metadata.json` (API version, commit, date, run id).
+  Download it with `gh run download --repo hsnrzv/atlas-microservices --pattern 'openapi-v1-*'`.
+- The snapshot must load in oasdiff, so every `$ref` must resolve (`OpenApiSnapshotIT` checks it; the
+  `Problem` schema was missing until BE-4.1).
+- Run the check locally with oasdiff installed: `.github/scripts/openapi-diff.sh origin/main`.
 
 ## 12. Non-API endpoints (Phase 1, implemented)
 

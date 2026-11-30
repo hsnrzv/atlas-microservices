@@ -1,7 +1,6 @@
 package dev.myatlas.shared.security;
 
 import java.time.Clock;
-import java.util.List;
 
 import org.springframework.boot.autoconfigure.condition.ConditionOutcome;
 import org.springframework.boot.autoconfigure.condition.SpringBootCondition;
@@ -39,6 +38,7 @@ class SecurityConfiguration {
 	SecurityFilterChain apiSecurity(HttpSecurity http, JsonMapper jsonMapper, DevIdentityProperties devIdentity,
 			Environment environment, Clock clock) throws Exception {
 		DevIdentityGuard.check(devIdentity, environment);
+		ResourceServerGuard.check(devIdentity, environment);
 		ProblemResponses problems = new ProblemResponses(jsonMapper);
 		http.csrf(csrf -> csrf.disable())
 			.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -86,17 +86,11 @@ class SecurityConfiguration {
 
 	static final class LocalIdentityWithoutProvider extends SpringBootCondition {
 
-		private static final String PREFIX = "spring.security.oauth2.resourceserver.jwt.";
-
-		private static final List<String> PROVIDER_PROPERTIES = List.of("issuer-uri", "jwk-set-uri",
-				"public-key-location");
-
 		@Override
 		public ConditionOutcome getMatchOutcome(ConditionContext context, AnnotatedTypeMetadata metadata) {
 			Environment environment = context.getEnvironment();
 			boolean enabled = environment.getProperty("atlas.security.dev-identity.enabled", Boolean.class, false);
-			boolean provider = PROVIDER_PROPERTIES.stream()
-				.anyMatch(name -> StringUtils.hasText(environment.getProperty(PREFIX + name)));
+			boolean provider = ResourceServerGuard.providerConfigured(environment);
 			return (enabled && !provider) ? ConditionOutcome.match("local identity without provider")
 					: ConditionOutcome.noMatch("provider configured or local identity disabled");
 		}

@@ -17,8 +17,10 @@ import dev.myatlas.profile.application.ProfileService;
 import dev.myatlas.profile.application.ProfileView;
 import dev.myatlas.shared.CurrentOwner;
 import dev.myatlas.shared.web.ETags;
+import dev.myatlas.shared.web.RetryOnConcurrentWrite;
 
 @RestController
+@RetryOnConcurrentWrite
 @RequestMapping("/api/v1/profile")
 @Tag(name = "Profile")
 class ProfileController {

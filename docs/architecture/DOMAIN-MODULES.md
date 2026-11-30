@@ -91,7 +91,7 @@ dependency fails `ModularityTests`.
 | `shared` | (none) | any business module | Foundation types only |
 | `profile` | `shared` | everything else | Root of ownership; account deletion/export uses the `shared` SPIs, which every module implements (dependency inversion) |
 | `ikigai` | `shared` | `goals` and others | Area settings are independent; defaults are created lazily per owner |
-| `goals` | `shared`, `ikigai` | `finance`, `capacity`, `dashboard` | Validates area keys; publishes events for others |
+| `goals` | `shared`, `ikigai`, `profile` | `finance`, `capacity`, `dashboard` | Validates area keys; publishes events for others. `profile` was added in Phase 4 only to listen to `OwnerRegistered` for the demo goal (B-11); no cycle, because `profile` depends only on `shared` |
 | `finance` | `shared`, `goals` | `capacity`, `dashboard` | Validates goal references; reacts to `GoalArchived`/`GoalDeleted` |
 | `capacity` | `shared`, `goals` | `finance`, `dashboard` | Estimates per goal/node; reacts to goal events |
 | `onboarding` | `shared`, `profile`, `ikigai`, `finance` | `goals`, `dashboard` | Orchestrates baseline capture (§6.1: focus areas, preferences, personal context, financial baseline) by calling the owning modules' use cases. `ikigai` was added in the Phase 2 review for the `areas` step (FQ-17); it creates no cycle because `ikigai` depends only on `shared` |
@@ -117,6 +117,7 @@ flowchart TD
     shared[["shared (open)<br/>value types + SPIs"]]
 
     goals --> ikigai
+    goals -.->|OwnerRegistered, demo data| profile
     finance --> goals
     capacity --> goals
     onboarding --> profile
@@ -152,7 +153,7 @@ note text.
 
 | Module | Publishes | Consumed by (planned) |
 |---|---|---|
-| `profile` | `OwnerRegistered`, `PreferencesChanged` (currency, timezone, week start) | `dashboard` cache invalidation (if any) |
+| `profile` | `OwnerRegistered`, `PreferencesChanged` (currency, timezone, week start) | `goals` demo-data seeding (B-11, only with `atlas.demo-data.enabled`); `dashboard` cache invalidation (if any) |
 | `onboarding` | `OnboardingCompleted`, `OnboardingReopened` | (frontend reads state; no backend consumer yet) |
 | `ikigai` | `IkigaiAreasChanged` | `dashboard` (if cached) |
 | `goals` | `GoalCreated`, `GoalUpdated`, `GoalArchived`, `GoalRestored`, `GoalDeleted`, `GoalNodeCompleted`, `GoalNodeReopened`, `GoalDependencyChanged` | `finance` and `capacity` (reference clean-up on archive/delete), `dashboard`, later `ai` audit |
@@ -175,6 +176,9 @@ Delivery rules:
   (`spring-modulith-starter-jpa`, table set created by Flyway), so failed deliveries are retried and not
   lost. This is open decision B-5.
 - Listeners are idempotent.
+- Exception: the demo-data seeder (B-11) listens to `OwnerRegistered` after commit, **synchronously** in a new
+  transaction, so the sample goal exists before the first response. It is best effort: a failure is logged and
+  not retried, which is acceptable for demo data and needs no publication registry.
 - No transactional outbox to external systems until there is an external consumer (§8.3).
 
 ## 5. Cross-cutting concerns

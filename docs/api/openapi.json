@@ -1531,6 +1531,57 @@
         "required" : [ "currency", "locale", "measurementSystem", "theme", "timezone", "weekStart" ],
         "type" : "object"
       },
+      "Problem" : {
+        "description" : "RFC 9457 Problem Details with Atlas extension members",
+        "properties" : {
+          "code" : {
+            "description" : "Stable error code (API-CONTRACT §4)",
+            "type" : "string"
+          },
+          "detail" : {
+            "type" : "string"
+          },
+          "errors" : {
+            "items" : {
+              "properties" : {
+                "code" : {
+                  "type" : "string"
+                },
+                "field" : {
+                  "type" : "string"
+                },
+                "message" : {
+                  "type" : "string"
+                }
+              },
+              "required" : [ "code", "field", "message" ],
+              "type" : "object"
+            },
+            "type" : "array"
+          },
+          "instance" : {
+            "format" : "uri-reference",
+            "type" : "string"
+          },
+          "status" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "traceId" : {
+            "description" : "Correlation ID, only on 5xx",
+            "type" : "string"
+          },
+          "type" : {
+            "format" : "uri-reference",
+            "type" : "string"
+          }
+        },
+        "required" : [ "code", "status", "title", "type" ],
+        "type" : "object"
+      },
       "ProfileRequest" : {
         "properties" : {
           "displayName" : {

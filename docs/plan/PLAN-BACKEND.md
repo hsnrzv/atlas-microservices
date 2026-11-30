@@ -344,7 +344,7 @@ flowchart LR
 | API | `MockMvcTester` / `RestTestClient` with full context + Testcontainers | `<module>/api/*ApiIT` | Failsafe | Validation, Problem Details codes, pagination, `ETag`/`If-Match`, idempotency, status codes |
 | Security | `spring-security-test` JWT post-processors | `*ApiIT` + `security/*IT` | Failsafe | 401 without token; wrong issuer/audience/expired → 401; cross-owner → 404 for **every** endpoint family |
 | Migration | Flyway + Testcontainers | `migration/MigrationIT` | Failsafe | Empty → latest; previous version with representative data → latest |
-| Contract | OpenAPI snapshot | `api/OpenApiSnapshotIT` | Failsafe | Generated spec equals `docs/api/openapi.json`; breaking-change check in Phase 4 |
+| Contract | OpenAPI snapshot | `api/OpenApiSnapshotIT` | Failsafe | Generated spec equals `docs/api/openapi.json` and every `$ref` resolves; breaking changes fail `openapi-publish` (oasdiff, BE-4.1) |
 | Container | `backend-container.yml` | CI | PR / main | Image starts against PostgreSQL 18, probes UP, runs as UID 10001 |
 
 - Every `*IT` reuses one PostgreSQL container per JVM (`TestcontainersConfiguration` +
@@ -626,17 +626,24 @@ with the coverage gates. Contract deviations found during implementation are lis
 
 ### Phase 4: frontend/backend integration
 
-- [ ] **BE-4.1** `openapi-publish.yml`: versioned OpenAPI artifact per main build; breaking-change check
-  against the previous snapshot (tool selected and licence-checked).
-- [ ] **BE-4.2** Local integration guide: backend `local` profile + Angular dev proxy (`/api` →
-  `:8080`) + development identity; documented in README and `atlas` README.
-- [ ] **BE-4.3** Behaviour needed by optimistic UI updates: `412` responses carry the current `ETag`;
-  idempotent replays return the original response; tests.
-- [ ] **BE-4.4** Demo data switch per B-11 (guarded, uses normal use cases).
+- [x] **BE-4.1** `openapi-publish.yml`: versioned OpenAPI artifact per main build; breaking-change check
+  against the previous snapshot (tool selected and licence-checked). Done: oasdiff, API-CONTRACT §11.2.
+- [x] **BE-4.2** Local integration guide: backend `local` profile + Angular dev proxy (`/api` →
+  `:8080`) + development identity; documented in README and `atlas` README. Done: README "Local integration
+  with the frontend"; verified with the frontend's HTTP adapters (`npm start -- --configuration production`).
+- [x] **BE-4.3** Behaviour needed by optimistic UI updates: `412` responses carry the current `ETag`;
+  idempotent replays return the original response; tests. Done: `PreconditionsIT`, `ConcurrentWritesIT`;
+  commit-time conflicts between independent writes are retried (API-CONTRACT §7).
+- [x] **BE-4.4** Demo data switch per B-11 (guarded, uses normal use cases). Done: `DemoDataSeeder` in `goals`
+  listens to `OwnerRegistered` (DOMAIN-MODULES §4), `DemoDataIT`; the optional thesis keeps weight 1 because
+  weights must be positive.
 - [ ] **BE-4.5** Staging readiness with `atlas-infra`: JWT issuer/audience environment variables, database
-  credentials from secrets, staging access model per R-2; e2e run green in staging.
+  credentials from secrets, staging access model per R-2; e2e run green in staging. Backend side done:
+  start-up fails without an issuer (outside `local`) or without an audience; README "Staging readiness".
+  Blocked on INF-4.2 (staging live) and R-2.
 - [ ] **BE-4.6** Performance check of dashboard and tree endpoints against the §12 target; record
-  results.
+  results. `scripts/perf-check.sh` is ready; local reference (not staging) p95 30 ms dashboard, 20 ms tree.
+  Blocked on INF-4.2.
 
 ### Later phases (outline only)
 

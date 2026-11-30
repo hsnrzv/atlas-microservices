@@ -28,9 +28,11 @@ import dev.myatlas.goals.application.NoteView;
 import dev.myatlas.shared.CurrentOwner;
 import dev.myatlas.shared.web.ETags;
 import dev.myatlas.shared.web.PageResponse;
+import dev.myatlas.shared.web.RetryOnConcurrentWrite;
 
 /** Notes on goals and nodes (API-CONTRACT §9.6, FQ-9, FQ-21). */
 @RestController
+@RetryOnConcurrentWrite
 @RequestMapping("/api/v1/goals/{goalId}/notes")
 @Tag(name = "Goal notes")
 class NoteController {

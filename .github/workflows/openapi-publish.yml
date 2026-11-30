@@ -1,0 +1,107 @@
+name: openapi-publish
+
+# Publishes the OpenAPI document of every main build and checks pull requests for breaking API changes
+# (BE-4.1, API-CONTRACT §10–§11). It reads the committed snapshot docs/api/openapi.json, which OpenApiSnapshotIT
+# in backend-ci keeps equal to the document the application serves, so no Maven build is needed here.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+  push:
+    branches: [main]
+
+# Least privilege: jobs only read the repository and upload artifacts.
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # oasdiff (Apache-2.0, OpenAPI 3.1 support). Update version and SHA-256 together from the release checksums.txt.
+  OASDIFF_VERSION: 1.41.0
+  OASDIFF_SHA256: 96365453163118e6503eb71742643d9ee67f91aedbaadd1a1ce9c6213e3b71c7
+
+jobs:
+  # Runs on every pull request (no path filter), so it can be a required check. A breaking change fails it unless
+  # the PR carries the label `api-breaking-change` (an /api/v2 or documented expand/contract change, §10).
+  breaking-changes:
+    name: OpenAPI breaking-change check
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Fetch the base commit
+        run: git fetch --no-tags --depth=1 origin "$BASE_SHA"
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+
+      - name: Install oasdiff
+        run: bash .github/scripts/install-oasdiff.sh
+
+      - name: Compare with the base snapshot
+        run: bash .github/scripts/openapi-diff.sh "$BASE_SHA" "$ALLOW_BREAKING"
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          ALLOW_BREAKING: ${{ contains(github.event.pull_request.labels.*.name, 'api-breaking-change') }}
+
+  publish:
+    name: Publish versioned OpenAPI document
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Install oasdiff
+        run: bash .github/scripts/install-oasdiff.sh
+
+      # Informational on main: the gate is the pull request check. The previous main commit is normally HEAD^;
+      # github.event.before is used when it is available (it is all zeros for a new branch).
+      - name: Changelog against the previous main commit
+        run: |
+          base=HEAD^
+          if [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ] \
+            && git cat-file -e "$BEFORE^{commit}" 2> /dev/null; then
+            base=$BEFORE
+          fi
+          bash .github/scripts/openapi-diff.sh "$base" true
+        env:
+          BEFORE: ${{ github.event.before }}
+          OUT_DIR: target/openapi-diff
+
+      - name: Assemble the versioned document
+        id: version
+        run: |
+          short=${GITHUB_SHA:0:12}
+          mkdir -p target/openapi-publish
+          cp docs/api/openapi.json target/openapi-publish/openapi.json
+          if [ -f target/openapi-diff/changelog.md ]; then
+            cp target/openapi-diff/changelog.md target/openapi-publish/changelog.md
+          fi
+          jq -n --arg commit "$GITHUB_SHA" --arg run "$GITHUB_RUN_ID" \
+            --arg date "$(git show -s --format=%cI HEAD)" \
+            --arg api "$(jq -r .info.version docs/api/openapi.json)" \
+            --arg openapi "$(jq -r .openapi docs/api/openapi.json)" \
+            '{apiVersion: $api, openapi: $openapi, commit: $commit, committedAt: $date, runId: $run}' \
+            > target/openapi-publish/metadata.json
+          echo "name=openapi-$(jq -r .info.version docs/api/openapi.json)-${short}" >> "$GITHUB_OUTPUT"
+
+      # One artifact per main build, e.g. openapi-v1-0123456789ab (document, changelog, metadata).
+      - name: Upload versioned OpenAPI document
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.version.outputs.name }}
+          path: target/openapi-publish/
+          retention-days: 90
+          if-no-files-found: error

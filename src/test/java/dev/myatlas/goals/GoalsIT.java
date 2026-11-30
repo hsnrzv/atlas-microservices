@@ -107,6 +107,11 @@ class GoalsIT extends GoalApiTest {
 	}
 
 	@Test
+	void aNewOwnerHasNoGoalsWithoutDemoData() {
+		assertThat(getJson("/api/v1/goals").read("$.page.totalElements", Integer.class)).isZero();
+	}
+
+	@Test
 	void listFiltersSortsAndHidesArchivedGoals() {
 		createGoal("""
 				{ "title": "Marathon", "primaryAreaKey": "HEALTH", "status": "ACTIVE",
