@@ -628,8 +628,9 @@ with the coverage gates. Contract deviations found during implementation are lis
 
 - [x] **BE-4.1** `openapi-publish.yml`: versioned OpenAPI artifact per main build; breaking-change check
   against the previous snapshot (tool selected and licence-checked). Done: oasdiff, API-CONTRACT §11.2.
-- [ ] **BE-4.2** Local integration guide: backend `local` profile + Angular dev proxy (`/api` →
-  `:8080`) + development identity; documented in README and `atlas` README.
+- [x] **BE-4.2** Local integration guide: backend `local` profile + Angular dev proxy (`/api` →
+  `:8080`) + development identity; documented in README and `atlas` README. Done: README "Local integration
+  with the frontend"; verified with the frontend's HTTP adapters (`npm start -- --configuration production`).
 - [x] **BE-4.3** Behaviour needed by optimistic UI updates: `412` responses carry the current `ETag`;
   idempotent replays return the original response; tests. Done: `PreconditionsIT`, `ConcurrentWritesIT`;
   commit-time conflicts between independent writes are retried (API-CONTRACT §7).

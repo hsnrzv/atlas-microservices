@@ -64,6 +64,33 @@ ATLAS_DB_PORT=15432 ./mvnw spring-boot:run -Dspring-boot.run.profiles=local
 The full local stack (frontend + backend + edge proxy on port 8000) is started from
 [`atlas-infra/local`](https://github.com/hsnrzv/atlas-infra).
 
+### Local integration with the frontend
+
+To develop the [`atlas`](https://github.com/hsnrzv/atlas) frontend against this backend without containers
+(BE-4.2):
+
+```bash
+# terminal 1: backend on :8080 with the compose database and the development identity
+./mvnw spring-boot:run -Dspring-boot.run.profiles=local
+# optional demo data for a new owner: ATLAS_DEMO_DATA_ENABLED=true ATLAS_SECURITY_DEV_IDENTITY_SUBJECT=demo-user ./mvnw …
+
+# terminal 2: frontend on :4200 using its HTTP adapters
+cd ../atlas
+npm start -- --configuration production   # plain `npm start` uses the in-memory mock data
+```
+
+- The Angular dev server proxies `/api` to `http://localhost:8080` (`proxy.conf.json`). The browser sees a single
+  origin, so the backend needs no CORS configuration, and there is none.
+- The frontend's `auth` flag is off, so it sends no `Authorization` header. The `local` profile authenticates such
+  requests as the development user (`urn:atlas:local` / `local-user`). A request **with** an `Authorization` header is
+  not replaced by the development user; without a configured issuer it is rejected with `401`.
+- Each development subject is its own owner. Change `ATLAS_SECURITY_DEV_IDENTITY_SUBJECT` for a clean workspace,
+  or reset all data with `docker compose down -v`.
+- The OpenAPI document at `http://localhost:8080/v3/api-docs` matches the committed
+  [`docs/api/openapi.json`](docs/api/openapi.json) that the frontend generates its types from.
+- Checked on 2026-11-30: the frontend's welcome and onboarding state, My Atlas dashboard and recent progress load
+  from the backend through the proxy.
+
 ## Commands
 
 | Task | Command |
