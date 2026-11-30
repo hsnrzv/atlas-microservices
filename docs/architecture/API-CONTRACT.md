@@ -118,7 +118,7 @@ verified by `AtlasApplicationIT`). Phase 3 adds one global `@RestControllerAdvic
   | `GOAL_TOO_LARGE` | `422` | Node count or depth bound exceeded (PLAN-BACKEND B-12) |
   | `BUSINESS_RULE_VIOLATED` | `422` | Other semantically invalid requests (`detail` explains) |
   | `PRECONDITION_REQUIRED` | `428` | Missing `If-Match` |
-  | `INTERNAL_ERROR` | `500` | Unexpected error; carries `traceId` |
+  | `INTERNAL_ERROR` | `500` | Unexpected error; carries `traceId`. Also used for errors raised before the controller, e.g. an unreachable identity provider while a bearer token is validated (the `/error` fallback renders Problem Details too) |
 
   Field-violation codes in `errors[].code` are the Jakarta constraint names (`NotBlank`, `NotNull`,
   `NotEmpty`, `Size`, `Range`, `Pattern`, ...) plus `InvalidEnum`, `InvalidFormat` and `Unknown` (unknown

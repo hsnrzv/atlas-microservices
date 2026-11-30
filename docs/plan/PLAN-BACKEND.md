@@ -638,9 +638,12 @@ with the coverage gates. Contract deviations found during implementation are lis
   listens to `OwnerRegistered` (DOMAIN-MODULES §4), `DemoDataIT`; the optional thesis keeps weight 1 because
   weights must be positive.
 - [ ] **BE-4.5** Staging readiness with `atlas-infra`: JWT issuer/audience environment variables, database
-  credentials from secrets, staging access model per R-2; e2e run green in staging.
+  credentials from secrets, staging access model per R-2; e2e run green in staging. Backend side done:
+  start-up fails without an issuer (outside `local`) or without an audience; README "Staging readiness".
+  Blocked on INF-4.2 (staging live) and R-2.
 - [ ] **BE-4.6** Performance check of dashboard and tree endpoints against the §12 target; record
-  results.
+  results. `scripts/perf-check.sh` is ready; local reference (not staging) p95 30 ms dashboard, 20 ms tree.
+  Blocked on INF-4.2.
 
 ### Later phases (outline only)
 

@@ -45,7 +45,7 @@ spring:
       fail-on-unknown-properties: true
   # ADR-0005: spring.security.oauth2.resourceserver.jwt.issuer-uri (OIDC discovery + JWKS) and .audiences (mandatory)
   # come from the environment only (SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI / _AUDIENCES). Without
-  # them, and without the local identity, the application does not start.
+  # them, and without the local identity, the application does not start; nor with an issuer but no audience.
   lifecycle:
     timeout-per-shutdown-phase: 20s
 

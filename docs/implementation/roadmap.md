@@ -2,9 +2,10 @@
 
 - Status: **Proposed 2026-11-17**, awaiting owner approval. **Phase 1 is complete and Gate 1 is met
   (2026-11-27):** the repository is public, the `main` ruleset requires both workflows, and `backend-ci` and
-  `backend-container` are green on GitHub. **Phase 2 is complete and Gate 2 is met (2026-11-27)**, including BE-2.4 (GHCR publishing and auto-merged `atlas-infra` dev bump PRs). **Phase 3 is implemented (2026-11-28)** on the
-  local branch `feat/phase-3-core-domain` (BE-3.01…BE-3.82, `./mvnw verify` green with the JaCoCo gates); Gate 3
-  awaits review, merge and the staging access decision (R-2). Phase 4 has not started.
+  `backend-container` are green on GitHub. **Phase 2 is complete and Gate 2 is met (2026-11-27)**, including BE-2.4 (GHCR publishing and auto-merged `atlas-infra` dev bump PRs). **Phase 3 is complete (2026-11-28)**: BE-3.01…BE-3.82
+  merged to `main` in PR #15 with green CI; of Gate 3 only the staging access decision (R-2) is open. **Phase 4
+  is in progress (2026-11-30)** on the local branch `feat/phase-4-integration`: BE-4.1…BE-4.4 are done and the
+  backend side of BE-4.5/BE-4.6 is prepared; both wait for staging (infra INF-4.2) and R-2.
 - Purpose: set the order in which the backend is built, phase by phase, with an explicit gate between phases and the
   cross-repository hand-offs that unblock the frontend and infrastructure.
 - Maps the cross-repository phases P0–P11 in `atlas` `docs/plan/IMPLEMENTATION-ROADMAP.md` onto the existing backlog
@@ -66,28 +67,29 @@ Order per PLAN-BACKEND §14. Steps run in order; within a step the items are seq
 
 | Step | ID(s) | Item | Unblocks | Status |
 |---|---|---|---|---|
-| 3.0 | BE-3.01 | `shared` module: value types, `Clock`, Jackson config | everything below | done 2026-11-28 (`feat/phase-3-core-domain`) |
-| 3.0 | BE-3.02 | Problem Details error model and `code` catalogue | `atlas` F4-2 error mapping | done 2026-11-28 (`feat/phase-3-core-domain`) |
-| 3.0 | BE-3.03 | Security baseline: resource server, `CurrentOwner`, `local` development identity with start-up guard | BE-4.2 | done 2026-11-28 (`feat/phase-3-core-domain`); security tests in `SecurityIT` |
-| 3.0 | BE-3.04 | `ETag`/`If-Match`, pagination, `Idempotency-Key` component | `atlas` F4-3 against the real API | done 2026-11-28 (`feat/phase-3-core-domain`) |
-| 3.0 | BE-3.05 | springdoc, snapshot test, `docs/api/openapi.json` | early snapshot for `atlas` F3-5 | done 2026-11-28 (`feat/phase-3-core-domain`) |
-| 3.0 | BE-3.06 | Architecture tests and JaCoCo gates | — | done 2026-11-28 (`feat/phase-3-core-domain`) |
-| 3.1 | BE-3.10…3.12 | Profile (JIT owner), baseline snapshot, onboarding | `atlas` onboarding flow | done 2026-11-28 (`feat/phase-3-core-domain`) |
-| 3.2 | BE-3.20 | Life Dimensions (`ikigai` areas) | `atlas` Life Dimensions page | done 2026-11-28 (`feat/phase-3-core-domain`) |
-| 3.3 | BE-3.30, 3.31 | Goals and node tree (bounds B-12) | `atlas` Destinations/Waypoints (critical path) | done 2026-11-28 (`feat/phase-3-core-domain`) |
-| 3.4 | BE-3.40, 3.41 | Dependencies, unlocks, complete/reopen, audited override | `atlas` Connections, Steps | done 2026-11-28 (`feat/phase-3-core-domain`) |
-| 3.5 | BE-3.50, 3.51 | Progress calculator and rewards | `atlas` Awards, progress display | done 2026-11-28 (`feat/phase-3-core-domain`) |
-| 3.6 | BE-3.60…3.62 | Notes, change log, goal links | `atlas` notes, Journey history | done 2026-11-28 (`feat/phase-3-core-domain`) |
-| 3.7 | BE-3.70, 3.71 | Timeline read model and dashboard | `atlas` My Atlas, Journey | done 2026-11-28 (`feat/phase-3-core-domain`); `GET /timeline`, `GET /rewards` (Awards read model), `GET /dashboard` |
-| exit | BE-3.80 | `MigrationIT` from the previous version | — | done 2026-11-28 (`feat/phase-3-core-domain`): `MigrationIT` applies every version step by step from an empty schema and upgrades representative data from the previous version |
-| exit | BE-3.81 | Cross-owner / unauthenticated security matrix for every endpoint family | — | done 2026-11-28 (`feat/phase-3-core-domain`): `SecurityIT` drives 401 for every operation in the snapshot, invalid tokens, and the cross-owner 404 matrix |
-| exit | BE-3.82 | Publish the OpenAPI snapshot; API-CONTRACT points to it | `atlas` F3-5, F4-1 | done 2026-11-28 (`feat/phase-3-core-domain`): `docs/api/openapi.json` (34 paths), also uploaded by `backend-ci` as the `backend-openapi` artifact; reviewed against the `atlas` wire types (API-CONTRACT §11.1) |
+| 3.0 | BE-3.01 | `shared` module: value types, `Clock`, Jackson config | everything below | done 2026-11-28 (PR #15) |
+| 3.0 | BE-3.02 | Problem Details error model and `code` catalogue | `atlas` F4-2 error mapping | done 2026-11-28 (PR #15) |
+| 3.0 | BE-3.03 | Security baseline: resource server, `CurrentOwner`, `local` development identity with start-up guard | BE-4.2 | done 2026-11-28 (PR #15); security tests in `SecurityIT` |
+| 3.0 | BE-3.04 | `ETag`/`If-Match`, pagination, `Idempotency-Key` component | `atlas` F4-3 against the real API | done 2026-11-28 (PR #15) |
+| 3.0 | BE-3.05 | springdoc, snapshot test, `docs/api/openapi.json` | early snapshot for `atlas` F3-5 | done 2026-11-28 (PR #15) |
+| 3.0 | BE-3.06 | Architecture tests and JaCoCo gates | — | done 2026-11-28 (PR #15) |
+| 3.1 | BE-3.10…3.12 | Profile (JIT owner), baseline snapshot, onboarding | `atlas` onboarding flow | done 2026-11-28 (PR #15) |
+| 3.2 | BE-3.20 | Life Dimensions (`ikigai` areas) | `atlas` Life Dimensions page | done 2026-11-28 (PR #15) |
+| 3.3 | BE-3.30, 3.31 | Goals and node tree (bounds B-12) | `atlas` Destinations/Waypoints (critical path) | done 2026-11-28 (PR #15) |
+| 3.4 | BE-3.40, 3.41 | Dependencies, unlocks, complete/reopen, audited override | `atlas` Connections, Steps | done 2026-11-28 (PR #15) |
+| 3.5 | BE-3.50, 3.51 | Progress calculator and rewards | `atlas` Awards, progress display | done 2026-11-28 (PR #15) |
+| 3.6 | BE-3.60…3.62 | Notes, change log, goal links | `atlas` notes, Journey history | done 2026-11-28 (PR #15) |
+| 3.7 | BE-3.70, 3.71 | Timeline read model and dashboard | `atlas` My Atlas, Journey | done 2026-11-28 (PR #15); `GET /timeline`, `GET /rewards` (Awards read model), `GET /dashboard` |
+| exit | BE-3.80 | `MigrationIT` from the previous version | — | done 2026-11-28 (PR #15): `MigrationIT` applies every version step by step from an empty schema and upgrades representative data from the previous version |
+| exit | BE-3.81 | Cross-owner / unauthenticated security matrix for every endpoint family | — | done 2026-11-28 (PR #15): `SecurityIT` drives 401 for every operation in the snapshot, invalid tokens, and the cross-owner 404 matrix |
+| exit | BE-3.82 | Publish the OpenAPI snapshot; API-CONTRACT points to it | `atlas` F3-5, F4-1 | done 2026-11-28 (PR #15): `docs/api/openapi.json` (34 paths), also uploaded by `backend-ci` as the `backend-openapi` artifact; reviewed against the `atlas` wire types (API-CONTRACT §11.1) |
 
 **Gate 3:** PLAN-BACKEND §12 "Phase 3" criteria met: every Phase 3 endpoint in the snapshot; 401/404/400/412/428
 proven per family; domain tests for nested progress, cycles, ALL/ANY and override audit; `MigrationIT` green;
 coverage gates met; `ModularityTests` clean. The staging access model (R-2) is decided. **Status 2026-11-28:** the
-technical criteria are met on `feat/phase-3-core-domain` (101 unit tests, 310 integration tests including a
-negative test per database constraint, JaCoCo gates, `ModularityTests`); open: review and merge, green CI on GitHub, the R-2 decision.
+technical criteria are met (101 unit tests, 310 integration tests including a negative test per database
+constraint, JaCoCo gates, `ModularityTests`); merged to `main` in PR #15 with green CI on GitHub. Open: the R-2
+decision.
 
 ### Phase 4 — Frontend/backend integration
 
@@ -99,11 +101,12 @@ Needs Gate 3 and, for BE-4.5, infra Phase 4 (staging).
 | BE-4.2 | Local integration guide: `local` profile + Angular proxy + development identity | `atlas` F4-4, F4-6 | done 2026-11-30: README "Local integration with the frontend"; checked live with `atlas` on its HTTP adapters (`npm start -- --configuration production`): onboarding state, dashboard and recent progress load through the proxy. `atlas` README section on its local branch `docs/local-backend-integration` |
 | BE-4.3 | `412` carries the current `ETag`; idempotent replays return the original response | `atlas` F4-3 end to end | done 2026-11-30: `PreconditionsIT` covers stale `If-Match` on goal, node, note, reward, profile and area writes, plus create/complete replays. Concurrent writes to different nodes of one goal returned spurious `412`s (shared goal version), so write endpoints now retry commit-time conflicts (`@RetryOnConcurrentWrite`, Spring Framework 7 `@Retryable`; `ConcurrentWritesIT`; API-CONTRACT §7–§8) |
 | BE-4.4 | Guarded demo-data switch (B-11), off by default | — | done 2026-11-30: `atlas.demo-data.enabled` (`ATLAS_DEMO_DATA_ENABLED`) seeds the sample Master's goal for each new owner after registration commits, through `GoalService`/`NodeService`/`RewardService`; start-up fails with `prod`. `goals` now may depend on `profile` (event only; DOMAIN-MODULES §3) |
-| BE-4.5 | Staging readiness: JWT issuer/audience env, DB secrets, access model per R-2; e2e green | `atlas` Gate 9; infra Gate 4 | open |
-| BE-4.6 | Performance check: p95 < 300 ms for dashboard and a 500-node tree in staging | — | open |
+| BE-4.5 | Staging readiness: JWT issuer/audience env, DB secrets, access model per R-2; e2e green | `atlas` Gate 9; infra Gate 4 | backend side done 2026-11-30, blocked on infra INF-4.2 and R-2: start-up now fails without an issuer (outside `local`) or with an issuer but no audience (`ResourceServerGuard`); an unreachable issuer gives `500` Problem Details instead of Boot's error JSON; README "Staging readiness". The `atlas-infra` overlays still set no issuer/audience. Open: staging live, e2e green |
+| BE-4.6 | Performance check: p95 < 300 ms for dashboard and a 500-node tree in staging | — | script done 2026-11-30 (`scripts/perf-check.sh`); local reference p95 30 ms dashboard, 20 ms tree (not staging). Open: run against staging (INF-4.2) |
 
 **Gate 4:** PLAN-BACKEND §12 "Phase 4" criteria met: the frontend runs on the HTTP adapters only; e2e green in
-staging with the agreed access model (R-2).
+staging with the agreed access model (R-2). **Status 2026-11-30:** pending; the backend items are ready, but
+staging (INF-4.2), the R-2 decision and the frontend's HTTP-only switch (`atlas` F4) are still open.
 
 ### Phases 5–11 — Outline
 
