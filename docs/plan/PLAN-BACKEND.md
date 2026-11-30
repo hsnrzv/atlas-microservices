@@ -344,7 +344,7 @@ flowchart LR
 | API | `MockMvcTester` / `RestTestClient` with full context + Testcontainers | `<module>/api/*ApiIT` | Failsafe | Validation, Problem Details codes, pagination, `ETag`/`If-Match`, idempotency, status codes |
 | Security | `spring-security-test` JWT post-processors | `*ApiIT` + `security/*IT` | Failsafe | 401 without token; wrong issuer/audience/expired → 401; cross-owner → 404 for **every** endpoint family |
 | Migration | Flyway + Testcontainers | `migration/MigrationIT` | Failsafe | Empty → latest; previous version with representative data → latest |
-| Contract | OpenAPI snapshot | `api/OpenApiSnapshotIT` | Failsafe | Generated spec equals `docs/api/openapi.json`; breaking-change check in Phase 4 |
+| Contract | OpenAPI snapshot | `api/OpenApiSnapshotIT` | Failsafe | Generated spec equals `docs/api/openapi.json` and every `$ref` resolves; breaking changes fail `openapi-publish` (oasdiff, BE-4.1) |
 | Container | `backend-container.yml` | CI | PR / main | Image starts against PostgreSQL 18, probes UP, runs as UID 10001 |
 
 - Every `*IT` reuses one PostgreSQL container per JVM (`TestcontainersConfiguration` +
@@ -626,8 +626,8 @@ with the coverage gates. Contract deviations found during implementation are lis
 
 ### Phase 4: frontend/backend integration
 
-- [ ] **BE-4.1** `openapi-publish.yml`: versioned OpenAPI artifact per main build; breaking-change check
-  against the previous snapshot (tool selected and licence-checked).
+- [x] **BE-4.1** `openapi-publish.yml`: versioned OpenAPI artifact per main build; breaking-change check
+  against the previous snapshot (tool selected and licence-checked). Done: oasdiff, API-CONTRACT §11.2.
 - [ ] **BE-4.2** Local integration guide: backend `local` profile + Angular dev proxy (`/api` →
   `:8080`) + development identity; documented in README and `atlas` README.
 - [ ] **BE-4.3** Behaviour needed by optimistic UI updates: `412` responses carry the current `ETag`;

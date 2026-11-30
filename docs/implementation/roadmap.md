@@ -95,7 +95,7 @@ Needs Gate 3 and, for BE-4.5, infra Phase 4 (staging).
 
 | ID | Item | Unblocks | Status |
 |---|---|---|---|
-| BE-4.1 | `openapi-publish.yml`: versioned artifact per main build + breaking-change check | `atlas` F4-1 regeneration; infra INF-4.1 | open |
+| BE-4.1 | `openapi-publish.yml`: versioned artifact per main build + breaking-change check | `atlas` F4-1 regeneration; infra INF-4.1 | done 2026-11-30 (`feat/phase-4-integration`): oasdiff 1.41.0 (Apache-2.0, SHA-256 pinned) fails PRs with breaking changes unless labelled `api-breaking-change`; main uploads `openapi-v1-<sha12>` (API-CONTRACT §11.2). Fixed the missing `Problem` schema the snapshot referenced |
 | BE-4.2 | Local integration guide: `local` profile + Angular proxy + development identity | `atlas` F4-4, F4-6 | open |
 | BE-4.3 | `412` carries the current `ETag`; idempotent replays return the original response | `atlas` F4-3 end to end | open |
 | BE-4.4 | Guarded demo-data switch (B-11), off by default | — | open |
@@ -147,7 +147,7 @@ Boot 4.x, Maven Wrapper); identity provider Microsoft Entra External ID (B-1, 20
 | ADR-0004 schema strategy, ADR-0005 authentication, ADR-0006 REST/OpenAPI | Accepted by the owner 2026-11-27 (BFF session in Phase 9) | Gate 2 (met) |
 | Image scanner (BE-1.13) | Trivy (Apache-2.0), same version and policy as `atlas` — in CI since 2026-11-27; confirm at infra INF-2.0 | INF-2.0 |
 | Staging access before Phase 9 (R-2) | Staging allow-listed (NSG) plus a staging-only Entra app registration for e2e | Gate 3 |
-| Breaking-change check tool (BE-4.1) | Choose and licence-check during BE-4.1 | Phase 4 |
+| Breaking-change check tool (BE-4.1) | **Decided 2026-11-30:** oasdiff (Apache-2.0, OpenAPI 3.1), release binary pinned by SHA-256 | done |
 | Migration execution (B-7, infra ADR-0008) | Start-up Flyway until Phase 9, then PreSync Job | Phase 9 |
 
 ## 5. Risks
