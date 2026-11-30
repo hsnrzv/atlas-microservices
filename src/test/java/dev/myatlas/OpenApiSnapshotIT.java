@@ -6,6 +6,10 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -40,15 +44,14 @@ class OpenApiSnapshotIT {
 		.enable(JsonNodeFeature.WRITE_PROPERTIES_SORTED)
 		.build();
 
+	private static final Pattern SCHEMA_REF = Pattern.compile("\"#/components/schemas/([^\"]+)\"");
+
 	@Autowired
 	private RestTestClient http;
 
 	@Test
 	void committedSnapshotMatchesTheServedDocument() throws IOException {
-		byte[] served = http.get().uri("/v3/api-docs").exchange()
-			.expectStatus().isOk()
-			.expectBody().returnResult().getResponseBody();
-		String generated = normalise(new String(served, StandardCharsets.UTF_8));
+		String generated = normalise(served());
 		Files.createDirectories(GENERATED.getParent());
 		Files.writeString(GENERATED, generated);
 		if (Boolean.getBoolean("openapi.update")) {
@@ -59,6 +62,27 @@ class OpenApiSnapshotIT {
 		assertThat(Files.readString(SNAPSHOT))
 			.as("docs/api/openapi.json is outdated; run ./mvnw verify -Dopenapi.update=true and review the diff")
 			.isEqualTo(generated);
+	}
+
+	@Test
+	void everySchemaReferenceResolves() {
+		String served = served();
+		JsonNode schemas = MAPPER.readTree(served).path("components").path("schemas");
+		Set<String> missing = new TreeSet<>();
+		Matcher refs = SCHEMA_REF.matcher(served);
+		while (refs.find()) {
+			if (!schemas.has(refs.group(1))) {
+				missing.add(refs.group(1));
+			}
+		}
+		assertThat(missing).as("$ref targets missing from components.schemas").isEmpty();
+	}
+
+	private String served() {
+		byte[] body = http.get().uri("/v3/api-docs").exchange()
+			.expectStatus().isOk()
+			.expectBody().returnResult().getResponseBody();
+		return new String(body, StandardCharsets.UTF_8);
 	}
 
 	static String normalise(String json) {

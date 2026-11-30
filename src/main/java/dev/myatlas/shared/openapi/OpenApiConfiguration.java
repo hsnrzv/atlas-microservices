@@ -1,6 +1,7 @@
 package dev.myatlas.shared.openapi;
 
 import java.math.BigDecimal;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -58,18 +59,25 @@ class OpenApiConfiguration {
 				.license(new License().name("Proprietary")))
 			.servers(List.of(new Server().url("/")))
 			.components(new Components().addSecuritySchemes(BEARER,
-					new SecurityScheme().type(SecurityScheme.Type.HTTP).scheme("bearer").bearerFormat("JWT"))
-				.addSchemas(PROBLEM, problemSchema()))
+					new SecurityScheme().type(SecurityScheme.Type.HTTP).scheme("bearer").bearerFormat("JWT")))
 			.addSecurityItem(new SecurityRequirement().addList(BEARER));
 	}
 
-	/** Adds the Problem Details responses to every operation (API-CONTRACT §3, §4, §7). */
+	/**
+	 * Adds the Problem Details responses to every operation (API-CONTRACT §3, §4, §7). The {@code Problem} schema is
+	 * registered here, next to its references: springdoc drops schemas from the base document that no operation
+	 * references yet.
+	 */
 	@Bean
 	OpenApiCustomizer problemResponses() {
 		return openApi -> {
 			if (openApi.getPaths() == null) {
 				return;
 			}
+			if (openApi.getComponents() == null) {
+				openApi.setComponents(new Components());
+			}
+			openApi.getComponents().addSchemas(PROBLEM, problemSchema());
 			openApi.getPaths().forEach((path, item) -> item.readOperationsMap().forEach((method, operation) -> {
 				ApiResponses responses = operation.getResponses();
 				add(responses, "400", "Malformed request or validation failed");
@@ -148,16 +156,16 @@ class OpenApiConfiguration {
 	@SuppressWarnings("rawtypes")
 	private static Schema<?> problemSchema() {
 		Schema<?> fieldError = new ObjectSchema()
-			.properties(Map.<String, Schema>of("field", new StringSchema(), "code", new StringSchema(), "message",
-					new StringSchema()))
+			.properties(new LinkedHashMap<>(Map.<String, Schema>of("field", new StringSchema(), "code", new StringSchema(), "message",
+					new StringSchema())))
 			.required(List.of("field", "code", "message"));
 		return new ObjectSchema().description("RFC 9457 Problem Details with Atlas extension members")
-			.properties(Map.<String, Schema>of("type", new StringSchema().format("uri-reference"), "title",
+			.properties(new LinkedHashMap<>(Map.<String, Schema>of("type", new StringSchema().format("uri-reference"), "title",
 					new StringSchema(), "status", new IntegerSchema(), "detail", new StringSchema(), "instance",
 					new StringSchema().format("uri-reference"), "code",
 					new StringSchema().description("Stable error code (API-CONTRACT §4)"), "errors",
 					new ArraySchema().items(fieldError), "traceId",
-					new StringSchema().description("Correlation ID, only on 5xx")))
+					new StringSchema().description("Correlation ID, only on 5xx"))))
 			.required(List.of("type", "title", "status", "code"));
 	}
 
