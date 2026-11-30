@@ -8,7 +8,8 @@ import org.springframework.core.env.Environment;
 /** Refuses to start when the local identity is enabled together with a deployed profile (ADR-0005 §6). */
 final class DevIdentityGuard {
 
-	static final List<String> FORBIDDEN_PROFILES = List.of("dev", "staging", "prod");
+	/** Deployed stages ({@code test}, {@code prod}) and the retired {@code dev}/{@code staging} names. */
+	static final List<String> FORBIDDEN_PROFILES = List.of("test", "prod", "dev", "staging");
 
 	private DevIdentityGuard() {
 	}

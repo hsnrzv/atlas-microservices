@@ -40,6 +40,26 @@ class DevIdentityFilterTest {
 	}
 
 	@Test
+	void usesTheSubjectOfTheDevUserHeader() throws Exception {
+		MockHttpServletRequest request = new MockHttpServletRequest();
+		request.addHeader(DevIdentityFilter.USER_HEADER, "e2e-1a2b.c_d:3");
+		JwtAuthenticationToken token = (JwtAuthenticationToken) run(request);
+		assertThat(token.getToken().getSubject()).isEqualTo("e2e-1a2b.c_d:3");
+		assertThat(token.getToken().getClaimAsString("iss")).isEqualTo("urn:test");
+	}
+
+	@Test
+	void rejectsAnInvalidDevUserHeader() throws Exception {
+		MockHttpServletRequest request = new MockHttpServletRequest();
+		request.addHeader(DevIdentityFilter.USER_HEADER, "not valid/" + "x".repeat(70));
+		MockHttpServletResponse response = new MockHttpServletResponse();
+		AtomicReference<Boolean> called = new AtomicReference<>(false);
+		filter.doFilter(request, response, (req, res) -> called.set(true));
+		assertThat(response.getStatus()).isEqualTo(400);
+		assertThat(called.get()).isFalse();
+	}
+
+	@Test
 	void leavesRequestsWithAuthorizationToTheResourceServer() throws Exception {
 		MockHttpServletRequest request = new MockHttpServletRequest();
 		request.addHeader(HttpHeaders.AUTHORIZATION, "Bearer token");

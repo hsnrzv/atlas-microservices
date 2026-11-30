@@ -1,4 +1,4 @@
-# Common configuration for every profile (local, dev, staging, prod) and tests.
+# Common configuration for every stage (local, test, prod) and tests.
 # Environment-specific values come from environment variables, never from this file:
 #   SPRING_PROFILES_ACTIVE, SPRING_DATASOURCE_URL, SPRING_DATASOURCE_USERNAME, SPRING_DATASOURCE_PASSWORD,
 #   SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI, SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_AUDIENCES
@@ -70,7 +70,8 @@ atlas:
       # Fixed local identity for development without an identity provider; only 'local' and tests (ADR-0005 §6).
       enabled: false
   demo-data:
-    # Seeds exactly one sample goal for every new owner (PLAN-BACKEND B-11). Start-up fails if true with 'prod'.
+    # Seeds exactly one sample goal for every new owner (PLAN-BACKEND B-11). Local stage only: on in
+    # application-local.yaml; start-up fails if true without the 'local' profile or with 'test'/'prod'.
     enabled: false
 
 springdoc:

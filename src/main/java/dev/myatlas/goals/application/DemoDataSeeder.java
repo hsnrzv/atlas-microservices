@@ -24,8 +24,9 @@ import dev.myatlas.shared.time.PlannedDate;
 
 /**
  * Demo data (PLAN-BACKEND B-11, §20.2): with {@code atlas.demo-data.enabled=true}, every newly registered owner gets
- * exactly one sample goal, the Master's degree of the frontend's {@code sample-plan.ts}, created through the normal
- * use cases. Off by default; the application refuses to start with it in {@code prod}.
+ * exactly one sample goal (a Master's degree plan), created through the normal use cases. Demo data exists only on the
+ * local stage: {@code application-local.yaml} turns it on, it is off everywhere else, and the application refuses to
+ * start with it unless the {@code local} profile is active and no deployed profile ({@code test}, {@code prod}) is.
  * <p>
  * Seeding runs after the owner's registration commits, in its own transaction, so a failure leaves the owner without
  * the sample but never fails the request. One deviation from the frontend sample: the optional thesis keeps the
@@ -37,7 +38,10 @@ class DemoDataSeeder {
 
 	static final String PROPERTY = "atlas.demo-data.enabled";
 
-	static final List<String> FORBIDDEN_PROFILES = List.of("prod");
+	static final String LOCAL_PROFILE = "local";
+
+	/** Deployed stages ({@code test}, {@code prod}) and the retired {@code dev}/{@code staging} names. */
+	static final List<String> FORBIDDEN_PROFILES = List.of("test", "prod", "dev", "staging");
 
 	static final String TITLE = "Complete an online Master’s degree in Computer Science / AI";
 
@@ -61,16 +65,15 @@ class DemoDataSeeder {
 		this.rewards = rewards;
 		this.newTransaction = new TransactionTemplate(transactionManager);
 		this.newTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
-		log.warn("{} is true: every new owner gets the sample goal (demo mode, B-11)", PROPERTY);
+		log.warn("{} is true: every new owner gets the sample goal (local demo mode, B-11)", PROPERTY);
 	}
 
 	static void check(Environment environment) {
-		List<String> active = Arrays.stream(environment.getActiveProfiles())
-			.filter(FORBIDDEN_PROFILES::contains)
-			.toList();
-		if (!active.isEmpty()) {
-			throw new IllegalStateException(
-					PROPERTY + " must not be true with profile(s) " + active + "; demo data is never seeded there.");
+		List<String> profiles = Arrays.asList(environment.getActiveProfiles());
+		List<String> forbidden = profiles.stream().filter(FORBIDDEN_PROFILES::contains).toList();
+		if (!profiles.contains(LOCAL_PROFILE) || !forbidden.isEmpty()) {
+			throw new IllegalStateException(PROPERTY + " must only be true with the '" + LOCAL_PROFILE
+					+ "' profile (active: " + profiles + "); demo data is never seeded on a deployed stage.");
 		}
 	}
 

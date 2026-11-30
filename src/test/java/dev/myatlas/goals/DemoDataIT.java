@@ -5,12 +5,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.ActiveProfiles;
 
 import com.jayway.jsonpath.DocumentContext;
 
-/** Demo mode (B-11): every new owner gets exactly one sample goal, built through the normal use cases. */
-@TestPropertySource(properties = "atlas.demo-data.enabled=true")
+/**
+ * Demo mode (B-11): with the {@code local} profile, whose {@code application-local.yaml} turns demo data on, every new
+ * owner gets exactly one sample goal, built through the normal use cases.
+ */
+@ActiveProfiles("local")
 class DemoDataIT extends GoalApiTest {
 
 	private static final String TITLE = "Complete an online Master’s degree in Computer Science / AI";

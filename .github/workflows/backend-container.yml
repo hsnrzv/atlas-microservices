@@ -7,12 +7,12 @@ name: backend-container
 #   publish         pushes the immutable tag ghcr.io/hsnrzv/atlas-backend:main-<12-char sha> with provenance
 #                   (mode=max) and SBOM attestations, refuses to overwrite an existing tag, never pushes `latest`,
 #                   and scans the published digest. Only this job has `packages: write`.
-#   bump-infra-dev  opens or updates one PR in hsnrzv/atlas-infra that sets newTag + digest for the backend image
-#                   in environments/dev/kustomization.yaml, using a GitHub App installation token (repository
+#   bump-infra-test opens or updates one PR in hsnrzv/atlas-infra that sets newTag + digest for the backend image
+#                   in environments/test/kustomization.yaml, using a GitHub App installation token (repository
 #                   variable ATLAS_INFRA_APP_CLIENT_ID, secret ATLAS_INFRA_APP_PRIVATE_KEY). Skipped with a
 #                   warning until the owner has configured the App. Enables auto-merge (squash) on the PR, so
 #                   it merges once atlas-infra's required status checks pass.
-# Releases (X.Y.Z on an already published digest) and staging/prod promotion are not part of this workflow.
+# Releases (X.Y.Z on an already published digest) and prod promotion are not part of this workflow.
 # See docs/plan/PLAN-BACKEND.md (backlog) and atlas-infra docs/plan/PLAN-INFRASTRUCTURE-CICD.md.
 
 on:
@@ -32,7 +32,7 @@ env:
   REGISTRY_IMAGE: ghcr.io/hsnrzv/atlas-backend
 
 jobs:
-  # Documentation-only changes skip the image build, and with it publish and the dev bump: no new image tag for a
+  # Documentation-only changes skip the image build, and with it publish and the test bump: no new image tag for a
   # commit that cannot change the image. A job skipped by its `if` reports success, so the required check passes. If
   # change detection itself fails, the image job runs (`!= 'false'`), so it never passes unrun.
   changes:
@@ -96,7 +96,7 @@ jobs:
           # on the first authenticated request, and the health probes are public, so a non-resolvable CI-only
           # placeholder is enough here.
           docker run -d --name atlas-smoke-app --network atlas-smoke -p 8080:8080 \
-            -e SPRING_PROFILES_ACTIVE=dev \
+            -e SPRING_PROFILES_ACTIVE=test \
             -e SPRING_DATASOURCE_URL=jdbc:postgresql://atlas-smoke-db:5432/atlas \
             -e SPRING_DATASOURCE_USERNAME=atlas \
             -e SPRING_DATASOURCE_PASSWORD=atlas \
@@ -215,7 +215,7 @@ jobs:
           sbom: true
           cache-from: type=gha
 
-      # Scans the published bytes. A failure here stops the dev bump PR, so the image is never deployed.
+      # Scans the published bytes. A failure here stops the test bump PR, so the image is never deployed.
       - name: Scan published image (Trivy)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
@@ -239,11 +239,11 @@ jobs:
             echo "\`$REGISTRY_IMAGE:$TAG@$DIGEST\`"
           } >> "$GITHUB_STEP_SUMMARY"
           if [[ "$APP_CONFIGURED" != "true" ]]; then
-            echo "::warning::ATLAS_INFRA_APP_CLIENT_ID is not set; no atlas-infra dev bump PR is opened"
+            echo "::warning::ATLAS_INFRA_APP_CLIENT_ID is not set; no atlas-infra test bump PR is opened"
           fi
 
-  bump-infra-dev:
-    name: Open atlas-infra dev bump PR
+  bump-infra-test:
+    name: Open atlas-infra test bump PR
     needs: publish
     if: vars.ATLAS_INFRA_APP_CLIENT_ID != ''
     runs-on: ubuntu-latest
@@ -252,12 +252,12 @@ jobs:
       contents: read
     # One bump at a time; a queued run replaces an older pending one.
     concurrency:
-      group: bump-infra-dev-backend
+      group: bump-infra-test-backend
       cancel-in-progress: false
     env:
       INFRA_REPO: hsnrzv/atlas-infra
-      BUMP_BRANCH: chore/bump-backend-dev
-      KUSTOMIZATION: environments/dev/kustomization.yaml
+      BUMP_BRANCH: chore/bump-backend-test
+      KUSTOMIZATION: environments/test/kustomization.yaml
       TAG: ${{ needs.publish.outputs.tag }}
       DIGEST: ${{ needs.publish.outputs.digest }}
     steps:
@@ -280,7 +280,7 @@ jobs:
           path: atlas-infra
           fetch-depth: 0
 
-      - name: Update dev image and open or update the PR
+      - name: Update test image and open or update the PR
         working-directory: atlas-infra
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
@@ -325,16 +325,16 @@ jobs:
           bot_id="$(gh api "users/${APP_SLUG}%5Bbot%5D" --jq .id)"
           git config user.name "${APP_SLUG}[bot]"
           git config user.email "${bot_id}+${APP_SLUG}[bot]@users.noreply.github.com"
-          git commit -q -am "chore(dev): bump atlas-backend to $TAG" \
+          git commit -q -am "chore(test): bump atlas-backend to $TAG" \
             -m "Source: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$GITHUB_SHA" \
             -m "Image: $REGISTRY_IMAGE:$TAG@$DIGEST"
           git push --force origin "$BUMP_BRANCH"
 
-          title="chore(dev): bump atlas-backend to $TAG"
+          title="chore(test): bump atlas-backend to $TAG"
           body="$(cat <<BODY
           ## Summary
 
-          Automated dev bump from \`$GITHUB_REPOSITORY\` \`backend-container\` ([run]($RUN_URL)), ADR-0007.
+          Automated test-stage bump from \`$GITHUB_REPOSITORY\` \`backend-container\` ([run]($RUN_URL)), ADR-0007.
 
           - Image: \`$REGISTRY_IMAGE:$TAG@$DIGEST\`
           - Source commit: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$GITHUB_SHA
@@ -342,7 +342,7 @@ jobs:
 
           ## Type of change
 
-          - [x] Image promotion (tag/digest bump) — environment: \`dev\`
+          - [x] Image promotion (tag/digest bump) — environment: \`test\`
 
           Rollback target: \`$previous\` (revert this PR).
           BODY
@@ -353,6 +353,6 @@ jobs:
             gh pr create --repo "$INFRA_REPO" --base main --head "$BUMP_BRANCH" --title "$title" --body "$body"
           fi
 
-          # Dev only: GitHub merges once atlas-infra's required checks pass. Needs "Allow auto-merge" in atlas-infra.
+          # Test stage only: GitHub merges once atlas-infra's required checks pass. Needs "Allow auto-merge" in atlas-infra.
           gh pr merge "$BUMP_BRANCH" --repo "$INFRA_REPO" --auto --squash --delete-branch \
-            || echo "::warning::could not enable auto-merge on the atlas-infra dev bump PR; merge it manually"
+            || echo "::warning::could not enable auto-merge on the atlas-infra test bump PR; merge it manually"

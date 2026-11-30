@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # BE-4.6 load check (PLAN-BACKEND §12, Phase 4): p95 latency of GET /dashboard and GET /goals/{id}/tree with a goal
-# of 500 nodes. Proposed target: p95 < 300 ms on staging; not a gate before Phase 9.
+# of 500 nodes. Proposed target: p95 < 300 ms on the test stage; not a gate before Phase 9.
 #
 # Creates one goal (20 milestones x 4 checkpoints x 5 steps = 500 nodes; in every other milestone three of five
 # steps per checkpoint are completed) for the calling owner, measures both reads and deletes the goal again
@@ -8,7 +8,7 @@
 #
 #   Local (dev identity, no token): ./mvnw spring-boot:run -Dspring-boot.run.profiles=local, then
 #     scripts/perf-check.sh
-#   Staging: ATLAS_BASE_URL=https://staging.example ATLAS_TOKEN=<access token> scripts/perf-check.sh
+#   Test stage: ATLAS_BASE_URL=https://test.example ATLAS_TOKEN=<access token> scripts/perf-check.sh
 #
 # Environment: ATLAS_BASE_URL (default http://localhost:8080), ATLAS_TOKEN (bearer token; omit for the local
 # identity), ATLAS_PERF_REQUESTS (measured requests per endpoint, default 200), ATLAS_PERF_CONCURRENCY (parallel
