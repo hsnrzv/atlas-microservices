@@ -119,8 +119,8 @@ Integration tests (`*IT`) are skipped, not failed, when Docker is unavailable. C
 
 ## Configuration
 
-There are three stages: **local** (developer machine), **test** and **prod** (both on the shared Azure
-setup in `atlas-infra`). All configuration of the deployed stages comes from **environment variables**; there
+There are three stages: **local** (developer machine), **test** and **prod** (separate Azure
+environments in `atlas-infra`, ADR-0011: each has its own PostgreSQL Flexible Server, Key Vault and k3s cluster). All configuration of the deployed stages comes from **environment variables**; there
 are no `application-test/prod.yaml` files because they differ only in values, not in structure. Secrets are
 never stored in this repository.
 

@@ -7,7 +7,9 @@
   is in progress (2026-11-30)** on the local branch `feat/phase-4-integration`: BE-4.1…BE-4.4 are done and the
   backend side of BE-4.5/BE-4.6 is prepared; both wait for the test stage (infra INF-4.2) and R-2.
 - **Stages (2026-12-01):** to reduce cost there are three stages: **local** (developer machine, demo data and
-  development identity), **test** and **prod** (both on the shared Azure setup in `atlas-infra`). `dev` and
+  development identity), **test** and **prod** (separate Azure environments in `atlas-infra`, ADR-0011, 2026-11-30: test
+  PostgreSQL B1ms, prod PostgreSQL B2s; the backend configuration is the same, only the `SPRING_DATASOURCE_*` values
+  differ). `dev` and
   `staging` are retired; "staging" in older entries below means the test stage. Image bumps go to
   `environments/test`.
 - Purpose: set the order in which the backend is built, phase by phase, with an explicit gate between phases and the
