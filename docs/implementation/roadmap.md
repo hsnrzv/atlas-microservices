@@ -94,8 +94,8 @@ Order per PLAN-BACKEND §14. Steps run in order; within a step the items are seq
 proven per family; domain tests for nested progress, cycles, ALL/ANY and override audit; `MigrationIT` green;
 coverage gates met; `ModularityTests` clean. The staging access model (R-2) is decided. **Status 2026-11-28:** the
 technical criteria are met (101 unit tests, 310 integration tests including a negative test per database
-constraint, JaCoCo gates, `ModularityTests`); merged to `main` in PR #15 with green CI on GitHub. Open: the R-2
-decision.
+constraint, JaCoCo gates, `ModularityTests`); merged to `main` in PR #15 with green CI on GitHub. R-2 decided
+2026-12-03.
 
 ### Phase 4 — Frontend/backend integration
 
@@ -107,7 +107,7 @@ Needs Gate 3 and, for BE-4.5, infra Phase 4 (test stage).
 | BE-4.2 | Local integration guide: `local` profile + Angular proxy + development identity | `atlas` F4-4, F4-6 | done 2026-11-30: README "Local integration with the frontend"; checked live with `atlas` on its HTTP adapters (`npm start -- --configuration production`; plain `npm start` since the frontend became HTTP-only on 2026-12-01): onboarding state, dashboard and recent progress load through the proxy. `atlas` README section on its local branch `docs/local-backend-integration` |
 | BE-4.3 | `412` carries the current `ETag`; idempotent replays return the original response | `atlas` F4-3 end to end | done 2026-11-30: `PreconditionsIT` covers stale `If-Match` on goal, node, note, reward, profile and area writes, plus create/complete replays. Concurrent writes to different nodes of one goal returned spurious `412`s (shared goal version), so write endpoints now retry commit-time conflicts (`@RetryOnConcurrentWrite`, Spring Framework 7 `@Retryable`; `ConcurrentWritesIT`; API-CONTRACT §7–§8) |
 | BE-4.4 | Guarded demo-data switch (B-11), local stage only | — | done 2026-11-30, local-only since 2026-12-01 (on in `application-local.yaml`, start-up fails without `local` or with `test`/`prod`): `atlas.demo-data.enabled` (`ATLAS_DEMO_DATA_ENABLED`) seeds the sample Master's goal for each new owner after registration commits, through `GoalService`/`NodeService`/`RewardService`; start-up fails with `prod`. `goals` now may depend on `profile` (event only; DOMAIN-MODULES §3) |
-| BE-4.5 | Test-stage (formerly staging) readiness: JWT issuer/audience env, DB secrets, access model per R-2; e2e green | `atlas` Gate 9; infra Gate 4 | backend side done 2026-11-30, blocked on infra INF-4.2 and R-2: start-up now fails without an issuer (outside `local`) or with an issuer but no audience (`ResourceServerGuard`); an unreachable issuer gives `500` Problem Details instead of Boot's error JSON; README "Test-stage readiness". The `atlas-infra` overlays still set no issuer/audience. Open: test stage live, e2e green |
+| BE-4.5 | Test-stage (formerly staging) readiness: JWT issuer/audience env, DB secrets, access model per R-2; e2e green | `atlas` Gate 9; infra Gate 4 | backend side done 2026-11-30; test stage live 2026-12-03 (infra INF-3.7, issuer and audience set), R-2 decided 2026-12-03 (client credentials of `atlas-e2e-test`; the backend needs only `iss` and `sub`, so app-only tokens map to one owner): start-up now fails without an issuer (outside `local`) or with an issuer but no audience (`ResourceServerGuard`); an unreachable issuer gives `500` Problem Details instead of Boot's error JSON; README "Test-stage readiness". Open: e2e green |
 | BE-4.6 | Performance check: p95 < 300 ms for dashboard and a 500-node tree in the test stage | — | script done 2026-11-30 (`scripts/perf-check.sh`); local reference p95 30 ms dashboard, 20 ms tree (not the test stage). Open: run against the test stage (INF-4.2) |
 
 **Gate 4:** PLAN-BACKEND §12 "Phase 4" criteria met: the frontend runs on the HTTP adapters only; e2e green in
@@ -155,7 +155,7 @@ Boot 4.x, Maven Wrapper); identity provider Microsoft Entra External ID (B-1, 20
 |---|---|---|
 | ADR-0004 schema strategy, ADR-0005 authentication, ADR-0006 REST/OpenAPI | Accepted by the owner 2026-11-27 (BFF session in Phase 9) | Gate 2 (met) |
 | Image scanner (BE-1.13) | Trivy (Apache-2.0), same version and policy as `atlas` — in CI since 2026-11-27; confirm at infra INF-2.0 | INF-2.0 |
-| Staging access before Phase 9 (R-2) | Staging allow-listed (NSG) plus a staging-only Entra app registration for e2e | Gate 3 |
+| Test access before Phase 9 (R-2) | **Decided 2026-12-03:** test allow-listed (NSG) plus the test-only confidential client `atlas-e2e-test` (client credentials; `atlas-infra/scripts/test-token.sh`) | done |
 | Breaking-change check tool (BE-4.1) | **Decided 2026-11-30:** oasdiff (Apache-2.0, OpenAPI 3.1), release binary pinned by SHA-256 | done |
 | Migration execution (B-7, infra ADR-0008) | Start-up Flyway until Phase 9, then PreSync Job | Phase 9 |
 
@@ -163,8 +163,8 @@ Boot 4.x, Maven Wrapper); identity provider Microsoft Entra External ID (B-1, 20
 
 See PLAN-BACKEND §11 for the full list. The ones that drive this order:
 
-- **R-2 (High/High):** staging e2e needs authentication before the Phase 9 IdP work. Decide the staging access
-  model at Gate 3 at the latest.
+- **R-2 (High/High):** test e2e needs authentication before the Phase 9 IdP work. Decided 2026-12-03 (see
+  decisions above); the owner creates the client registration (`atlas-infra` azure-environments runbook, step 14).
 - **R-1:** Boot 4.x / Jackson 3 ecosystem gaps (springdoc). BE-2.3 de-risks before BE-3.05.
 - **R-7:** Testcontainers ITs skipped without Docker. CI asserts the IT reports exist.
 - **R-8:** over-engineering for one user. Gates and the PR-sized backlog keep scope tight.

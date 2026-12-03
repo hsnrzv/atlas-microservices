@@ -155,14 +155,16 @@ Key runtime facts:
 
 ### Test-stage readiness (Phase 4)
 
-The backend side of BE-4.5/BE-4.6 is in place; the test stage itself is `atlas-infra` INF-4.2, and how e2e
-tests reach it before the Phase 9 login (Entra app registration, private access) is the open decision
-[R-2](docs/plan/PLAN-BACKEND.md).
+The backend side of BE-4.5/BE-4.6 is in place and the test stage `https://test.myatlas.dev` is live (allow-listed
+IPs only). Until the Phase 9 login, e2e tests and scripts authenticate with the test-only client `atlas-e2e-test`
+([R-2](docs/plan/PLAN-BACKEND.md), decided 2026-12-03): `ATLAS_TOKEN="$(../atlas-infra/scripts/test-token.sh)"`
+prints an access token (client credentials; the client ID and secret stay on your machine). Its `sub` is the
+client's service principal, so every run acts as the same owner: create and delete your own data.
 
 - `atlas-test` needs `SPRING_PROFILES_ACTIVE=test`, `SPRING_DATASOURCE_*` from the secret
-  `atlas-backend-db`, and both `SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI` and `_AUDIENCES`. The
-  current `atlas-infra` overlays set no issuer, so the pod stops at start-up with
-  `No JWT provider is configured` until INF-4.2 adds them.
+  `atlas-backend-db`, and both `SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI` and `_AUDIENCES` (set in
+  `atlas-infra/environments/test` since 2026-12-03; without them the pod stops at start-up with
+  `No JWT provider is configured`).
 - The local identity (`atlas.security.dev-identity.enabled`) and demo data (`ATLAS_DEMO_DATA_ENABLED`) refuse
   to start with `test` or `prod` (and the retired names `dev`, `staging`); test-stage requests always need a
   token from the configured issuer, and the test database contains only data created through the API.
