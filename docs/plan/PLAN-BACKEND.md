@@ -399,7 +399,7 @@ Contract for `atlas-infra` (also in README):
 | ID | Risk | Likelihood | Impact | Mitigation |
 |---|---|---|---|---|
 | R-1 | Spring Boot 4.x / Jackson 3 / Hibernate 7 ecosystem gaps (libraries not yet compatible, e.g. springdoc) | Medium | Medium | Verify each addition against the current Boot version before adding; time-boxed spikes in Phase 2 (BE-2.3; springdoc 3.2.1 verified on Boot 4.2 on 2026-11-27); keep dependencies minimal |
-| R-2 | Phase 4 "e2e tests pass in the test stage" (formerly staging) needs authentication, but the IdP integration is planned for Phase 9 (the IdP itself was decided on 2026-11-12, B-1) | High | High | Set up the Entra External ID tenant and resource-server configuration before Phase 4, **or** keep the test stage non-public (private network/port-forward) until Phase 9; never enable the dev identity outside `local` |
+| R-2 | Phase 4 "e2e tests pass in the test stage" (formerly staging) needs authentication, but the IdP integration is planned for Phase 9 (the IdP itself was decided on 2026-11-12, B-1) | High | High | Set up the Entra External ID tenant and resource-server configuration before Phase 4, **or** keep the test stage non-public (private network/port-forward) until Phase 9; never enable the dev identity outside `local`. **Decided 2026-12-03:** test stays IP allow-listed (NSG); e2e uses the test-only confidential client `atlas-e2e-test` of the "Atlas Test" tenant (client credentials, app role `Atlas.E2E` on `atlas-api-test`, `atlas-infra/scripts/test-token.sh`). Its token's `sub` is the client's service principal, so all e2e runs share one owner and tests create and delete their own data |
 | R-3 | Owner check forgotten in a new query → data leak between owners | Low (single user first) | High | Owner-scoped repository methods only, cross-owner tests per endpoint family, PR checklist item |
 | R-4 | Progress/dependency rules drift between backend and frontend | Medium | Medium | Backend returns derived values (progress, availability, reasons); frontend does not recalculate |
 | R-5 | Migration applied at start-up locks or fails during rollout | Low | High | Expand/contract, migration tests from previous version, small migrations; B-7 if migrations get long |
@@ -642,7 +642,8 @@ with the coverage gates. Contract deviations found during implementation are lis
 - [ ] **BE-4.5** Test-stage readiness with `atlas-infra` (formerly "staging"): JWT issuer/audience environment
   variables, database credentials from secrets, access model per R-2; e2e run green in the test stage. Backend
   side done: start-up fails without an issuer (outside `local`) or without an audience; README "Test-stage
-  readiness". Blocked on INF-4.2 (test stage live) and R-2.
+  readiness". Test stage live 2026-12-03 (INF-3.7) and R-2 decided 2026-12-03; open: the e2e client registration and
+  an e2e run green in the test stage.
 - [ ] **BE-4.6** Performance check of dashboard and tree endpoints against the §12 target; record
   results. `scripts/perf-check.sh` is ready; local reference (not the test stage) p95 30 ms dashboard, 20 ms
   tree. Blocked on INF-4.2.
