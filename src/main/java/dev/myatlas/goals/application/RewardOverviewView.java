@@ -28,7 +28,7 @@ public record RewardOverviewView(@Schema(requiredMode = RequiredMode.REQUIRED) C
 	public record Item(@Schema(requiredMode = RequiredMode.REQUIRED) UUID goalId,
 			@Schema(requiredMode = RequiredMode.REQUIRED, nullable = true) UUID nodeId,
 			@Schema(requiredMode = RequiredMode.REQUIRED) String sourceTitle,
-			@Schema(requiredMode = RequiredMode.REQUIRED, nullable = true) IkigaiAreaKey areaKey,
+			@Schema(requiredMode = RequiredMode.REQUIRED) IkigaiAreaKey areaKey,
 			@Schema(requiredMode = RequiredMode.REQUIRED) String description,
 			@Schema(requiredMode = RequiredMode.REQUIRED) RewardStatus status,
 			@Schema(requiredMode = RequiredMode.REQUIRED, nullable = true) Instant earnedAt,
@@ -40,7 +40,7 @@ public record RewardOverviewView(@Schema(requiredMode = RequiredMode.REQUIRED) C
 	public record AchievedWaypoint(@Schema(requiredMode = RequiredMode.REQUIRED) UUID goalId,
 			@Schema(requiredMode = RequiredMode.REQUIRED) UUID nodeId,
 			@Schema(requiredMode = RequiredMode.REQUIRED) String title,
-			@Schema(requiredMode = RequiredMode.REQUIRED, nullable = true) IkigaiAreaKey areaKey,
+			@Schema(requiredMode = RequiredMode.REQUIRED) IkigaiAreaKey areaKey,
 			@Schema(requiredMode = RequiredMode.REQUIRED, nullable = true) Instant completedAt,
 			@Schema(requiredMode = RequiredMode.REQUIRED, nullable = true) Progress progress) {
 	}

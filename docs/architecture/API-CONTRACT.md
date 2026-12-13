@@ -368,7 +368,7 @@ A Life Dimension "intention" is not an entity; the UI opens the goal form for th
 
 | Method | Path | Purpose |
 |---|---|---|
-| `POST` | `/api/v1/goals` | Create (only `title` required, §3.5) |
+| `POST` | `/api/v1/goals` | Create (only `title` and `primaryAreaKey` required) |
 | `GET` | `/api/v1/goals` | List; filters `status`, `area`, `q`, `targetFrom`, `targetTo`; sort `targetDate`, `priority`, `title`, `createdAt`, `updatedAt`. Without `status`, `ARCHIVED` goals are excluded; `status=ARCHIVED` lists them (FQ-8) |
 | `GET` | `/api/v1/goals/{goalId}` | Detail incl. progress summary |
 | `PATCH` | `/api/v1/goals/{goalId}` | Partial update (incl. status `DRAFT`/`ACTIVE`/`PAUSED`) |
@@ -402,6 +402,10 @@ or `null` when there is nothing to measure), `achievedWaypoints` (FQ-12), `nextA
 `targetDate`, `progress`, `achievedWaypoints`, `nextAvailableNode`, `reward`. `progress.percent` is a decimal
 string with one decimal place.
 
+- `primaryAreaKey` is required: every goal has exactly one primary Life Dimension. `POST` without it and
+  `PATCH` with `"primaryAreaKey": null` answer `400 VALIDATION_FAILED` (field code `NotNull`). Responses
+  therefore never carry a `null` `primaryAreaKey` (goal) or `areaKey` (timeline, reward and waypoint items).
+  Decided 2026-12-13 (BE-4.7); goals created earlier without one were given `CAREER` by migration V12.
 - `priority` ∈ `LOW`/`MEDIUM`/`HIGH` or `null` (agreed in DB-2.2). Nodes have no priority (FQ-11, deferred).
 - `status` ∈ `DRAFT`, `ACTIVE`, `PAUSED`, `COMPLETED`, `ARCHIVED`; `PATCH` can set only the first three.
   `archive`/`restore` handle `ARCHIVED` (restore returns to the status before archiving).
@@ -601,9 +605,9 @@ wire types in `atlas` (`core/data-access/http/api-types.ts`, `core/models`), whi
   (`completedAt`, `createdAt`, `effortEstimateMinutes`, `manualProgressPercent`, `noteCount`, `progressPolicy`,
   `unlockCondition`, `updatedAt`), `GoalTree.goalVersion`, `GoalDependency.createdAt`.
 - **Schema names** differ in one place: `RewardOverview` (frontend `Awards`).
-- **Nullability:** `primaryAreaKey` (goal) and `areaKey` (timeline and reward items) may be `null` for goals created
-  without an area; the frontend types them as non-null. Nullable references render as
-  `anyOf: [{ $ref }, { type: "null" }]` (OpenAPI 3.1).
+- **Nullability:** `primaryAreaKey` (goal) and `areaKey` (timeline and reward items) were nullable for goals
+  created without an area. Since BE-4.7 (2026-12-13) `primaryAreaKey` is required and both are non-null, as the
+  frontend types them. Nullable references render as `anyOf: [{ $ref }, { type: "null" }]` (OpenAPI 3.1).
 - `GET …/dependencies` and `GET …/links` return plain arrays; notes and goals are paged (§6).
   `GET /connections` is Phase 6 (§9.7b).
 
@@ -615,7 +619,7 @@ Differences from the draft in §9, decided during implementation:
 | `If-Match` | Operations where `If-Match` is optional (create-or-replace on first write) still document `412`/`428`. |
 | Onboarding | `PUT /onboarding/steps/{stepKey}` with `status: COMPLETED` and `payload: null` confirms the stored data. |
 | Ikigai | `sortOrder` is 1-based. |
-| Goals | `PATCH` on an archived goal is allowed. `targetFrom`/`targetTo` compare the stored (normalised period-start) target date. There is no goal-completion command yet, so a goal-level reward stays `PLANNED`; node rewards are earned on node completion. `GoalRestored` is published on restore (DOMAIN-MODULES §4). |
+| Goals | `primaryAreaKey` is required on create and cannot be cleared (BE-4.7, a breaking change under §10: the only client, `atlas` web, always sends it and its form requires it; no native client exists before Phase 10, so `v1` keeps the rule without `/api/v2`). `PATCH` on an archived goal is allowed. `targetFrom`/`targetTo` compare the stored (normalised period-start) target date. There is no goal-completion command yet, so a goal-level reward stays `PLANNED`; node rewards are earned on node completion. `GoalRestored` is published on restore (DOMAIN-MODULES §4). |
 | Nodes | `DELETE …/lock-override` answers `200` with the node instead of `204`. |
 | Dependencies, links | A duplicate `POST` answers `200` with the existing resource instead of `409`. |
 | Notes | Creating, editing or deleting a note does not change the goal's version/`ETag`. |

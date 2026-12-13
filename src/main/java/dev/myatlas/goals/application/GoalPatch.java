@@ -16,7 +16,10 @@ import dev.myatlas.shared.time.PlannedDate;
 import dev.myatlas.shared.validation.Range;
 import dev.myatlas.shared.web.MergePatch;
 
-/** {@code PATCH /goals/{goalId}} (merge patch); {@code null} clears an optional field. */
+/**
+ * {@code PATCH /goals/{goalId}} (merge patch); {@code null} clears an optional field. {@code title}, {@code status},
+ * {@code progressPolicy} and {@code primaryAreaKey} cannot be cleared.
+ */
 @Schema(name = "GoalPatch")
 public class GoalPatch extends MergePatch {
 
@@ -32,7 +35,6 @@ public class GoalPatch extends MergePatch {
 	@Schema(nullable = true, maxLength = 2000)
 	private String description;
 
-	@Schema(nullable = true)
 	private IkigaiAreaKey primaryAreaKey;
 
 	@Size(max = 6)

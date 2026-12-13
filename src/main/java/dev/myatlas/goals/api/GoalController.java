@@ -61,7 +61,7 @@ class GoalController {
 
 	@PostMapping
 	@ResponseStatus(HttpStatus.CREATED)
-	@Operation(operationId = "createGoal", summary = "Create a goal (only the title is required)")
+	@Operation(operationId = "createGoal", summary = "Create a goal (only the title and the primary Life Dimension are required)")
 	ResponseEntity<GoalView> create(@RequestHeader(name = IdempotencyExecutor.HEADER, required = false) UUID key,
 			@Valid @RequestBody GoalCreateRequest request) {
 		IdempotentResult<GoalView> result = commands.createGoal(currentOwner.get(), key, request);

@@ -5,7 +5,7 @@
         "properties" : {
           "areaKey" : {
             "enum" : [ "CAREER", "FINANCE", "HEALTH", "LOVE", "PASSION", "FRIENDSHIP", "FAMILY" ],
-            "type" : [ "string", "null" ]
+            "type" : "string"
           },
           "completedAt" : {
             "format" : "date-time",
@@ -147,7 +147,7 @@
           },
           "primaryAreaKey" : {
             "enum" : [ "CAREER", "FINANCE", "HEALTH", "LOVE", "PASSION", "FRIENDSHIP", "FAMILY" ],
-            "type" : [ "string", "null" ]
+            "type" : "string"
           },
           "progress" : {
             "anyOf" : [ {
@@ -324,7 +324,7 @@
           },
           "primaryAreaKey" : {
             "enum" : [ "CAREER", "FINANCE", "HEALTH", "LOVE", "PASSION", "FRIENDSHIP", "FAMILY" ],
-            "type" : [ "string", "null" ]
+            "type" : "string"
           },
           "priority" : {
             "enum" : [ "LOW", "MEDIUM", "HIGH" ],
@@ -442,7 +442,8 @@
           },
           "primaryAreaKey" : {
             "enum" : [ "CAREER", "FINANCE", "HEALTH", "LOVE", "PASSION", "FRIENDSHIP", "FAMILY" ],
-            "type" : [ "string", "null" ]
+            "example" : "CAREER",
+            "type" : "string"
           },
           "priority" : {
             "enum" : [ "LOW", "MEDIUM", "HIGH" ],
@@ -487,7 +488,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "title" ],
+        "required" : [ "primaryAreaKey", "title" ],
         "type" : "object"
       },
       "GoalDependency" : {
@@ -778,7 +779,7 @@
           },
           "primaryAreaKey" : {
             "enum" : [ "CAREER", "FINANCE", "HEALTH", "LOVE", "PASSION", "FRIENDSHIP", "FAMILY" ],
-            "type" : [ "string", "null" ]
+            "type" : "string"
           },
           "priority" : {
             "enum" : [ "LOW", "MEDIUM", "HIGH" ],
@@ -854,7 +855,7 @@
           },
           "primaryAreaKey" : {
             "enum" : [ "CAREER", "FINANCE", "HEALTH", "LOVE", "PASSION", "FRIENDSHIP", "FAMILY" ],
-            "type" : [ "string", "null" ]
+            "type" : "string"
           },
           "progress" : {
             "anyOf" : [ {
@@ -1725,7 +1726,7 @@
         "properties" : {
           "areaKey" : {
             "enum" : [ "CAREER", "FINANCE", "HEALTH", "LOVE", "PASSION", "FRIENDSHIP", "FAMILY" ],
-            "type" : [ "string", "null" ]
+            "type" : "string"
           },
           "description" : {
             "type" : "string"
@@ -1843,7 +1844,7 @@
         "properties" : {
           "areaKey" : {
             "enum" : [ "CAREER", "FINANCE", "HEALTH", "LOVE", "PASSION", "FRIENDSHIP", "FAMILY" ],
-            "type" : [ "string", "null" ]
+            "type" : "string"
           },
           "date" : {
             "anyOf" : [ {
@@ -2215,7 +2216,7 @@
             "description" : "Unexpected error (INTERNAL_ERROR, with traceId)"
           }
         },
-        "summary" : "Create a goal (only the title is required)",
+        "summary" : "Create a goal (only the title and the primary Life Dimension are required)",
         "tags" : [ "Goals" ]
       }
     },

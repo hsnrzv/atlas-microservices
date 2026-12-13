@@ -83,8 +83,9 @@ Other alignment points found in the review:
   `Pattern`) plus `InvalidEnum`, `InvalidFormat` and `Unknown` (unknown property). The frontend maps unknown codes
   to a generic message, so the list can grow.
 - The backend never returns `410`; the frontend's mapping of `410` to not-found is harmless.
-- `primaryAreaKey` is always sent by the goal form. The contract keeps it optional (only `title` is required, §3.5),
-  so the form's choice does not constrain other clients.
+- `primaryAreaKey` is always sent by the goal form. The contract kept it optional (only `title` was required, §3.5),
+  so the form's choice did not constrain other clients. Superseded 2026-12-13 (BE-4.7): the API requires it, so
+  every goal has a primary Life Dimension (API-CONTRACT §9.5).
 - The frontend's references to "API-CONTRACT §5/§6" for pagination and `If-Match` mean §6 and §7 (§6).
 
 ## 3. Enum value lists (DB-2.2)

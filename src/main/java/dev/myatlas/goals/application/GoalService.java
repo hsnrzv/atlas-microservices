@@ -136,7 +136,7 @@ public class GoalService {
 		Goal goal = loader.goal(owner, goalId);
 		ETags.requireMatch(ifMatch, goal.getVersion());
 		List<FieldViolation> errors = new ArrayList<>();
-		for (String field : List.of("title", "status", "progressPolicy")) {
+		for (String field : List.of("title", "status", "progressPolicy", "primaryAreaKey")) {
 			if (patch.has(field) && value(patch, field) == null) {
 				errors.add(FieldViolation.of(field, "NotNull", "must not be null"));
 			}
@@ -263,7 +263,7 @@ public class GoalService {
 		}
 		List<GoalArea> rows = areas.findByGoalId(goalId);
 		IkigaiAreaKey primary = patch.has("primaryAreaKey") ? patch.getPrimaryAreaKey()
-				: rows.stream().filter(GoalArea::isPrimary).map(GoalArea::getAreaKey).findFirst().orElse(null);
+				: rows.stream().filter(GoalArea::isPrimary).map(GoalArea::getAreaKey).findFirst().orElseThrow();
 		List<SecondaryArea> secondaries;
 		if (patch.has("secondaryAreas")) {
 			secondaries = patch.getSecondaryAreas() == null ? List.of() : patch.getSecondaryAreas();
@@ -282,9 +282,7 @@ public class GoalService {
 
 	private void writeAreas(UUID goalId, IkigaiAreaKey primary, List<SecondaryArea> secondaries) {
 		List<GoalArea> rows = new ArrayList<>();
-		if (primary != null) {
-			rows.add(new GoalArea(goalId, primary, AreaRole.PRIMARY, null));
-		}
+		rows.add(new GoalArea(goalId, primary, AreaRole.PRIMARY, null));
 		secondaries.forEach(area -> rows.add(new GoalArea(goalId, area.areaKey(), AreaRole.SECONDARY,
 				area.weight())));
 		areas.saveAll(rows);
@@ -293,10 +291,7 @@ public class GoalService {
 	// ---- rules --------------------------------------------------------------------------------------------
 
 	private static void requireDistinctAreas(IkigaiAreaKey primary, List<SecondaryArea> secondaries) {
-		Set<IkigaiAreaKey> seen = new HashSet<>();
-		if (primary != null) {
-			seen.add(primary);
-		}
+		Set<IkigaiAreaKey> seen = new HashSet<>(Set.of(primary));
 		for (SecondaryArea area : secondaries) {
 			if (!seen.add(area.areaKey())) {
 				throw AtlasException.rule("Life Dimension " + area.areaKey()
@@ -322,6 +317,7 @@ public class GoalService {
 			case "title" -> patch.getTitle();
 			case "status" -> patch.getStatus();
 			case "progressPolicy" -> patch.getProgressPolicy();
+			case "primaryAreaKey" -> patch.getPrimaryAreaKey();
 			default -> throw new IllegalArgumentException(field);
 		};
 	}
