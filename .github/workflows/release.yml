@@ -89,8 +89,23 @@ jobs:
           DIGEST: ${{ steps.image.outputs.digest }}
         run: |
           set -euo pipefail
-          digest_of() { docker buildx imagetools inspect "$1" --format '{{json .Manifest}}' 2>/dev/null | jq -r .digest; }
-          existing="$(digest_of "$REGISTRY_IMAGE:$VERSION" || true)"
+          repository="${REGISTRY_IMAGE#ghcr.io/}"
+          token="$(curl -fsS --max-time 20 "https://ghcr.io/token?scope=repository:$repository:pull" | jq -r .token)"
+          # Digest GHCR serves for tag <1>; empty only on 404. Any other answer fails the job, so an outage can never
+          # look like "no such tag" and let an immutable tag be overwritten.
+          digest_of() {
+            local status
+            status="$(curl -sS --max-time 20 -o /dev/null -D "$RUNNER_TEMP/headers" -w '%{http_code}' -I \
+              -H "Authorization: Bearer $token" \
+              -H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json' \
+              "https://ghcr.io/v2/$repository/manifests/$1")"
+            case "$status" in
+              200) tr -d '\r' < "$RUNNER_TEMP/headers" | awk 'tolower($1) == "docker-content-digest:" { print $2 }' ;;
+              404) ;;
+              *) echo "::error::GHCR answered HTTP $status for $REGISTRY_IMAGE:$1" >&2; return 1 ;;
+            esac
+          }
+          existing="$(digest_of "$VERSION")"
           if [[ -n "$existing" ]]; then
             [[ "$existing" == "$DIGEST" ]] ||
               { echo "::error::$REGISTRY_IMAGE:$VERSION already exists at $existing; published tags are immutable"; exit 1; }
@@ -103,24 +118,26 @@ jobs:
             "$REGISTRY_IMAGE@$DIGEST")" | sha256sum | cut -d' ' -f1)"
           [[ "$planned" == "$DIGEST" ]] || { echo "::error::retagging would produce $planned, not $DIGEST"; exit 1; }
           docker buildx imagetools create --tag "$REGISTRY_IMAGE:$VERSION" "$REGISTRY_IMAGE@$DIGEST"
-          [[ "$(digest_of "$REGISTRY_IMAGE:$VERSION")" == "$DIGEST" ]] ||
+          [[ "$(digest_of "$VERSION")" == "$DIGEST" ]] ||
             { echo "::error::$REGISTRY_IMAGE:$VERSION does not resolve to $DIGEST after tagging"; exit 1; }
 
       - name: Request the prod promotion PR in atlas-infra
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           VERSION: ${{ steps.version.outputs.version }}
+          DIGEST: ${{ steps.image.outputs.digest }}
           RELEASE_URL: ${{ github.event.release.html_url }}
         run: |
           set -euo pipefail
           gh api "repos/$INFRA_REPO/dispatches" -f event_type=promote-prod \
             -f "client_payload[version]=$VERSION" \
             -f "client_payload[images]=${REGISTRY_IMAGE##*/}" \
+            -f "client_payload[digest]=$DIGEST" \
             -f "client_payload[source]=$RELEASE_URL"
           {
             echo "### Released \`$REGISTRY_IMAGE:$VERSION\`"
             echo
-            echo "- Image: \`$REGISTRY_IMAGE:$VERSION@${{ steps.image.outputs.digest }}\` (test ran \`${{ steps.image.outputs.tag }}\`)"
+            echo "- Image: \`$REGISTRY_IMAGE:$VERSION@$DIGEST\` (test ran \`${{ steps.image.outputs.tag }}\`)"
             echo "- Prod promotion requested: https://github.com/$INFRA_REPO/actions/workflows/promote.yml"
             echo "- Next: review and merge the \`chore(prod): promote …\` PR in $INFRA_REPO, then sync atlas-prod (promotion.md)."
           } >> "$GITHUB_STEP_SUMMARY"
