@@ -44,6 +44,11 @@ LABEL org.opencontainers.image.title="atlas-backend" \
       org.opencontainers.image.created="${CREATED}" \
       org.opencontainers.image.base.name="docker.io/library/eclipse-temurin:25-jre-noble"
 
+# Apply pending Ubuntu security updates so fixed OS CVEs do not wait for an upstream base-image rebuild (BE-1.13 scan).
+RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/*
+
 # Fixed, non-root UID/GID so Kubernetes `runAsNonRoot`/`runAsUser: 10001` can be enforced.
 RUN groupadd --system --gid 10001 atlas \
     && useradd --system --uid 10001 --gid atlas --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin atlas

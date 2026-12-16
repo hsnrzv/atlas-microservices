@@ -127,6 +127,42 @@ class MigrationIT {
 			.isZero();
 	}
 
+	@Test
+	void goalsWithoutAPrimaryLifeDimensionGetCareer() {
+		DataSource dataSource = freshDatabase();
+		flyway(dataSource, "11").migrate();
+		JdbcTemplate jdbc = new JdbcTemplate(dataSource);
+		UUID owner = UUID.randomUUID();
+		UUID withPrimary = UUID.randomUUID();
+		UUID withoutArea = UUID.randomUUID();
+		UUID careerSecondary = UUID.randomUUID();
+		jdbc.update("""
+				insert into atlas.profile_app_user (id, issuer, subject, display_name, created_at, updated_at)
+				values (?, 'urn:atlas:local', 'migration-user', 'Ada', now(), now())""", owner);
+		for (UUID goal : List.of(withPrimary, withoutArea, careerSecondary)) {
+			jdbc.update("""
+					insert into atlas.goal (id, owner_id, title, created_at, updated_at)
+					values (?, ?, 'Goal', now(), now())""", goal, owner);
+		}
+		String area = "insert into atlas.goal_ikigai_area (goal_id, area_key, role, weight) values (?, ?, ?, ?)";
+		jdbc.update(area, withPrimary, "HEALTH", "PRIMARY", null);
+		jdbc.update(area, withPrimary, "CAREER", "SECONDARY", 0.5);
+		jdbc.update(area, withoutArea, "FINANCE", "SECONDARY", 0.3);
+		jdbc.update(area, careerSecondary, "CAREER", "SECONDARY", 0.5);
+
+		assertThat(flyway(dataSource, "12").migrate().success).isTrue();
+
+		assertThat(areas(jdbc, withPrimary)).containsExactly("CAREER SECONDARY 0.500", "HEALTH PRIMARY null");
+		assertThat(areas(jdbc, withoutArea)).containsExactly("CAREER PRIMARY null", "FINANCE SECONDARY 0.300");
+		assertThat(areas(jdbc, careerSecondary)).containsExactly("CAREER PRIMARY null");
+	}
+
+	private static List<String> areas(JdbcTemplate jdbc, UUID goal) {
+		return jdbc.queryForList("""
+				select area_key || ' ' || role || ' ' || coalesce(weight::text, 'null')
+				from atlas.goal_ikigai_area where goal_id = ? order by area_key""", String.class, goal);
+	}
+
 	private DataSource freshDatabase() {
 		String name = "migration_" + UUID.randomUUID().toString().replace("-", "");
 		applicationJdbc.execute("create database " + name);

@@ -27,7 +27,7 @@ class ReadModelsIT extends GoalApiTest {
 		datedNode(g1, null, "CHECKPOINT", "Admission", "2026-12-01", "QUARTER");
 		String g2 = createGoal("{ \"title\": \"Marathon\", \"primaryAreaKey\": \"HEALTH\" }");
 		createNode(g2, null, "TASK", "Run");
-		String archived = createGoal("{ \"title\": \"Old\" }");
+		String archived = createGoal("{ \"title\": \"Old\", \"primaryAreaKey\": \"CAREER\" }");
 		post("/api/v1/goals/{g}/archive", archived).header(IF_MATCH, ifMatch(goalVersion(archived))).exchange()
 			.expectStatus().isOk();
 

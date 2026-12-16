@@ -13,9 +13,12 @@ import dev.myatlas.TestJwt;
 
 class GoalsIT extends GoalApiTest {
 
+	private static final String MINIMAL = "{ \"title\": \"A\", \"primaryAreaKey\": \"CAREER\" }";
+
 	@Test
-	void createNeedsOnlyATitle() {
-		var response = post("/api/v1/goals").body("{ \"title\": \"  Run a marathon \" }").exchange()
+	void createNeedsOnlyATitleAndAPrimaryLifeDimension() {
+		var response = post("/api/v1/goals").body("{ \"title\": \"  Run a marathon \", \"primaryAreaKey\": \"HEALTH\" }")
+			.exchange()
 			.expectStatus().isCreated()
 			.expectHeader().valueEquals("ETag", "\"0\"");
 		DocumentContext goal = read(response);
@@ -23,7 +26,7 @@ class GoalsIT extends GoalApiTest {
 		assertThat(goal.read("$.title", String.class)).isEqualTo("Run a marathon");
 		assertThat(goal.read("$.status", String.class)).isEqualTo("DRAFT");
 		assertThat(goal.read("$.progressPolicy", String.class)).isEqualTo("DERIVED");
-		assertThat((Object) goal.read("$.primaryAreaKey")).isNull();
+		assertThat(goal.read("$.primaryAreaKey", String.class)).isEqualTo("HEALTH");
 		assertThat((Object) goal.read("$.progress")).isNull();
 		assertThat((Object) goal.read("$.nextAvailableNode")).isNull();
 		assertThat((Object) goal.read("$.reward")).isNull();
@@ -37,7 +40,7 @@ class GoalsIT extends GoalApiTest {
 
 	@Test
 	void createReturnsLocation() {
-		post("/api/v1/goals").body("{ \"title\": \"A\" }").exchange()
+		post("/api/v1/goals").body(MINIMAL).exchange()
 			.expectStatus().isCreated()
 			.expectHeader().value("Location", location -> assertThat(location).matches(".*/api/v1/goals/[0-9a-f-]{36}"));
 	}
@@ -66,11 +69,19 @@ class GoalsIT extends GoalApiTest {
 
 	@Test
 	void createValidatesInput() {
-		post("/api/v1/goals").body("{ \"title\": \" \" }").exchange()
+		post("/api/v1/goals").body("{ \"title\": \" \", \"primaryAreaKey\": \"CAREER\" }").exchange()
 			.expectStatus().isBadRequest()
 			.expectBody().jsonPath("$.errors[0].field").isEqualTo("title");
+		post("/api/v1/goals").body("{ \"title\": \"A\" }").exchange()
+			.expectStatus().isBadRequest()
+			.expectBody()
+			.jsonPath("$.errors[0].field").isEqualTo("primaryAreaKey")
+			.jsonPath("$.errors[0].code").isEqualTo("NotNull");
+		post("/api/v1/goals").body("{ \"title\": \"A\", \"primaryAreaKey\": null }").exchange()
+			.expectStatus().isBadRequest()
+			.expectBody().jsonPath("$.errors[0].field").isEqualTo("primaryAreaKey");
 		post("/api/v1/goals").body("""
-				{ "title": "A", "secondaryAreas": [ { "areaKey": "FINANCE", "weight": "1.5" } ] }""").exchange()
+				{ "title": "A", "primaryAreaKey": "CAREER", "secondaryAreas": [ { "areaKey": "FINANCE", "weight": "1.5" } ] }""").exchange()
 			.expectStatus().isBadRequest()
 			.expectBody().jsonPath("$.errors[0].code").isEqualTo("Range");
 		post("/api/v1/goals").body("""
@@ -78,30 +89,33 @@ class GoalsIT extends GoalApiTest {
 			.exchange()
 			.expectStatus().isEqualTo(422);
 		post("/api/v1/goals").body("""
-				{ "title": "A", "startDate": { "date": "2028-01-01", "precision": "DAY" },
+				{ "title": "A", "primaryAreaKey": "CAREER", "startDate": { "date": "2028-01-01", "precision": "DAY" },
 				  "targetDate": { "date": "2027-01-01", "precision": "DAY" } }""").exchange()
 			.expectStatus().isEqualTo(422)
 			.expectBody().jsonPath("$.code").isEqualTo("BUSINESS_RULE_VIOLATED");
-		post("/api/v1/goals").body("{ \"title\": \"A\", \"status\": \"COMPLETED\" }").exchange()
+		post("/api/v1/goals").body("{ \"title\": \"A\", \"primaryAreaKey\": \"CAREER\", \"status\": \"COMPLETED\" }")
+			.exchange()
 			.expectStatus().isBadRequest();
-		post("/api/v1/goals").body("{ \"title\": \"A\", \"manualProgressPercent\": \"10\" }").exchange()
+		post("/api/v1/goals").body("""
+				{ "title": "A", "primaryAreaKey": "CAREER", "manualProgressPercent": "10" }""").exchange()
 			.expectStatus().isEqualTo(422);
 	}
 
 	@Test
 	void createIsIdempotentPerKey() {
 		String key = UUID.randomUUID().toString();
-		String first = read(post("/api/v1/goals").header("Idempotency-Key", key).body("{ \"title\": \"A\" }")
+		String first = read(post("/api/v1/goals").header("Idempotency-Key", key).body(MINIMAL)
 			.exchange()
 			.expectStatus().isCreated()).read("$.id");
-		String second = read(post("/api/v1/goals").header("Idempotency-Key", key).body("{ \"title\": \"A\" }")
+		String second = read(post("/api/v1/goals").header("Idempotency-Key", key).body(MINIMAL)
 			.exchange()
 			.expectStatus().isCreated()
 			.expectHeader().valueEquals("ETag", "\"0\"")).read("$.id");
 		assertThat(second).isEqualTo(first);
 		assertThat(jdbc.queryForObject("select count(*) from atlas.goal where owner_id = ?", Integer.class,
 				ownerId())).isEqualTo(1);
-		post("/api/v1/goals").header("Idempotency-Key", key).body("{ \"title\": \"B\" }").exchange()
+		post("/api/v1/goals").header("Idempotency-Key", key)
+			.body("{ \"title\": \"B\", \"primaryAreaKey\": \"CAREER\" }").exchange()
 			.expectStatus().isEqualTo(422)
 			.expectBody().jsonPath("$.code").isEqualTo("IDEMPOTENCY_KEY_REUSED");
 	}
@@ -119,7 +133,7 @@ class GoalsIT extends GoalApiTest {
 		createGoal("""
 				{ "title": "Degree", "primaryAreaKey": "CAREER", "status": "ACTIVE",
 				  "targetDate": { "date": "2029-07-01", "precision": "DAY" } }""");
-		String archived = createGoal("{ \"title\": \"Old plan\" }");
+		String archived = createGoal("{ \"title\": \"Old plan\", \"primaryAreaKey\": \"FAMILY\" }");
 		post("/api/v1/goals/{id}/archive", archived).exchange().expectStatus().isOk();
 
 		DocumentContext page = getJson("/api/v1/goals");
@@ -170,6 +184,11 @@ class GoalsIT extends GoalApiTest {
 		patch("/api/v1/goals/{id}", id).header(IF_MATCH, ifMatch(2)).body("{ \"title\": null }").exchange()
 			.expectStatus().isBadRequest()
 			.expectBody().jsonPath("$.errors[0].code").isEqualTo("NotNull");
+		patch("/api/v1/goals/{id}", id).header(IF_MATCH, ifMatch(2)).body("{ \"primaryAreaKey\": null }").exchange()
+			.expectStatus().isBadRequest()
+			.expectBody()
+			.jsonPath("$.errors[0].field").isEqualTo("primaryAreaKey")
+			.jsonPath("$.errors[0].code").isEqualTo("NotNull");
 		patch("/api/v1/goals/{id}", id).header(IF_MATCH, ifMatch(2)).body("{ \"status\": \"ARCHIVED\" }")
 			.exchange()
 			.expectStatus().isBadRequest();

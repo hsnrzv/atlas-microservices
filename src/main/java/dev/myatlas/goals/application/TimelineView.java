@@ -30,7 +30,7 @@ public record TimelineView(@Schema(requiredMode = RequiredMode.REQUIRED) List<It
 					description = "GoalStatus for goal items, NodeStatus for node items",
 					allowableValues = { "DRAFT", "ACTIVE", "PAUSED", "ARCHIVED", "NOT_STARTED", "IN_PROGRESS",
 							"COMPLETED", "SKIPPED", "CANCELLED" }) String status,
-			@Schema(requiredMode = RequiredMode.REQUIRED, nullable = true) IkigaiAreaKey areaKey,
+			@Schema(requiredMode = RequiredMode.REQUIRED) IkigaiAreaKey areaKey,
 			@Schema(requiredMode = RequiredMode.REQUIRED, nullable = true) PlannedDate date,
 			@Schema(requiredMode = RequiredMode.REQUIRED, nullable = true) Progress progress) {
 	}

@@ -93,7 +93,7 @@ class PreconditionsIT extends GoalApiTest {
 	@Test
 	void aReplayedCreateReturnsTheOriginalResponseAfterTheGoalChanged() {
 		String key = UUID.randomUUID().toString();
-		String body = "{ \"title\": \"Master's degree\" }";
+		String body = "{ \"title\": \"Master's degree\", \"primaryAreaKey\": \"CAREER\" }";
 		EntityExchangeResult<String> first = post("/api/v1/goals").header("Idempotency-Key", key).body(body)
 			.exchange()
 			.expectStatus().isCreated()

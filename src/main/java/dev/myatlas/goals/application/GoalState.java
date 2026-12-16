@@ -58,8 +58,14 @@ final class GoalState {
 		return Optional.ofNullable(nodeRewards.get(nodeId));
 	}
 
+	/** Every goal has a primary Life Dimension (required on create, never cleared, backfilled by V12). */
 	IkigaiAreaKey primaryAreaKey() {
-		return areas.stream().filter(GoalArea::isPrimary).map(GoalArea::getAreaKey).findFirst().orElse(null);
+		return areas.stream()
+			.filter(GoalArea::isPrimary)
+			.map(GoalArea::getAreaKey)
+			.findFirst()
+			.orElseThrow(
+					() -> new IllegalStateException("Goal " + goal().getId() + " has no primary Life Dimension"));
 	}
 
 	List<SecondaryArea> secondaryAreas() {

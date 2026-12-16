@@ -55,7 +55,7 @@ public record DashboardView(@Schema(requiredMode = RequiredMode.REQUIRED) LocalD
 	@Schema(name = "DashboardGoal")
 	public record ActiveGoal(@Schema(requiredMode = RequiredMode.REQUIRED) UUID id,
 			@Schema(requiredMode = RequiredMode.REQUIRED) String title,
-			@Schema(requiredMode = RequiredMode.REQUIRED, nullable = true) IkigaiAreaKey primaryAreaKey,
+			@Schema(requiredMode = RequiredMode.REQUIRED) IkigaiAreaKey primaryAreaKey,
 			@Schema(requiredMode = RequiredMode.REQUIRED, nullable = true) Progress progress,
 			@Schema(requiredMode = RequiredMode.REQUIRED) int achievedWaypoints,
 			@Schema(requiredMode = RequiredMode.REQUIRED, nullable = true) NextNode nextNode,

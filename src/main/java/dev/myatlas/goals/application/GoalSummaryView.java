@@ -16,7 +16,7 @@ import dev.myatlas.shared.time.PlannedDate;
 @Schema(name = "GoalSummary")
 public record GoalSummaryView(@Schema(requiredMode = RequiredMode.REQUIRED) UUID id,
 		@Schema(requiredMode = RequiredMode.REQUIRED) String title,
-		@Schema(requiredMode = RequiredMode.REQUIRED, nullable = true) IkigaiAreaKey primaryAreaKey,
+		@Schema(requiredMode = RequiredMode.REQUIRED) IkigaiAreaKey primaryAreaKey,
 		@Schema(requiredMode = RequiredMode.REQUIRED) GoalStatus status,
 		@Schema(requiredMode = RequiredMode.REQUIRED, nullable = true) PlannedDate targetDate,
 		@Schema(requiredMode = RequiredMode.REQUIRED, nullable = true) Progress progress,
