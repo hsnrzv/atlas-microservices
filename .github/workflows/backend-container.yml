@@ -12,7 +12,7 @@ name: backend-container
 #                   variable ATLAS_INFRA_APP_CLIENT_ID, secret ATLAS_INFRA_APP_PRIVATE_KEY). Skipped with a
 #                   warning until the owner has configured the App. Enables auto-merge (squash) on the PR, so
 #                   it merges once atlas-infra's required status checks pass.
-# Releases (X.Y.Z on an already published digest) and prod promotion are not part of this workflow.
+# Releases (X.Y.Z on the digest test runs) and the prod promotion request are in release.yml.
 # See docs/plan/PLAN-BACKEND.md (backlog) and atlas-infra docs/plan/PLAN-INFRASTRUCTURE-CICD.md.
 
 on:
