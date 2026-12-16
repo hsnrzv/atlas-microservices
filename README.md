@@ -211,8 +211,22 @@ SBOM attestations (an existing tag is never overwritten, `latest` is never pushe
 opens or updates the PR `chore/bump-backend-test` in `atlas-infra` that pins `environments/test` to the new tag and
 digest (BE-2.4, `atlas-infra` ADR-0007). The bump PR needs a GitHub App installed on `atlas-infra` with
 `contents: write` and `pull-requests: write`, configured here as the repository variable `ATLAS_INFRA_APP_CLIENT_ID`
-and the secret `ATLAS_INFRA_APP_PRIVATE_KEY`; without them the job is skipped with a warning. Releases (`X.Y.Z` on a
-published digest) and prod promotion are separate, human-reviewed steps.
+and the secret `ATLAS_INFRA_APP_PRIVATE_KEY`; without them the job is skipped with a warning.
+
+### Releasing to prod
+
+Publish a GitHub release from `main` with the tag `X.Y.Z` (or `vX.Y.Z`), after the e2e suite passed on test:
+
+```bash
+gh release create 1.0.0 --target main --generate-notes
+```
+
+The `release` workflow ([`release.yml`](.github/workflows/release.yml)) checks that test runs the image of the release
+commit (or of an ancestor followed only by documentation changes), tags that digest `X.Y.Z` in GHCR without rebuilding,
+and asks `atlas-infra` to open the prod promotion PR (`repository_dispatch` `promote-prod`, the same GitHub App). It
+fails without tagging while test still runs an older image; re-run it once test runs the release commit. Prod changes
+only after that PR is approved and merged and `atlas-prod` is synced by hand (`atlas-infra`
+`docs/runbooks/promotion.md`). Pre-releases are ignored.
 
 ## Project structure
 
@@ -222,8 +236,10 @@ published digest) and prod promotion are separate, human-reviewed steps.
 │   ├── workflows/backend-ci.yml         # ./mvnw verify (+ Testcontainers), coverage report, SBOM, dependency review on PRs
 │   ├── workflows/backend-container.yml  # docker build + smoke test + Trivy scan and image SBOM; on main: GHCR publish + atlas-infra test bump PR
 │   ├── workflows/openapi-publish.yml    # PRs: OpenAPI breaking-change check (oasdiff); main: versioned OpenAPI artifact
+│   ├── workflows/release.yml            # published release X.Y.Z: tag test's digest X.Y.Z, request the prod promotion PR
 │   ├── scripts/detect-code-changes.sh   # both build workflows skip the build for documentation-only changes (docs/**, *.md)
 │   ├── scripts/openapi-diff.sh, install-oasdiff.sh  # used by openapi-publish (the diff script also runs locally)
+│   ├── scripts/resolve-release-image.sh # used by release: the image test runs must be the release commit's
 │   ├── CODEOWNERS, dependabot.yml, pull_request_template.md
 ├── .mvn/wrapper/                        # Maven Wrapper configuration (Maven 3.10.1)
 ├── docs/
