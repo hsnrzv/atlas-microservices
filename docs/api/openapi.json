@@ -416,6 +416,50 @@
         "required" : [ "changeType", "details", "id", "nodeId", "occurredAt", "system" ],
         "type" : "object"
       },
+      "GoalConnection" : {
+        "properties" : {
+          "areaKey" : {
+            "enum" : [ "CAREER", "FINANCE", "HEALTH", "LOVE", "PASSION", "FRIENDSHIP", "FAMILY" ],
+            "type" : "string"
+          },
+          "goalId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "goalTitle" : {
+            "type" : "string"
+          },
+          "id" : {
+            "description" : "Opaque and stable; an association is identified by its goal and Life Dimension",
+            "example" : "6f1d2c8e-4b7a-4f0e-9a51-2d3c4b5a6e7f:CAREER",
+            "type" : "string"
+          },
+          "impact" : {
+            "description" : "Details of a possible impact; null until Phase 6",
+            "type" : "null"
+          },
+          "kind" : {
+            "enum" : [ "ASSOCIATION", "POSSIBLE_IMPACT" ],
+            "type" : "string"
+          },
+          "primary" : {
+            "description" : "true for the goal's primary Life Dimension",
+            "type" : "boolean"
+          },
+          "verified" : {
+            "description" : "Confirmed by the owner; associations are always confirmed",
+            "type" : "boolean"
+          },
+          "weight" : {
+            "description" : "Contribution weight of a secondary Life Dimension, 0 < weight ≤ 1 (FQ-20); null for the primary one, and for a secondary one without a weight (counts as 1)",
+            "example" : "0.3",
+            "pattern" : "^-?\\d{1,13}(\\.\\d{1,4})?$",
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "areaKey", "goalId", "goalTitle", "id", "impact", "kind", "primary", "verified", "weight" ],
+        "type" : "object"
+      },
       "GoalCreateRequest" : {
         "properties" : {
           "description" : {
@@ -1956,6 +2000,58 @@
   },
   "openapi" : "3.1.0",
   "paths" : {
+    "/api/v1/connections" : {
+      "get" : {
+        "operationId" : "getConnections",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/GoalConnection"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Malformed request or validation failed"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Authentication required"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected error (INTERNAL_ERROR, with traceId)"
+          }
+        },
+        "summary" : "Relationships between the owner's goals and Life Dimensions, unpaginated (FQ-15)",
+        "tags" : [ "Connections" ]
+      }
+    },
     "/api/v1/dashboard" : {
       "get" : {
         "operationId" : "getDashboard",

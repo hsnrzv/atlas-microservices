@@ -168,6 +168,7 @@ class SecurityIT extends GoalApiTest {
 	void collectionsAndReadModelsOnlyShowTheOwnersData() {
 		assertThat(getJson("/api/v1/goals").<List<String>>read("$.content[*].id")).isEmpty();
 		assertThat(getJson("/api/v1/timeline").<List<Object>>read("$.items")).isEmpty();
+		assertThat(getJson("/api/v1/connections").<List<Object>>read("$")).isEmpty();
 		DocumentContext rewards = getJson("/api/v1/rewards");
 		assertThat(rewards.<List<Object>>read("$.rewards")).isEmpty();
 		assertThat(rewards.<List<Object>>read("$.achievedWaypoints")).isEmpty();

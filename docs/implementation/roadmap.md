@@ -6,6 +6,9 @@
   merged to `main` in PR #15 with green CI; R-2 was decided 2026-12-03. **Phase 4 is complete and Gate 4 is met
   (2026-12-11)**, merged in PR #16: BE-4.1…BE-4.5 are done and e2e is green on the test stage with the
   `atlas-e2e-test` client. Only the BE-4.6 test-stage measurement is open, and it is not a gate before Phase 9.
+  **Phase 5 is planned (2026-12-17):** BE-5.1 (`GET /api/v1/connections`, associations) is implemented on
+  `feat/phase-5-connections`, and BE-5.2 records that no other read model is needed. Gate 5 waits for the
+  `atlas` follow-up.
 - **Stages (2026-12-01):** to reduce cost there are three stages: **local** (developer machine, demo data and
   development identity), **test** and **prod** (separate Azure environments in `atlas-infra`, ADR-0011, 2026-11-30: test
   PostgreSQL B1ms, prod PostgreSQL B2s; the backend configuration is the same, only the `SPRING_DATASOURCE_*` values
@@ -117,14 +120,29 @@ the test stage with the agreed access model (R-2). **Met 2026-12-11:** the front
 since 2026-12-01, and e2e is green on the test stage with the `atlas-e2e-test` client (R-2). The p95 target
 (BE-4.6) is measured, but it is not a gate before Phase 9.
 
-### Phases 5–11 — Outline
+### Phase 5 — Visualisation read models
+
+Needs Gate 4 and the `atlas` visualisation spike: P-V1 (2026-11-15, `atlas` ADR-0004) chose native SVG/HTML
+components for the Connections graph and the Journey timeline. ECharts and FullCalendar remain the defaults for any
+later chart or calendar. The outline item was "read models only if BE-3.70 is insufficient". Reviewed 2026-12-17
+against the `atlas` pages that use them:
+
+| ID | Item | Unblocks | Status |
+|---|---|---|---|
+| BE-5.1 | `GET /api/v1/connections`: the `ASSOCIATION` entries of every non-archived goal (primary and secondary Life Dimensions with their FQ-20 weight), in the frontend's proposed `GoalConnection` shape. `kind` is extensible; `POSSIBLE_IMPACT` and `impact` (always `null` for now) are added with Phase 6 finance. It lives in `dashboard`, because Phase 6 adds `finance` data, which `goals` must not read | `atlas` `/connections` on the real backend (the last page outside F4-4); the e2e stub can go | done 2026-12-17 (`feat/phase-5-connections`): `ConnectionsService` over `GoalQueries`, `ConnectionsIT`, owner isolation in `SecurityIT`, snapshot updated (additive). API-CONTRACT §9.7b |
+| BE-5.2 | Sufficiency review of BE-3.70 for the visualisations | — | done 2026-12-17: **no other read model.** Journey timeline, agenda (also the narrow-viewport "calendar") and "Not placed yet" use `GET /timeline` (precision, overlap filter, undated items; FQ-14) plus `GET /dashboard` (`today`, `nextNode`, `achievedWaypoints`). Awards use `GET /rewards` (FQ-16); My Atlas charts use dashboard `lifeBalance` and `upcomingDeadlines`. No `atlas` screen needs a chart or deadline-calendar read model yet (ADR-0004 keeps them proposed); one is added, with an ID, when a screen needs it |
+
+**Gate 5:** every Phase 5 visualisation in `atlas` (Journey, Connections, Awards) runs on backend endpoints only.
+In `atlas`, `/connections` is typed from the snapshot and the `stubConnections` e2e route is removed. The page
+loads on the test stage. Open: BE-5.1 merge and deployment to test, then the `atlas` follow-up.
+
+### Phases 6–11 — Outline
 
 IDs are assigned when a phase is planned in detail (one PR per item, as above).
 
 | Phase | Backend work | Depends on |
 |---|---|---|
-| 5 | Timeline/calendar/chart read models, only if BE-3.70 is insufficient for the visualisations | Gate 4; `atlas` visualisation spike |
-| 6 | `finance` (baseline, impacts, realise, scenarios, projection) and `capacity`; onboarding financial step (B-10) | Gate 4; PLAN-DATABASE §6.3 |
+| 6 | `finance` (baseline, impacts, realise, scenarios, projection) and `capacity`; onboarding financial step (B-10); `POSSIBLE_IMPACT` entries in `GET /connections` (FQ-15, after BE-5.1) | Gate 4; PLAN-DATABASE §6.3 |
 | 7 | Export data endpoints | Phases 5–6 |
 | 8 | Domain extension modules, one at a time | Phase 6 |
 | 9 | BFF login under `/api/auth/**`, `GET /api/v1/me`, logout and CSRF cookie (answers FQ-22); production Entra External ID; Spring Session JDBC tables; account export/deletion; migrate-only mode for the PreSync Job (infra ADR-0008); tracing/metrics export; threat model | Gate 4; infra Phase 9 |
@@ -142,6 +160,7 @@ IDs are assigned when a phase is planned in detail (one PR per item, as above).
 | BE-3.0x…3.7x endpoints + BE-4.2 | `atlas` F4-4 (flows wired), F4-6 (e2e on the full stack) |
 | BE-4.1 `openapi-publish` | infra INF-4.1 |
 | BE-4.5 staging readiness | `atlas` Gate 9; infra Gate 4 |
+| BE-5.1 `GET /connections` | `atlas` wires `/connections` with generated types and drops the `stubConnections` e2e route (Gate 5) |
 | BE-4.8 release workflow | infra INF-4.4: a release requests the prod promotion PR (`repository_dispatch` `promote-prod`) |
 | Phase 9 BFF (FQ-22) | `atlas` sets `auth: true` (the F4-5 client is ready and off by default) |
 

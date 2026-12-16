@@ -187,8 +187,8 @@ Every collection endpoint is paginated from the start (§11.5), even if data vol
   OR within that parameter; different parameters combine with AND. There is no generic query language.
 - Small bounded sub-collections that are always shown completely are returned unpaginated, and the
   document states it explicitly: a goal's node tree, its dependencies (plain JSON array), the seven
-  areas, and the owner-wide read models `GET /timeline` (`{ "items": [...] }`) and `GET /rewards`
-  (revisit if a list exceeds 500 entries).
+  areas, and the owner-wide read models `GET /timeline` (`{ "items": [...] }`), `GET /rewards` and
+  `GET /connections` (plain JSON array) (revisit if a list exceeds 500 entries).
 
 ## 7. Optimistic locking
 
@@ -468,7 +468,9 @@ all counted children `COMPLETED` → `COMPLETED` (earns its reward); any child `
 
 ### 9.7 Timeline / Journey Overview (Phase 5; read model built in Phase 3)
 
-Implemented in Phase 3 (`getTimeline`); Phase 5 adds the visualisations.
+Implemented in Phase 3 (`getTimeline`); Phase 5 adds the visualisations. The Phase 5 review (BE-5.2, 2026-12-17)
+found it sufficient for the Journey timeline, its agenda and "Not placed yet" list; no calendar or chart read model
+is added until a screen needs one.
 
 `GET /api/v1/timeline?from=2026-01-01&to=2028-12-31&goalId=…&nodeType=MILESTONE`: flat list of dated
 goals/nodes with precision, status, area and parent references for `vis-timeline`/calendar views.
@@ -499,11 +501,29 @@ Implemented in Phase 3 (`getRewardOverview`, schema `RewardOverview`).
 }
 ```
 
-### 9.7b Connections (Phase 6, FQ-15, deferred)
+### 9.7b Connections (FQ-15: associations Phase 5, possible impacts Phase 6)
 
-`GET /api/v1/connections` (associations and unverified possible impacts per goal) needs finance impacts and is
-specified with the Phase 6 finance contract. The frontend's proposed `GoalConnection` model is the starting
-point. No amount is returned without a confirmed source.
+Implemented in Phase 5 (BE-5.1, `getConnections`, schema `GoalConnection`), in the `dashboard` module, because
+the Phase 6 impacts come from `finance`, which `goals` must not read (DOMAIN-MODULES §3).
+
+`GET /api/v1/connections`: owner-wide read model, a plain JSON array, unpaginated ([§6](#6-pagination-filtering-sorting)).
+The frontend's proposed `GoalConnection` model is the shape.
+
+```json
+[ { "id": "…:CAREER", "goalId": "…", "goalTitle": "…", "areaKey": "CAREER", "kind": "ASSOCIATION",
+    "primary": true, "verified": true, "weight": null, "impact": null },
+  { "id": "…:FINANCE", "goalId": "…", "goalTitle": "…", "areaKey": "FINANCE", "kind": "ASSOCIATION",
+    "primary": false, "verified": true, "weight": "0.3", "impact": null } ]
+```
+
+- Non-archived goals in plan order (target date, undated last, then creation), each with its primary Life
+  Dimension, then its secondary ones in canonical area order.
+- `ASSOCIATION` entries come from the goal's area assignments (`goal_ikigai_area`, B-3) and are always
+  `verified`. `weight` is the secondary contribution weight (FQ-20; `null` counts as 1) and `null` for the
+  primary one. `id` is opaque and stable (goal and area for an association).
+- `kind` is extensible (§10): `POSSIBLE_IMPACT` entries (unverified until the owner confirms them) and the
+  `impact` details arrive with the Phase 6 finance contract (§9.8); until then `impact` is always `null`. No
+  amount is returned without a confirmed source.
 
 ### 9.8 Finance (Phase 6; reviewed in Phase 3 planning)
 
@@ -609,7 +629,7 @@ wire types in `atlas` (`core/data-access/http/api-types.ts`, `core/models`), whi
   created without an area. Since BE-4.7 (2026-12-13) `primaryAreaKey` is required and both are non-null, as the
   frontend types them. Nullable references render as `anyOf: [{ $ref }, { type: "null" }]` (OpenAPI 3.1).
 - `GET …/dependencies` and `GET …/links` return plain arrays; notes and goals are paged (§6).
-  `GET /connections` is Phase 6 (§9.7b).
+  `GET /connections` (Phase 5, BE-5.1) returns a plain array (§9.7b).
 
 Differences from the draft in §9, decided during implementation:
 
