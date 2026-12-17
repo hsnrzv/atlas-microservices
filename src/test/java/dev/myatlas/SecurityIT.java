@@ -76,8 +76,11 @@ class SecurityIT extends GoalApiTest {
 		put("/api/v1/capacity/availability").header(IF_MATCH, ifMatch(0)).body("""
 				{ "entries": [ { "effectiveFrom": "2026-01-05", "mode": "WEEKLY_TOTAL", "totalMinutes": 600 } ] }""")
 			.exchange().expectStatus().isOk();
+		String commitment = read(post("/api/v1/capacity/commitments").body("""
+				{ "title": "Owner A work", "recurrence": "WEEKLY", "minutes": 2400, "effectiveFrom": "2026-01-05" }""")
+			.exchange().expectStatus().isCreated()).read("$.id");
 		idsA = Map.of("goalId", goal, "nodeId", task, "dependencyId", dependency, "linkId", link, "noteId", note,
-				"otherGoalId", other, "prerequisiteId", milestone);
+				"otherGoalId", other, "prerequisiteId", milestone, "commitmentId", commitment);
 	}
 
 	static Stream<Arguments> operations() throws IOException {
@@ -90,6 +93,10 @@ class SecurityIT extends GoalApiTest {
 
 	static Stream<Arguments> goalScopedOperations() throws IOException {
 		return operations().filter(operation -> ((String) operation.get()[1]).contains("{goalId}"));
+	}
+
+	static Stream<Arguments> commitmentOperations() throws IOException {
+		return operations().filter(operation -> ((String) operation.get()[1]).contains("{commitmentId}"));
 	}
 
 	@ParameterizedTest(name = "{0} {1}")
@@ -152,6 +159,16 @@ class SecurityIT extends GoalApiTest {
 			.expectBody().jsonPath("$.code").isEqualTo("RESOURCE_NOT_FOUND");
 	}
 
+	@ParameterizedTest(name = "{0} {1}")
+	@MethodSource("commitmentOperations")
+	void anotherOwnersCommitmentsAreNotFound(String method, String path) {
+		long versionBefore = versionOfCommitmentA();
+		request(method, expand(path, idsA), path).exchange()
+			.expectStatus().isNotFound()
+			.expectBody().jsonPath("$.code").isEqualTo("RESOURCE_NOT_FOUND");
+		assertThat(versionOfCommitmentA()).isEqualTo(versionBefore);
+	}
+
 	@Test
 	void referencesToAnotherOwnersResourcesAreNotFound() {
 		String own = createGoal();
@@ -182,6 +199,7 @@ class SecurityIT extends GoalApiTest {
 		DocumentContext availability = getJson("/api/v1/capacity/availability");
 		assertThat(availability.<List<Object>>read("$.entries")).isEmpty();
 		assertThat(availability.read("$.version", Integer.class)).isZero();
+		assertThat(getJson("/api/v1/capacity/commitments").<List<Object>>read("$.content")).isEmpty();
 	}
 
 	@Test
@@ -197,6 +215,14 @@ class SecurityIT extends GoalApiTest {
 
 	private long versionOfGoalA() {
 		return ((Number) JsonPath.parse(http.get().uri("/api/v1/goals/{g}", idsA.get("goalId"))
+			.headers(h -> h.setBearerAuth(tokenA))
+			.exchange()
+			.expectStatus().isOk()
+			.expectBody(String.class).returnResult().getResponseBody()).read("$.version")).longValue();
+	}
+
+	private long versionOfCommitmentA() {
+		return ((Number) JsonPath.parse(http.get().uri("/api/v1/capacity/commitments/{c}", idsA.get("commitmentId"))
 			.headers(h -> h.setBearerAuth(tokenA))
 			.exchange()
 			.expectStatus().isOk()

@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.test.web.servlet.client.RestTestClient;
 
 import com.jayway.jsonpath.DocumentContext;
 
@@ -17,6 +18,8 @@ import dev.myatlas.goals.GoalApiTest;
 class CapacityIT extends GoalApiTest {
 
 	private static final String AVAILABILITY = "/api/v1/capacity/availability";
+
+	private static final String COMMITMENTS = "/api/v1/capacity/commitments";
 
 	private static final String WEEKDAYS = """
 			{ "MONDAY": 120, "TUESDAY": 120, "WEDNESDAY": 60, "THURSDAY": 120, "FRIDAY": 0, "SATURDAY": 240,
@@ -119,6 +122,127 @@ class CapacityIT extends GoalApiTest {
 
 	private void assertAvailabilityRejected(String entries, String field, String code) {
 		put(AVAILABILITY).header(IF_MATCH, ifMatch(0)).body("{ \"entries\": " + entries + " }").exchange()
+			.expectStatus().isBadRequest()
+			.expectBody()
+			.jsonPath("$.code").isEqualTo("VALIDATION_FAILED")
+			.jsonPath("$.errors[0].field").isEqualTo(field)
+			.jsonPath("$.errors[0].code").isEqualTo(code);
+	}
+
+	// BE-6.11 time commitments
+
+	@Test
+	void commitmentLifecycle() {
+		var created = post(COMMITMENTS).body("""
+				{ "title": "Office", "recurrence": "WEEKLY", "dayOfWeek": "MONDAY", "minutes": 480,
+				  "effectiveFrom": "2026-11-02", "effectiveTo": "2027-06-30", "notes": "Hybrid" }""")
+			.exchange()
+			.expectStatus().isCreated()
+			.expectHeader().valueEquals("ETag", "\"0\"");
+		DocumentContext office = read(created);
+		String id = office.read("$.id");
+		created.expectHeader().value("Location", location -> assertThat(location).endsWith(COMMITMENTS + "/" + id));
+		assertThat(office.read("$.recurrence", String.class)).isEqualTo("WEEKLY");
+		assertThat(office.read("$.dayOfWeek", String.class)).isEqualTo("MONDAY");
+		assertThat(office.read("$.effectiveTo", String.class)).isEqualTo("2027-06-30");
+
+		String dentist = createCommitment("""
+				{ "title": "Dentist", "recurrence": "ONE_TIME", "minutes": 90, "effectiveFrom": "2026-10-15" }""");
+		createCommitment("""
+				{ "title": "Choir", "recurrence": "WEEKLY", "minutes": 120, "effectiveFrom": "2026-12-01" }""");
+		assertThat(getJson(COMMITMENTS).<List<String>>read("$.content[*].title")).containsExactly("Dentist",
+				"Office", "Choir");
+		assertThat(getJson(COMMITMENTS + "?sort=title,desc").<List<String>>read("$.content[*].title"))
+			.containsExactly("Office", "Dentist", "Choir");
+		get(COMMITMENTS + "?sort=minutes").exchange().expectStatus().isBadRequest();
+
+		get(COMMITMENTS + "/{id}", id).exchange()
+			.expectStatus().isOk()
+			.expectHeader().valueEquals("ETag", "\"0\"")
+			.expectBody().jsonPath("$.notes").isEqualTo("Hybrid");
+
+		DocumentContext patched = read(patch(COMMITMENTS + "/{id}", id).header(IF_MATCH, ifMatch(0)).body("""
+				{ "minutes": 1200, "dayOfWeek": null, "effectiveTo": null, "notes": null }""")
+			.exchange().expectStatus().isOk().expectHeader().valueEquals("ETag", "\"1\""));
+		assertThat(patched.read("$.minutes", Integer.class)).isEqualTo(1200);
+		assertThat((Object) patched.read("$.dayOfWeek")).isNull();
+		assertThat((Object) patched.read("$.effectiveTo")).isNull();
+		assertThat((Object) patched.read("$.notes")).isNull();
+		assertThat(patched.read("$.title", String.class)).isEqualTo("Office");
+
+		patch(COMMITMENTS + "/{id}", id).body("{ \"minutes\": 60 }").exchange().expectStatus().isEqualTo(428);
+		patch(COMMITMENTS + "/{id}", id).header(IF_MATCH, ifMatch(0)).body("{ \"minutes\": 60 }").exchange()
+			.expectStatus().isEqualTo(412)
+			.expectHeader().valueEquals("ETag", "\"1\"");
+		delete(COMMITMENTS + "/{id}", dentist).exchange().expectStatus().isEqualTo(428);
+		delete(COMMITMENTS + "/{id}", dentist).header(IF_MATCH, ifMatch(1)).exchange().expectStatus().isEqualTo(412);
+		delete(COMMITMENTS + "/{id}", dentist).header(IF_MATCH, ifMatch(0)).exchange().expectStatus().isNoContent();
+		get(COMMITMENTS + "/{id}", dentist).exchange()
+			.expectStatus().isNotFound()
+			.expectBody().jsonPath("$.code").isEqualTo("RESOURCE_NOT_FOUND");
+		get(COMMITMENTS + "/{id}", randomId()).exchange().expectStatus().isNotFound();
+		assertThat(getJson(COMMITMENTS).<List<String>>read("$.content[*].title")).containsExactly("Office", "Choir");
+	}
+
+	@Test
+	void commitmentRulesAreValidated() {
+		assertCommitmentRejected("""
+				{ "title": " ", "recurrence": "WEEKLY", "minutes": 60, "effectiveFrom": "2026-11-02" }""", "title",
+				"NotBlank");
+		assertCommitmentRejected("""
+				{ "title": "Work", "recurrence": "WEEKLY", "minutes": 0, "effectiveFrom": "2026-11-02" }""", "minutes",
+				"Min");
+		assertCommitmentRejected("""
+				{ "title": "Work", "recurrence": "WEEKLY", "minutes": 10081, "effectiveFrom": "2026-11-02" }""",
+				"minutes", "Max");
+		assertCommitmentRejected("""
+				{ "title": "Work", "recurrence": "WEEKLY", "dayOfWeek": "MONDAY", "minutes": 1441,
+				  "effectiveFrom": "2026-11-02" }""", "minutes", "Max");
+		assertCommitmentRejected("""
+				{ "title": "Trip", "recurrence": "ONE_TIME", "minutes": 1441, "effectiveFrom": "2026-11-02" }""",
+				"minutes", "Max");
+		assertCommitmentRejected("""
+				{ "title": "Trip", "recurrence": "ONE_TIME", "dayOfWeek": "MONDAY", "minutes": 60,
+				  "effectiveFrom": "2026-11-02" }""", "dayOfWeek", "Null");
+		assertCommitmentRejected("""
+				{ "title": "Trip", "recurrence": "ONE_TIME", "minutes": 60, "effectiveFrom": "2026-11-02",
+				  "effectiveTo": "2026-11-03" }""", "effectiveTo", "Null");
+		assertCommitmentRejected("""
+				{ "title": "Work", "recurrence": "WEEKLY", "minutes": 60, "effectiveFrom": "2026-11-02",
+				  "effectiveTo": "2026-11-01" }""", "effectiveTo", "InvalidRange");
+		assertCommitmentRejected("{ \"title\": \"Work\", \"recurrence\": \"WEEKLY\", \"minutes\": 60 }",
+				"effectiveFrom", "NotNull");
+
+		String id = createCommitment("""
+				{ "title": "Work", "recurrence": "WEEKLY", "minutes": 2400, "effectiveFrom": "2026-11-02",
+				  "effectiveTo": "2027-06-30" }""");
+		assertCommitmentPatchRejected(id, "{ \"title\": null }", "title", "NotNull");
+		assertCommitmentPatchRejected(id, "{ \"minutes\": null }", "minutes", "NotNull");
+		assertCommitmentPatchRejected(id, "{ \"dayOfWeek\": \"FRIDAY\" }", "minutes", "Max");
+		assertCommitmentPatchRejected(id, "{ \"recurrence\": \"ONE_TIME\", \"minutes\": 60 }", "effectiveTo",
+				"Null");
+		assertCommitmentPatchRejected(id, "{ \"effectiveFrom\": \"2027-07-01\" }", "effectiveTo",
+				"InvalidRange");
+		patch(COMMITMENTS + "/{id}", id).header(IF_MATCH, ifMatch(0)).body("{ \"colour\": \"red\" }").exchange()
+			.expectStatus().isBadRequest();
+		assertThat(getJson(COMMITMENTS + "/{id}", id).read("$.version", Integer.class)).isZero();
+	}
+
+	private String createCommitment(String body) {
+		return read(post(COMMITMENTS).body(body).exchange().expectStatus().isCreated()).read("$.id");
+	}
+
+	private void assertCommitmentRejected(String body, String field, String code) {
+		assertRejected(post(COMMITMENTS).body(body), field, code);
+	}
+
+	private void assertCommitmentPatchRejected(String id, String body, String field, String code) {
+		assertRejected(patch(COMMITMENTS + "/{id}", id).header(IF_MATCH, ifMatch(0)).body(body), field, code);
+	}
+
+	private static void assertRejected(RestTestClient.RequestHeadersSpec<?> request,
+			String field, String code) {
+		request.exchange()
 			.expectStatus().isBadRequest()
 			.expectBody()
 			.jsonPath("$.code").isEqualTo("VALIDATION_FAILED")

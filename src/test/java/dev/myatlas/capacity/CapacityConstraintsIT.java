@@ -102,6 +102,68 @@ class CapacityConstraintsIT extends AbstractConstraintsIT {
 		deleteOwner(owner);
 	}
 
+	// V18 time commitments
+
+	@Test
+	void commitmentNeedsAnExistingOwner() {
+		assertViolates("fk_capacity_time_commitment_owner", commitment(), UUID.randomUUID(), "Work", "WEEKLY", null,
+				2400, null, null);
+	}
+
+	@Test
+	void commitmentTitleIsNotBlank() {
+		assertViolates("ck_capacity_time_commitment_title_not_blank", commitment(), owner, "  ", "WEEKLY", null, 60,
+				null, null);
+	}
+
+	@Test
+	void commitmentRecurrenceAndWeekdayAreKnown() {
+		assertViolates("ck_capacity_time_commitment_recurrence", commitment(), owner, "Work", "DAILY", null, 60, null,
+				null);
+		assertViolates("ck_capacity_time_commitment_day_of_week", commitment(), owner, "Work", "WEEKLY", "MON", 60,
+				null, null);
+	}
+
+	@Test
+	void oneTimeCommitmentHasNoWeekdayAndNoEnd() {
+		assertViolates("ck_capacity_time_commitment_one_time", commitment(), owner, "Dentist", "ONE_TIME", "MONDAY",
+				60, null, null);
+		assertViolates("ck_capacity_time_commitment_one_time", commitment(), owner, "Dentist", "ONE_TIME", null, 60,
+				"2026-12-31", null);
+	}
+
+	@Test
+	void commitmentMinutesFitInADayOrAWeek() {
+		assertViolates("ck_capacity_time_commitment_minutes", commitment(), owner, "Work", "WEEKLY", null, 0, null,
+				null);
+		assertViolates("ck_capacity_time_commitment_minutes", commitment(), owner, "Work", "WEEKLY", null, 10081,
+				null, null);
+		assertViolates("ck_capacity_time_commitment_minutes", commitment(), owner, "Work", "WEEKLY", "MONDAY", 1441,
+				null, null);
+		assertViolates("ck_capacity_time_commitment_minutes", commitment(), owner, "Trip", "ONE_TIME", null, 1441,
+				null, null);
+		jdbc.update(commitment(), owner, "Work", "WEEKLY", null, 10080, null, null);
+	}
+
+	@Test
+	void commitmentPeriodIsOrdered() {
+		assertViolates("ck_capacity_time_commitment_period", commitment(), owner, "Work", "WEEKLY", null, 60,
+				"2026-11-01", null);
+	}
+
+	@Test
+	void commitmentNotesAreLimited() {
+		assertViolates("ck_capacity_time_commitment_notes_length", commitment(), owner, "Work", "WEEKLY", null, 60,
+				null, "x".repeat(2001));
+	}
+
+	@Test
+	void commitmentsRestrictOwnerDeletion() {
+		jdbc.update("delete from atlas.capacity_availability where owner_id = ?", owner);
+		jdbc.update(commitment(), owner, "Work", "WEEKLY", "MONDAY", 480, "2027-06-30", "Office");
+		assertOwnerDeletionRestricted("fk_capacity_time_commitment_owner", owner);
+	}
+
 	private void insertAvailabilityRoot(UUID ownerId) {
 		jdbc.update("""
 				insert into atlas.capacity_availability (owner_id, created_at, updated_at)
@@ -119,6 +181,13 @@ class CapacityConstraintsIT extends AbstractConstraintsIT {
 				insert into atlas.capacity_weekly_availability (id, owner_id, effective_from, mode, %s)
 				values (gen_random_uuid(), ?, date '2026-12-07', 'PER_WEEKDAY', ?, ?, ?, ?, ?, ?, ?)"""
 			.formatted(WEEKDAYS);
+	}
+
+	private static String commitment() {
+		return """
+				insert into atlas.capacity_time_commitment (id, owner_id, title, recurrence, day_of_week, minutes,
+				  effective_from, effective_to, notes, created_at, updated_at)
+				values (gen_random_uuid(), ?, ?, ?, ?, ?, date '2026-11-02', ?::date, ?, now(), now())""";
 	}
 
 }
