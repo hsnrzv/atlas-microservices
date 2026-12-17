@@ -29,7 +29,8 @@ class ConstraintCoverageIT extends ApiIntegrationTest {
 			"uq_goal_node_goal_id_id", "superset of the primary key; exists as the target of composite FKs",
 			"uq_finance_goal_impact_owner_id_id", "superset of the primary key; exists as the target of composite FKs",
 			"uq_finance_goal_impact_id_currency",
-			"superset of the primary key; exists as the target of the schedule currency FK");
+			"superset of the primary key; exists as the target of the schedule currency FK",
+			"uq_finance_scenario_owner_id_id", "superset of the primary key; exists as the target of composite FKs");
 
 	/** Owner FKs of 1:1 parts of the profile, deleted together with the owner by design (PLAN-DATABASE §6.2). */
 	private static final Set<String> CASCADING_OWNER_KEYS = Set.of("fk_profile_preferences_owner",

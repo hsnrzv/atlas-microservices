@@ -49,6 +49,7 @@ All schema changes for the `atlas` PostgreSQL schema live here. Hibernate only *
 | `V12__goals_backfill_primary_area.sql` | Gives every goal without a primary Life Dimension `CAREER` (promotes a `CAREER` secondary); `primaryAreaKey` is required from now on. |
 | `V13__finance_create_baseline.sql` | `finance_baseline` (root, version = baseline ETag), `finance_income_source`, `finance_expense`, `finance_saving_position` (project-instruction §6.1). |
 | `V14__finance_create_goal_impact.sql` | `finance_goal_impact` (planned money effects of a goal, §7.2), `finance_goal_impact_schedule_item` (CUSTOM due amounts), origin FKs from baseline items to their realised impact, `finance_idempotency_key`. |
+| `V15__finance_create_scenario.sql` | `finance_scenario` (named selection with assumption notes, unique name per owner ignoring case) and `finance_scenario_impact` (composite owner FKs, removed with the impact). |
 | `V17__capacity_create_availability.sql` | `capacity_availability` (per-owner root, version) and `capacity_weekly_availability` (weekly total or per-weekday minutes from `effective_from`). |
 | `V18__capacity_create_time_commitment.sql` | `capacity_time_commitment`: weekly (optionally on one weekday) or one-time commitments that use up available time. |
 | `V19__capacity_create_time_plan.sql` | `capacity_goal_plan` (per-goal root, version; logical `goal_id`) and `capacity_time_plan` (planned minutes per week for the goal or a node over a period). |

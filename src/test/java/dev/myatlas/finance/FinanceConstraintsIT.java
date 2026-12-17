@@ -278,4 +278,37 @@ class FinanceConstraintsIT extends AbstractConstraintsIT {
 		deleteOwner(owner);
 	}
 
+	private static final String SCENARIO = """
+			insert into atlas.finance_scenario (id, owner_id, name, created_at, updated_at)
+			values (?, ?, ?, now(), now())""";
+
+	private static final String SCENARIO_IMPACT = """
+			insert into atlas.finance_scenario_impact (scenario_id, impact_id, owner_id) values (?, ?, ?)""";
+
+	@Test
+	void scenarioConstraints() {
+		UUID owner = insertOwner();
+		assertViolates("fk_finance_scenario_owner", SCENARIO, UUID.randomUUID(), UUID.randomUUID(), "Move");
+		assertViolates("ck_finance_scenario_name_not_blank", SCENARIO, UUID.randomUUID(), owner, "  ");
+		UUID scenario = UUID.randomUUID();
+		jdbc.update(SCENARIO, scenario, owner, "Move");
+		assertViolates("ux_finance_scenario_owner_name", SCENARIO, UUID.randomUUID(), owner, "MOVE");
+		assertOwnerDeletionRestricted("fk_finance_scenario_owner", owner);
+
+		UUID impact = impact(owner);
+		UUID foreignImpact = impact(insertOwner());
+		assertViolates("fk_finance_scenario_impact_scenario", SCENARIO_IMPACT, UUID.randomUUID(), impact, owner);
+		assertViolates("fk_finance_scenario_impact_impact", SCENARIO_IMPACT, scenario, foreignImpact, owner);
+		jdbc.update(SCENARIO_IMPACT, scenario, impact, owner);
+		jdbc.update("delete from atlas.finance_goal_impact where id = ?", impact);
+		assertThat(count("select count(*) from atlas.finance_scenario_impact where scenario_id = ?", scenario))
+			.isZero();
+		jdbc.update(SCENARIO_IMPACT, scenario, impact(owner), owner);
+		jdbc.update("delete from atlas.finance_scenario where id = ?", scenario);
+		assertThat(count("select count(*) from atlas.finance_scenario_impact where scenario_id = ?", scenario))
+			.isZero();
+		jdbc.update("delete from atlas.finance_goal_impact where owner_id = ?", owner);
+		deleteOwner(owner);
+	}
+
 }

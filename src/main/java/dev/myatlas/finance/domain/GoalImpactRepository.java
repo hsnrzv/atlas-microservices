@@ -14,6 +14,8 @@ public interface GoalImpactRepository extends JpaRepository<GoalImpact, UUID>, J
 
 	List<GoalImpact> findByOwnerIdAndGoalId(UUID ownerId, UUID goalId);
 
+	long countByOwnerIdAndIdIn(UUID ownerId, Collection<UUID> ids);
+
 	List<GoalImpact> findByOwnerIdAndNodeIdIn(UUID ownerId, Collection<UUID> nodeIds);
 
 	List<GoalImpact> findByOwnerIdOrderByEffectiveFromAscCreatedAtAsc(UUID ownerId);
