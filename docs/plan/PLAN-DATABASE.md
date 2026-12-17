@@ -178,7 +178,12 @@ context under the root's `version`.
 | `goal_change_log` | `id`, `goal_id` FK CASCADE, `node_id NULL` (**no FK**, so history survives node deletion), `change_type VARCHAR(40)`, `details JSONB` (old/new values of structured fields only; never note text), `actor_owner_id`, `occurred_at` | Append-only; `ix_goal_change_log_goal_time (goal_id, occurred_at DESC)`. Types: status, dates, dependency added/removed, lock override/revoke, progress policy, reward status, node moved/deleted. |
 | `goal_idempotency_key` | PK (`owner_id`, `endpoint VARCHAR(100)`, `idempotency_key UUID`), FK owner, `request_hash VARCHAR(64)` (SHA-256 hex), `state` (`IN_PROGRESS`/`COMPLETED`), `response_status SMALLINT`, `response_body JSONB`, `resource_id UUID`, `created_at`, `expires_at` | `ix_goal_idempotency_key_expires (expires_at)` for purge. 24 h lifetime (API-CONTRACT §8). |
 
-### 6.3 Phase 6 tables (key columns; refined in Phase 6)
+### 6.3 Phase 6 tables (key columns; implemented in V13–V19)
+
+The migrations (README in `db/migration`) are authoritative. They add two version roots that are not in the
+sketch below: `finance_baseline` (one per owner; its version is the baseline `ETag`) and `capacity_availability`
+(one per owner); `capacity_goal_plan` is the per-goal root of `capacity_time_plan`. `finance_projection_snapshot`
+also stores `label` and `scenario_name` (kept when the scenario is deleted; `scenario_id` is set to `NULL`).
 
 | Table | Key columns and rules |
 |---|---|
@@ -464,7 +469,7 @@ Planned Phase 3 migration files (numbers indicative):
 | `V10__goals_create_link_change_log.sql` | `goal_link`, `goal_change_log` |
 | `V11__goals_create_idempotency_key.sql` | `goal_idempotency_key` |
 
-Phase 6 adds `finance_*` and `capacity_*` migrations; Phase 9 adds the Spring Session JDBC tables if the
+Phase 6 added `V13`–`V16` (`finance_*`) and `V17`–`V19` (`capacity_*`); Phase 9 adds the Spring Session JDBC tables if the
 BFF is accepted (DDL taken from the Spring Session jar for the managed version, reviewed like any other
 migration).
 
@@ -492,7 +497,7 @@ integration tests did not run).
 | Node | Permanent subtree deletion; change-log rows keep `node_id` as a dangling ID and a title snapshot is **not** kept (no personal text in history) | — |
 | Change log | Lives as long as the goal | Deleted with goal/account |
 | Idempotency keys | Purged after `expires_at` (24 h) by a scheduled task; the delete is idempotent, so concurrent replicas are harmless | 24 h |
-| Projection snapshots | Cache; can be deleted at any time | Proposed: keep the latest 12 per owner and scenario (Phase 6) |
+| Projection snapshots | Cache; can be deleted at any time | The latest 12 per owner and scenario (or without one); older ones are removed when a new snapshot is stored (BE-6.06) |
 | Baseline snapshots | Kept for traceability of historical forecasts (§6.1) | Lifetime of the account |
 | Export | JSON export via `OwnerDataExporter` per module (Phase 9) | — |
 

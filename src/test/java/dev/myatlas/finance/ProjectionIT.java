@@ -123,6 +123,12 @@ class ProjectionIT extends GoalApiTest {
 		// Outside the projected months, the selected impact has nothing to add.
 		DocumentContext later = project("?from=2030-01&months=3&scenarioId=" + scenario);
 		assertThat(input(later, degree)).containsEntry("excludedReason", "OUTSIDE_PERIOD");
+
+		// Gate 6: modelling the degree and the move leaves the actual baseline unchanged.
+		DocumentContext baseline = read(get("/api/v1/finance/baseline").exchange().expectStatus().isOk());
+		assertThat(baseline.read("$.version", Integer.class)).isEqualTo(1);
+		assertThat(baseline.read("$.expenses[*].category", List.class)).containsExactly("RENT", "STREAMING");
+		assertThat(baseline.read("$.expenses[0].money.amount", String.class)).isEqualTo("1100.00");
 	}
 
 	@Test
