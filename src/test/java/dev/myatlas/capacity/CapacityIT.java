@@ -2,7 +2,10 @@ package dev.myatlas.capacity;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.IntStream;
@@ -22,6 +25,8 @@ class CapacityIT extends GoalApiTest {
 	private static final String COMMITMENTS = "/api/v1/capacity/commitments";
 
 	private static final String PLAN = "/api/v1/capacity/plans/{goalId}";
+
+	private static final String SUMMARY = "/api/v1/capacity/summary";
 
 	private static final String WEEKDAYS = """
 			{ "MONDAY": 120, "TUESDAY": 120, "WEDNESDAY": 60, "THURSDAY": 120, "FRIDAY": 0, "SATURDAY": 240,
@@ -349,6 +354,79 @@ class CapacityIT extends GoalApiTest {
 	private void assertPlanRejected(String goalId, String entries, String field, String code) {
 		assertRejected(put(PLAN, goalId).header(IF_MATCH, ifMatch(0)).body("{ \"entries\": " + entries + " }"),
 				field, code);
+	}
+
+	// BE-6.13 weekly summary
+
+	@Test
+	void summaryComparesAvailableCommittedAndPlannedTime() {
+		put(AVAILABILITY).header(IF_MATCH, ifMatch(0)).body("""
+				{ "entries": [ { "effectiveFrom": "2026-11-02", "mode": "WEEKLY_TOTAL", "totalMinutes": 600 } ] }""")
+			.exchange().expectStatus().isOk();
+		String work = createCommitment("""
+				{ "title": "Work", "recurrence": "WEEKLY", "dayOfWeek": "MONDAY", "minutes": 480,
+				  "effectiveFrom": "2026-01-05" }""");
+		createCommitment("""
+				{ "title": "Dentist", "recurrence": "ONE_TIME", "minutes": 60, "effectiveFrom": "2026-11-11" }""");
+		createCommitment("""
+				{ "title": "Later", "recurrence": "ONE_TIME", "minutes": 60, "effectiveFrom": "2026-11-20" }""");
+		String thesis = createGoal("""
+				{ "title": "Thesis", "primaryAreaKey": "CAREER", "status": "ACTIVE",
+				  "expectedWeeklyEffortMinutes": 300 }""");
+		String chapter = createNode(thesis, null, "TASK", "Chapter 1");
+		put(PLAN, thesis).header(IF_MATCH, ifMatch(0)).body("""
+				{ "entries": [ { "nodeId": "%s", "minutesPerWeek": 90, "periodFrom": "2026-11-01" } ] }"""
+			.formatted(chapter)).exchange().expectStatus().isOk();
+		String marathon = createGoal("""
+				{ "title": "Marathon", "primaryAreaKey": "HEALTH", "status": "ACTIVE",
+				  "expectedWeeklyEffortMinutes": 240 }""");
+		String paused = createGoal("""
+				{ "title": "Piano", "primaryAreaKey": "PASSION", "status": "PAUSED" }""");
+		put(PLAN, paused).header(IF_MATCH, ifMatch(0)).body("""
+				{ "entries": [ { "minutesPerWeek": 999, "periodFrom": "2026-01-05" } ] }""")
+			.exchange().expectStatus().isOk();
+
+		DocumentContext week = getJson(SUMMARY + "?weekOf=2026-11-09");
+		assertThat(week.read("$.weekStart", String.class)).isEqualTo("2026-11-09");
+		assertThat(week.read("$.weekEnd", String.class)).isEqualTo("2026-11-15");
+		assertThat(week.read("$.availableMinutes", Integer.class)).isEqualTo(600);
+		assertThat(week.read("$.availability.effectiveFrom", String.class)).isEqualTo("2026-11-02");
+		assertThat(week.read("$.availability.mode", String.class)).isEqualTo("WEEKLY_TOTAL");
+		assertThat(week.read("$.committedMinutes", Integer.class)).isEqualTo(540);
+		assertThat(week.read("$.freeMinutes", Integer.class)).isEqualTo(60);
+		assertThat(week.read("$.plannedMinutes", Integer.class)).isEqualTo(90);
+		assertThat(week.<List<String>>read("$.commitments[*].title")).containsExactly("Work", "Dentist");
+		assertThat(week.read("$.commitments[0].commitmentId", String.class)).isEqualTo(work);
+		assertThat(week.read("$.commitments[0].minutes", Integer.class)).isEqualTo(480);
+		assertThat(week.<List<Map<String, Object>>>read("$.plans")).singleElement()
+			.isEqualTo(Map.of("goalId", thesis, "goalTitle", "Thesis", "nodeId", chapter, "nodeTitle", "Chapter 1",
+					"minutesPerWeek", 90));
+		assertThat(week.<List<Map<String, Object>>>read("$.unplannedEstimates")).singleElement()
+			.isEqualTo(Map.of("goalId", marathon, "goalTitle", "Marathon", "expectedWeeklyEffortMinutes", 240));
+		assertThat(week.<List<String>>read("$.conflicts[*].type")).containsExactly("OVER_CAPACITY");
+		assertThat(week.read("$.conflicts[0].minutes", Integer.class)).isEqualTo(30);
+		assertThat(week.read("$.conflicts[0].message", String.class)).contains("1 h 30 min").contains("30 min");
+
+		DocumentContext before = getJson(SUMMARY + "?weekOf=2026-11-01");
+		assertThat((Object) before.read("$.availableMinutes")).isNull();
+		assertThat((Object) before.read("$.availability")).isNull();
+		assertThat((Object) before.read("$.freeMinutes")).isNull();
+		assertThat(before.read("$.weekEnd", String.class)).isEqualTo("2026-11-07");
+		assertThat(before.read("$.committedMinutes", Integer.class)).isEqualTo(480);
+		assertThat(before.read("$.plannedMinutes", Integer.class)).isEqualTo(90);
+		assertThat(before.<List<String>>read("$.conflicts[*].type")).containsExactly("NO_AVAILABILITY");
+		assertThat(before.read("$.conflicts[0].minutes", Integer.class)).isEqualTo(570);
+	}
+
+	@Test
+	void summaryDefaultsToTheCurrentIsoWeek() {
+		DocumentContext week = getJson(SUMMARY);
+		LocalDate weekStart = LocalDate.parse(week.read("$.weekStart", String.class));
+		assertThat(weekStart.getDayOfWeek()).isEqualTo(DayOfWeek.MONDAY);
+		assertThat(ChronoUnit.DAYS.between(weekStart, LocalDate.now(ZoneOffset.UTC))).isBetween(0L, 7L);
+		assertThat(week.read("$.weekEnd", String.class)).isEqualTo(weekStart.plusDays(6).toString());
+		assertThat(week.<List<Object>>read("$.conflicts")).isEmpty();
+		get(SUMMARY + "?weekOf=09.11.2026").exchange().expectStatus().isBadRequest();
 	}
 
 	private String createCommitment(String body) {

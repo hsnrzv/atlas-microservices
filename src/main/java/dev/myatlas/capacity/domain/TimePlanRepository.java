@@ -16,6 +16,8 @@ public interface TimePlanRepository extends JpaRepository<TimePlan, UUID> {
 			order by case when t.nodeId is null then 0 else 1 end, t.periodFrom, t.id""")
 	List<TimePlan> findByGoalId(UUID goalId);
 
+	List<TimePlan> findByGoalIdIn(Collection<UUID> goalIds);
+
 	@Modifying
 	@Query("delete from TimePlan t where t.goalId = :goalId")
 	int deleteByGoalId(UUID goalId);

@@ -203,6 +203,13 @@ class SecurityIT extends GoalApiTest {
 		assertThat(availability.<List<Object>>read("$.entries")).isEmpty();
 		assertThat(availability.read("$.version", Integer.class)).isZero();
 		assertThat(getJson("/api/v1/capacity/commitments").<List<Object>>read("$.content")).isEmpty();
+		DocumentContext capacity = getJson("/api/v1/capacity/summary?weekOf=2026-01-05");
+		assertThat((Object) capacity.read("$.availableMinutes")).isNull();
+		assertThat(capacity.read("$.committedMinutes", Integer.class)).isZero();
+		assertThat(capacity.read("$.plannedMinutes", Integer.class)).isZero();
+		assertThat(capacity.<List<Object>>read("$.commitments")).isEmpty();
+		assertThat(capacity.<List<Object>>read("$.plans")).isEmpty();
+		assertThat(capacity.<List<Object>>read("$.unplannedEstimates")).isEmpty();
 	}
 
 	@Test
