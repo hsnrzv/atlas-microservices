@@ -6,9 +6,9 @@
   merged to `main` in PR #15 with green CI; R-2 was decided 2026-12-03. **Phase 4 is complete and Gate 4 is met
   (2026-12-11)**, merged in PR #16: BE-4.1…BE-4.5 are done and e2e is green on the test stage with the
   `atlas-e2e-test` client. Only the BE-4.6 test-stage measurement is open, and it is not a gate before Phase 9.
-  **Phase 5 is planned (2026-12-17):** BE-5.1 (`GET /api/v1/connections`, associations) is implemented on
-  `feat/phase-5-connections`, and BE-5.2 records that no other read model is needed. Gate 5 waits for the
-  `atlas` follow-up.
+  **Phase 5 is complete and Gate 5 is met (2026-12-17):** BE-5.1 (`GET /api/v1/connections`, associations) was
+  merged in PR #27, and BE-5.2 records that no other read model is needed. `atlas` reads Connections from the
+  backend (`atlas` #45), and the test-stage e2e suite, with its `/connections` check (`atlas` #46), is green.
 - **Stages (2026-12-01):** to reduce cost there are three stages: **local** (developer machine, demo data and
   development identity), **test** and **prod** (separate Azure environments in `atlas-infra`, ADR-0011, 2026-11-30: test
   PostgreSQL B1ms, prod PostgreSQL B2s; the backend configuration is the same, only the `SPRING_DATASOURCE_*` values
@@ -129,12 +129,14 @@ against the `atlas` pages that use them:
 
 | ID | Item | Unblocks | Status |
 |---|---|---|---|
-| BE-5.1 | `GET /api/v1/connections`: the `ASSOCIATION` entries of every non-archived goal (primary and secondary Life Dimensions with their FQ-20 weight), in the frontend's proposed `GoalConnection` shape. `kind` is extensible; `POSSIBLE_IMPACT` and `impact` (always `null` for now) are added with Phase 6 finance. It lives in `dashboard`, because Phase 6 adds `finance` data, which `goals` must not read | `atlas` `/connections` on the real backend (the last page outside F4-4); the e2e stub can go | done 2026-12-17 (`feat/phase-5-connections`): `ConnectionsService` over `GoalQueries`, `ConnectionsIT`, owner isolation in `SecurityIT`, snapshot updated (additive). API-CONTRACT §9.7b |
+| BE-5.1 | `GET /api/v1/connections`: the `ASSOCIATION` entries of every non-archived goal (primary and secondary Life Dimensions with their FQ-20 weight), in the frontend's proposed `GoalConnection` shape. `kind` is extensible; `POSSIBLE_IMPACT` and `impact` (always `null` for now) are added with Phase 6 finance. It lives in `dashboard`, because Phase 6 adds `finance` data, which `goals` must not read | `atlas` `/connections` on the real backend (the last page outside F4-4); the e2e stub can go | done 2026-12-17 (PR #27): `ConnectionsService` over `GoalQueries`, `ConnectionsIT`, owner isolation in `SecurityIT`, snapshot updated (additive). API-CONTRACT §9.7b |
 | BE-5.2 | Sufficiency review of BE-3.70 for the visualisations | — | done 2026-12-17: **no other read model.** Journey timeline, agenda (also the narrow-viewport "calendar") and "Not placed yet" use `GET /timeline` (precision, overlap filter, undated items; FQ-14) plus `GET /dashboard` (`today`, `nextNode`, `achievedWaypoints`). Awards use `GET /rewards` (FQ-16); My Atlas charts use dashboard `lifeBalance` and `upcomingDeadlines`. No `atlas` screen needs a chart or deadline-calendar read model yet (ADR-0004 keeps them proposed); one is added, with an ID, when a screen needs it |
 
 **Gate 5:** every Phase 5 visualisation in `atlas` (Journey, Connections, Awards) runs on backend endpoints only.
 In `atlas`, `/connections` is typed from the snapshot and the `stubConnections` e2e route is removed. The page
-loads on the test stage. Open: BE-5.1 merge and deployment to test, then the `atlas` follow-up.
+loads on the test stage. **Met 2026-12-17:** `atlas` #45 typed the adapter and replaced the stub (only the Phase 6
+possible impact is still added in e2e, FQ-15). `npm run e2e:test-stage` with the `/connections` check (`atlas` #46)
+passed on the owner's workstation against backend `main-f383042` and frontend `main-bae11f5`.
 
 ### Phases 6–11 — Outline
 
