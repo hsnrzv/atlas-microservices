@@ -18,6 +18,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import dev.myatlas.finance.FinanceOnboarding;
 import dev.myatlas.finance.FinancialBaselineRequest;
 import dev.myatlas.finance.FinancialBaselineRequest.ExpenseInput;
 import dev.myatlas.finance.FinancialBaselineRequest.IncomeSourceInput;
@@ -37,7 +38,7 @@ import dev.myatlas.shared.web.ETags;
 /** The actual financial baseline (BE-6.01): read and replace as one versioned aggregate. */
 @Service
 @Transactional
-public class BaselineService {
+public class BaselineService implements FinanceOnboarding {
 
 	private final FinanceBaselineRepository baselines;
 
@@ -63,9 +64,10 @@ public class BaselineService {
 		return apply(baseline, request);
 	}
 
-	/** Replaces the baseline without a version check (the onboarding step is guarded by its own version). */
-	public FinancialBaselineView replace(OwnerId owner, FinancialBaselineRequest request) {
-		return apply(load(owner), request);
+	/** The onboarding step ({@code financial-baseline}): replaces the baseline without a version check. */
+	@Override
+	public void replaceBaseline(OwnerId owner, FinancialBaselineRequest request) {
+		apply(load(owner), request);
 	}
 
 	/** The owner's baseline, created on first use. */
