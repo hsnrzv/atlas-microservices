@@ -1,4 +1,4 @@
-package dev.myatlas.goals.infrastructure;
+package dev.myatlas.shared.idempotency;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

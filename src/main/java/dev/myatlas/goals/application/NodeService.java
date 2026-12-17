@@ -7,7 +7,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import jakarta.persistence.EntityManager;
 
@@ -17,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import dev.myatlas.goals.GoalDependencyChanged;
 import dev.myatlas.goals.GoalNodeRef;
+import dev.myatlas.goals.GoalNodesDeleted;
 import dev.myatlas.goals.NodeStatus;
 import dev.myatlas.goals.ProgressPolicy;
 import dev.myatlas.goals.domain.Goal;
@@ -260,6 +263,12 @@ public class NodeService {
 		Instant now = clock.instant();
 		changeLog.record(owner, goalId, nodeId, "NODE_DELETED", now, "title", node.getTitle(), "nodeType",
 				node.getNodeType(), "descendants", descendants);
+		Set<UUID> deleted = state.tree()
+			.subtree(nodeId)
+			.stream()
+			.map(GoalNode::getId)
+			.collect(Collectors.toUnmodifiableSet());
+		events.publishEvent(new GoalNodesDeleted(owner, goalId, deleted));
 		nodes.delete(node);
 		nodes.flush();
 		entityManager.clear();

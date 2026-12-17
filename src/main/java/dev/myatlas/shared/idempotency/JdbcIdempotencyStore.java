@@ -1,33 +1,54 @@
-package dev.myatlas.goals.infrastructure;
+package dev.myatlas.shared.idempotency;
 
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.stereotype.Component;
 
 import dev.myatlas.shared.OwnerId;
-import dev.myatlas.shared.idempotency.IdempotencyStore;
 
-/** {@link IdempotencyStore} of the goals module on {@code goal_idempotency_key} (PLAN-DATABASE §6.2). */
-@Component("goalIdempotencyStore")
-class JdbcIdempotencyStore implements IdempotencyStore {
+/**
+ * {@link IdempotencyStore} on a module's {@code <module>_idempotency_key} table (PLAN-DATABASE §6.2). Each module that
+ * accepts keys registers a subclass as a bean; {@link IdempotencyKeyPurge} purges all of them.
+ */
+public class JdbcIdempotencyStore implements IdempotencyStore {
+
+	private static final Pattern TABLE = Pattern.compile("^[a-z]+_idempotency_key$");
 
 	private final JdbcClient jdbc;
 
-	JdbcIdempotencyStore(JdbcClient jdbc) {
+	private final String table;
+
+	protected JdbcIdempotencyStore(JdbcClient jdbc, String table) {
+		if (!TABLE.matcher(table).matches()) {
+			throw new IllegalArgumentException("Not an idempotency key table: " + table);
+		}
 		this.jdbc = jdbc;
+		this.table = table;
+	}
+
+	/** The table name, e.g. {@code goal_idempotency_key}. */
+	public String table() {
+		return table;
+	}
+
+	/** Deletes the entries that expired at {@code now}; returns their number. */
+	int purgeExpired(Instant now) {
+		return jdbc.sql("DELETE FROM " + table + " WHERE expires_at <= :now")
+			.param("now", Timestamp.from(now))
+			.update();
 	}
 
 	@Override
 	public Optional<StoredKey> find(OwnerId owner, String endpoint, UUID key) {
 		return jdbc.sql("""
 				SELECT request_hash, state, response_status, response_body::text AS response_body, expires_at
-				FROM goal_idempotency_key
+				FROM %s
 				WHERE owner_id = :owner AND endpoint = :endpoint AND idempotency_key = :key
-				""")
+				""".formatted(table))
 			.param("owner", owner.value())
 			.param("endpoint", endpoint)
 			.param("key", key)
@@ -41,11 +62,11 @@ class JdbcIdempotencyStore implements IdempotencyStore {
 	public boolean tryStart(OwnerId owner, String endpoint, UUID key, String requestHash, Instant now,
 			Instant expiresAt) {
 		return jdbc.sql("""
-				INSERT INTO goal_idempotency_key
+				INSERT INTO %s
 				    (owner_id, endpoint, idempotency_key, request_hash, state, created_at, expires_at)
 				VALUES (:owner, :endpoint, :key, :hash, 'IN_PROGRESS', :now, :expiresAt)
 				ON CONFLICT DO NOTHING
-				""")
+				""".formatted(table))
 			.param("owner", owner.value())
 			.param("endpoint", endpoint)
 			.param("key", key)
@@ -58,11 +79,11 @@ class JdbcIdempotencyStore implements IdempotencyStore {
 	@Override
 	public void complete(OwnerId owner, String endpoint, UUID key, int status, String responseBody, UUID resourceId) {
 		jdbc.sql("""
-				UPDATE goal_idempotency_key
+				UPDATE %s
 				SET state = 'COMPLETED', response_status = :status, response_body = CAST(:body AS JSONB),
 				    resource_id = :resourceId
 				WHERE owner_id = :owner AND endpoint = :endpoint AND idempotency_key = :key
-				""")
+				""".formatted(table))
 			.param("status", status)
 			.param("body", responseBody)
 			.param("resourceId", resourceId)
@@ -75,9 +96,9 @@ class JdbcIdempotencyStore implements IdempotencyStore {
 	@Override
 	public void delete(OwnerId owner, String endpoint, UUID key) {
 		jdbc.sql("""
-				DELETE FROM goal_idempotency_key
+				DELETE FROM %s
 				WHERE owner_id = :owner AND endpoint = :endpoint AND idempotency_key = :key
-				""")
+				""".formatted(table))
 			.param("owner", owner.value())
 			.param("endpoint", endpoint)
 			.param("key", key)

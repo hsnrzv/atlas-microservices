@@ -8,6 +8,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -69,11 +70,28 @@ class DashboardTodayTest {
 				NodeStatus.NOT_STARTED, PlannedDate.day(due), AvailabilityState.AVAILABLE, null, null, null,
 				Instant.EPOCH);
 		return new GoalSnapshot(UUID.randomUUID(), "Degree", GoalStatus.ACTIVE, IkigaiAreaKey.CAREER, List.of(), null,
-				Instant.EPOCH, null, node, null, List.of(node));
+				Instant.EPOCH, null, node, null, List.of(node), null);
 	}
 
 	private static DashboardService service(String zone, Instant now, List<GoalSnapshot> goals) {
-		GoalQueries goalQueries = (owner, statuses) -> goals;
+		GoalQueries goalQueries = new GoalQueries() {
+
+			@Override
+			public List<GoalSnapshot> snapshots(OwnerId owner, Set<GoalStatus> statuses) {
+				return goals;
+			}
+
+			@Override
+			public Optional<GoalRef> goal(OwnerId owner, UUID goalId) {
+				return Optional.empty();
+			}
+
+			@Override
+			public boolean hasNode(OwnerId owner, UUID goalId, UUID nodeId) {
+				return false;
+			}
+
+		};
 		LifeDimensions lifeDimensions = new LifeDimensions() {
 
 			@Override

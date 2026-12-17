@@ -138,6 +138,36 @@ loads on the test stage. **Met 2026-12-17:** `atlas` #45 typed the adapter and r
 possible impact is still added in e2e, FQ-15). `npm run e2e:test-stage` with the `/connections` check (`atlas` #46)
 passed on the owner's workstation against backend `main-f383042` and frontend `main-bae11f5`.
 
+### Phase 6 — Finance and time capacity
+
+Needs Gate 4 (met) and PLAN-DATABASE §6.3. Planned in detail 2026-12-18 against `project-instruction.md` §6.1,
+§7.2–§7.4, §12.4 and the Phase 6 exit criteria. Two new modules, `finance` and `capacity` (DOMAIN-MODULES §2),
+which read goals only through `GoalQueries`. Delivered as one PR with one commit per item.
+
+| ID | Item | Status |
+|---|---|---|
+| BE-6.00 | Prerequisites: `GoalQueries` goal and node lookups (plus the goal's weekly effort estimate), the `GoalNodesDeleted` event, and one shared JDBC idempotency store and purge for all modules | planned |
+| BE-6.01 | Financial baseline: income sources, recurring expenses and saving positions (V13); `GET`/`PUT /finance/baseline` (one versioned aggregate, `If-Match` on `PUT`) | planned |
+| BE-6.02 | Goal financial impacts (V14): create (`Idempotency-Key` required), list (filters `goalId`, `state`, `category`), get, `PATCH`, `DELETE`; `CUSTOM` schedules; confidence range; goal/node references checked through `GoalQueries`; clean-up on goal and node deletion | planned |
+| BE-6.03 | `POST /finance/goal-impacts/{impactId}/realize`: creates or links the actual baseline item (`origin_impact_id`), so the impact is never counted twice | planned |
+| BE-6.04 | Scenarios (V15): named sets of selected impacts with assumption notes; list, create, get, `PUT`, `DELETE` | planned |
+| BE-6.05 | `GET /finance/projections`: deterministic monthly projection per currency (§7.3 formula), with every input, its per-month amounts and the exclusion reasons | planned |
+| BE-6.06 | Projection snapshots (V16): store a projection with its inputs and calculation version (§12.4); create, list, get, delete | planned |
+| BE-6.07 | Onboarding `financial-baseline` step (B-10) applies the baseline through `FinanceOnboarding` | planned |
+| BE-6.10 | Weekly availability (V17): `GET`/`PUT /capacity/availability`, per weekday or weekly total, versioned by `effectiveFrom` | planned |
+| BE-6.11 | Personal time commitments (V18): `/capacity/commitments[/{commitmentId}]` CRUD | planned |
+| BE-6.12 | Time plans per goal and node (V19): `GET`/`PUT /capacity/plans/{goalId}`; clean-up on goal and node deletion | planned |
+| BE-6.13 | `GET /capacity/summary?weekOf=`: available, committed, free and planned minutes with explainable conflicts; nothing is rescheduled | planned |
+| BE-6.20 | Dashboard `moneySnapshot` (current month) and `timeCapacity` (current week) | planned |
+| BE-6.21 | `GET /connections` `POSSIBLE_IMPACT` entries with `impact` details (FQ-15) | planned |
+| BE-6.30 | Exit: owner isolation in `SecurityIT`, the Gate 6 examples as an IT, `MigrationIT`, docs | planned |
+
+**Gate 6 (backend):** the degree example (EUR 1,000 over 2.5 years on a `CUSTOM` schedule) and a move/rental
+scenario are modelled through the API without changing the actual baseline; every projection figure is traceable
+to its listed inputs; capacity conflicts are explained; every new endpoint is in the snapshot with 401, owner
+isolation and precondition tests; `MigrationIT`, `ConstraintCoverageIT` and `ModularityTests` are green. The finance
+and capacity screens are `atlas` work.
+
 ### Phases 6–11 — Outline
 
 IDs are assigned when a phase is planned in detail (one PR per item, as above).
