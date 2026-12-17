@@ -21,6 +21,8 @@ class CapacityIT extends GoalApiTest {
 
 	private static final String COMMITMENTS = "/api/v1/capacity/commitments";
 
+	private static final String PLAN = "/api/v1/capacity/plans/{goalId}";
+
 	private static final String WEEKDAYS = """
 			{ "MONDAY": 120, "TUESDAY": 120, "WEDNESDAY": 60, "THURSDAY": 120, "FRIDAY": 0, "SATURDAY": 240,
 			  "SUNDAY": 0 }""";
@@ -226,6 +228,127 @@ class CapacityIT extends GoalApiTest {
 		patch(COMMITMENTS + "/{id}", id).header(IF_MATCH, ifMatch(0)).body("{ \"colour\": \"red\" }").exchange()
 			.expectStatus().isBadRequest();
 		assertThat(getJson(COMMITMENTS + "/{id}", id).read("$.version", Integer.class)).isZero();
+	}
+
+	// BE-6.12 time plans
+
+	@Test
+	void planIsEmptyBeforeTheFirstWriteAndPutReplacesAllEntries() {
+		String goal = createGoal();
+		String milestone = createNode(goal, null, "MILESTONE", "Thesis");
+		get(PLAN, goal).exchange()
+			.expectStatus().isOk()
+			.expectHeader().valueEquals("ETag", "\"0\"")
+			.expectBody().json("{ \"goalId\": \"%s\", \"entries\": [], \"version\": 0 }".formatted(goal));
+
+		DocumentContext plan = read(put(PLAN, goal).header(IF_MATCH, ifMatch(0)).body("""
+				{ "entries": [
+				  { "nodeId": "%s", "minutesPerWeek": 300, "periodFrom": "2026-11-02", "periodTo": "2027-01-31",
+				    "notes": "Writing" },
+				  { "minutesPerWeek": 120, "periodFrom": "2027-02-01" } ] }""".formatted(milestone))
+			.exchange().expectStatus().isOk().expectHeader().valueEquals("ETag", "\"1\""));
+		assertThat(plan.read("$.goalId", String.class)).isEqualTo(goal);
+		assertThat(plan.read("$.version", Integer.class)).isOne();
+		assertThat((Object) plan.read("$.entries[0].nodeId")).isNull();
+		assertThat(plan.read("$.entries[0].minutesPerWeek", Integer.class)).isEqualTo(120);
+		assertThat(plan.read("$.entries[1].nodeId", String.class)).isEqualTo(milestone);
+		assertThat(plan.read("$.entries[1].periodTo", String.class)).isEqualTo("2027-01-31");
+		assertThat(plan.read("$.entries[1].notes", String.class)).isEqualTo("Writing");
+
+		put(PLAN, goal).body("{ \"entries\": [] }").exchange().expectStatus().isEqualTo(428);
+		put(PLAN, goal).header(IF_MATCH, ifMatch(0)).body("{ \"entries\": [] }").exchange()
+			.expectStatus().isEqualTo(412)
+			.expectHeader().valueEquals("ETag", "\"1\"");
+		put(PLAN, goal).header(IF_MATCH, ifMatch(1)).body("""
+				{ "entries": [ { "minutesPerWeek": 60, "periodFrom": "2026-11-02" } ] }""")
+			.exchange().expectStatus().isOk();
+		DocumentContext replaced = getJson(PLAN, goal);
+		assertThat(replaced.<List<Integer>>read("$.entries[*].minutesPerWeek")).containsExactly(60);
+		assertThat(replaced.read("$.version", Integer.class)).isEqualTo(2);
+	}
+
+	@Test
+	void planNeedsAnOwnGoalAndItsNodes() {
+		get(PLAN, randomId()).exchange()
+			.expectStatus().isNotFound()
+			.expectBody().jsonPath("$.code").isEqualTo("RESOURCE_NOT_FOUND");
+		put(PLAN, randomId()).header(IF_MATCH, ifMatch(0)).body("{ \"entries\": [] }").exchange()
+			.expectStatus().isNotFound();
+
+		String goal = createGoal();
+		String otherGoalNode = createNode(createGoal(), null, "TASK", "Elsewhere");
+		assertPlanRejected(goal, """
+				[ { "nodeId": "%s", "minutesPerWeek": 60, "periodFrom": "2026-11-02" } ]""".formatted(otherGoalNode),
+				"entries[0].nodeId", "NotFound");
+		assertPlanRejected(goal, """
+				[ { "minutesPerWeek": 60, "periodFrom": "2026-11-02", "periodTo": "2026-11-01" } ]""",
+				"entries[0].periodTo", "InvalidRange");
+		assertPlanRejected(goal, "[ { \"minutesPerWeek\": 0, \"periodFrom\": \"2026-11-02\" } ]",
+				"entries[0].minutesPerWeek", "Min");
+		assertPlanRejected(goal, "[ { \"minutesPerWeek\": 10081, \"periodFrom\": \"2026-11-02\" } ]",
+				"entries[0].minutesPerWeek", "Max");
+		assertPlanRejected(goal, "[ { \"minutesPerWeek\": 60 } ]", "entries[0].periodFrom", "NotNull");
+		String tooMany = String.join(",", IntStream.range(0, 101)
+			.mapToObj(i -> "{ \"minutesPerWeek\": 60, \"periodFrom\": \"2026-11-02\" }")
+			.toList());
+		assertPlanRejected(goal, "[" + tooMany + "]", "entries", "Size");
+		assertThat(getJson(PLAN, goal).read("$.version", Integer.class)).isZero();
+	}
+
+	@Test
+	void deletingNodesRemovesTheirPlanEntries() {
+		String goal = createGoal();
+		String milestone = createNode(goal, null, "MILESTONE", "Thesis");
+		String task = createNode(goal, milestone, "TASK", "Write chapter 1");
+		String other = createNode(goal, null, "TASK", "Exam");
+		put(PLAN, goal).header(IF_MATCH, ifMatch(0)).body("""
+				{ "entries": [
+				  { "minutesPerWeek": 60, "periodFrom": "2026-11-02" },
+				  { "nodeId": "%s", "minutesPerWeek": 120, "periodFrom": "2026-11-02" },
+				  { "nodeId": "%s", "minutesPerWeek": 180, "periodFrom": "2026-11-02" },
+				  { "nodeId": "%s", "minutesPerWeek": 240, "periodFrom": "2026-11-02" } ] }"""
+			.formatted(milestone, task, other)).exchange().expectStatus().isOk();
+
+		delete("/api/v1/goals/{g}/nodes/{n}?cascade=true", goal, milestone)
+			.header(IF_MATCH, ifMatch(nodeVersion(goal, milestone)))
+			.exchange()
+			.expectStatus().isNoContent();
+
+		DocumentContext plan = getJson(PLAN, goal);
+		assertThat(plan.<List<Integer>>read("$.entries[*].minutesPerWeek")).containsExactly(60, 240);
+		assertThat(plan.read("$.version", Integer.class)).isEqualTo(2);
+
+		delete("/api/v1/goals/{g}/nodes/{n}", goal, other).header(IF_MATCH, ifMatch(nodeVersion(goal, other)))
+			.exchange()
+			.expectStatus().isNoContent();
+		assertThat(getJson(PLAN, goal).read("$.version", Integer.class)).isEqualTo(3);
+		String unplanned = createNode(goal, null, "TASK", "Unplanned");
+		delete("/api/v1/goals/{g}/nodes/{n}", goal, unplanned)
+			.header(IF_MATCH, ifMatch(nodeVersion(goal, unplanned)))
+			.exchange()
+			.expectStatus().isNoContent();
+		assertThat(getJson(PLAN, goal).read("$.version", Integer.class)).isEqualTo(3);
+	}
+
+	@Test
+	void deletingTheGoalRemovesItsPlan() {
+		String goal = createGoal();
+		put(PLAN, goal).header(IF_MATCH, ifMatch(0)).body("""
+				{ "entries": [ { "minutesPerWeek": 60, "periodFrom": "2026-11-02" } ] }""")
+			.exchange().expectStatus().isOk();
+		delete("/api/v1/goals/{g}", goal).header(IF_MATCH, ifMatch(goalVersion(goal)))
+			.exchange()
+			.expectStatus().isNoContent();
+		get(PLAN, goal).exchange().expectStatus().isNotFound();
+		assertThat(jdbc.queryForObject("select count(*) from atlas.capacity_goal_plan where goal_id = ?::uuid",
+				Integer.class, goal)).isZero();
+		assertThat(jdbc.queryForObject("select count(*) from atlas.capacity_time_plan where goal_id = ?::uuid",
+				Integer.class, goal)).isZero();
+	}
+
+	private void assertPlanRejected(String goalId, String entries, String field, String code) {
+		assertRejected(put(PLAN, goalId).header(IF_MATCH, ifMatch(0)).body("{ \"entries\": " + entries + " }"),
+				field, code);
 	}
 
 	private String createCommitment(String body) {

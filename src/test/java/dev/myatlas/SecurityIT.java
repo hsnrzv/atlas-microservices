@@ -76,6 +76,9 @@ class SecurityIT extends GoalApiTest {
 		put("/api/v1/capacity/availability").header(IF_MATCH, ifMatch(0)).body("""
 				{ "entries": [ { "effectiveFrom": "2026-01-05", "mode": "WEEKLY_TOTAL", "totalMinutes": 600 } ] }""")
 			.exchange().expectStatus().isOk();
+		put("/api/v1/capacity/plans/{g}", goal).header(IF_MATCH, ifMatch(0)).body("""
+				{ "entries": [ { "nodeId": "%s", "minutesPerWeek": 180, "periodFrom": "2026-01-05" } ] }"""
+			.formatted(task)).exchange().expectStatus().isOk();
 		String commitment = read(post("/api/v1/capacity/commitments").body("""
 				{ "title": "Owner A work", "recurrence": "WEEKLY", "minutes": 2400, "effectiveFrom": "2026-01-05" }""")
 			.exchange().expectStatus().isCreated()).read("$.id");
@@ -254,6 +257,7 @@ class SecurityIT extends GoalApiTest {
 			case "PUT /reward", "PUT /nodes/{nodeId}/reward" -> "{ \"description\": \"Intruder\" }";
 			case "PATCH /nodes/{nodeId}/unlock-condition" -> "{ \"unlockCondition\": \"ANY\" }";
 			case "POST /notes" -> "{ \"body\": \"Intruder\" }";
+			case "PUT /api/v1/capacity/plans/{goalId}" -> "{ \"entries\": [] }";
 			default -> "{}";
 		};
 	}

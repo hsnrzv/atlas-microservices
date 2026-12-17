@@ -20,7 +20,8 @@ public record CommitmentCreateRequest(
 		@Schema(requiredMode = RequiredMode.REQUIRED) @NotNull CommitmentRecurrence recurrence,
 		@Schema(nullable = true, description = "WEEKLY only: the weekday it takes place on") DayOfWeek dayOfWeek,
 		@Schema(requiredMode = RequiredMode.REQUIRED,
-				description = "Minutes per week; at most 1440 with dayOfWeek or for ONE_TIME") @NotNull @Min(1) @Max(CommitmentService.MAX_WEEK_MINUTES) Integer minutes,
+				description = "Minutes per week; at most 1440 with dayOfWeek or for ONE_TIME") @NotNull @Min(1)
+		@Max(CommitmentService.MAX_WEEK_MINUTES) Integer minutes,
 		@Schema(requiredMode = RequiredMode.REQUIRED,
 				description = "First day (WEEKLY) or the date (ONE_TIME)") @NotNull LocalDate effectiveFrom,
 		@Schema(nullable = true, description = "WEEKLY only: last day, open-ended if null") LocalDate effectiveTo,

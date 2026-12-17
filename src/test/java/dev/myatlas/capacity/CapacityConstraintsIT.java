@@ -164,6 +164,54 @@ class CapacityConstraintsIT extends AbstractConstraintsIT {
 		assertOwnerDeletionRestricted("fk_capacity_time_commitment_owner", owner);
 	}
 
+	// V19 time plans
+
+	@Test
+	void goalPlanNeedsAnExistingOwner() {
+		assertViolates("fk_capacity_goal_plan_owner", goalPlan(), UUID.randomUUID(), UUID.randomUUID());
+	}
+
+	@Test
+	void timePlanEntryNeedsThePlan() {
+		assertViolates("fk_capacity_time_plan_goal_plan", timePlan(), UUID.randomUUID(), 60, null, null);
+	}
+
+	@Test
+	void plannedMinutesFitInAWeek() {
+		UUID goal = UUID.randomUUID();
+		jdbc.update(goalPlan(), goal, owner);
+		assertViolates("ck_capacity_time_plan_minutes", timePlan(), goal, 0, null, null);
+		assertViolates("ck_capacity_time_plan_minutes", timePlan(), goal, 10081, null, null);
+	}
+
+	@Test
+	void planPeriodIsOrdered() {
+		UUID goal = UUID.randomUUID();
+		jdbc.update(goalPlan(), goal, owner);
+		assertViolates("ck_capacity_time_plan_period", timePlan(), goal, 60, "2026-11-01", null);
+	}
+
+	@Test
+	void planNotesAreLimited() {
+		UUID goal = UUID.randomUUID();
+		jdbc.update(goalPlan(), goal, owner);
+		assertViolates("ck_capacity_time_plan_notes_length", timePlan(), goal, 60, null, "x".repeat(2001));
+	}
+
+	@Test
+	void goalPlansRestrictOwnerDeletionAndCascadeToEntries() {
+		jdbc.update("delete from atlas.capacity_availability where owner_id = ?", owner);
+		UUID goal = UUID.randomUUID();
+		jdbc.update(goalPlan(), goal, owner);
+		jdbc.update(timePlan(), goal, 120, "2027-06-30", "Evenings");
+
+		assertOwnerDeletionRestricted("fk_capacity_goal_plan_owner", owner);
+
+		jdbc.update("delete from atlas.capacity_goal_plan where goal_id = ?", goal);
+		assertThat(count("select count(*) from atlas.capacity_time_plan where goal_id = ?", goal)).isZero();
+		deleteOwner(owner);
+	}
+
 	private void insertAvailabilityRoot(UUID ownerId) {
 		jdbc.update("""
 				insert into atlas.capacity_availability (owner_id, created_at, updated_at)
@@ -188,6 +236,19 @@ class CapacityConstraintsIT extends AbstractConstraintsIT {
 				insert into atlas.capacity_time_commitment (id, owner_id, title, recurrence, day_of_week, minutes,
 				  effective_from, effective_to, notes, created_at, updated_at)
 				values (gen_random_uuid(), ?, ?, ?, ?, ?, date '2026-11-02', ?::date, ?, now(), now())""";
+	}
+
+	private static String goalPlan() {
+		return """
+				insert into atlas.capacity_goal_plan (goal_id, owner_id, created_at, updated_at)
+				values (?, ?, now(), now())""";
+	}
+
+	private static String timePlan() {
+		return """
+				insert into atlas.capacity_time_plan (id, goal_id, node_id, minutes_per_week, period_from, period_to,
+				  notes)
+				values (gen_random_uuid(), ?, gen_random_uuid(), ?, date '2026-11-02', ?::date, ?)""";
 	}
 
 }

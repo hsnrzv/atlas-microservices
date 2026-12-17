@@ -49,3 +49,4 @@ All schema changes for the `atlas` PostgreSQL schema live here. Hibernate only *
 | `V12__goals_backfill_primary_area.sql` | Gives every goal without a primary Life Dimension `CAREER` (promotes a `CAREER` secondary); `primaryAreaKey` is required from now on. |
 | `V17__capacity_create_availability.sql` | `capacity_availability` (per-owner root, version) and `capacity_weekly_availability` (weekly total or per-weekday minutes from `effective_from`). |
 | `V18__capacity_create_time_commitment.sql` | `capacity_time_commitment`: weekly (optionally on one weekday) or one-time commitments that use up available time. |
+| `V19__capacity_create_time_plan.sql` | `capacity_goal_plan` (per-goal root, version; logical `goal_id`) and `capacity_time_plan` (planned minutes per week for the goal or a node over a period). |
