@@ -2,8 +2,11 @@ package dev.myatlas.dashboard;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.time.ZoneOffset;
+import java.time.temporal.TemporalAdjusters;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -88,6 +91,67 @@ class DashboardIT extends GoalApiTest {
 		assertThat(dashboard.read("$.inProgress[*].nodeId", List.class)).containsExactly(visa);
 		assertThat(dashboard.read("$.recentAchievements[*].nodeId", List.class)).containsExactly(run, apply);
 		assertThat(dashboard.read("$.recentAchievements[0].nodeType", String.class)).isEqualTo("TASK");
+	}
+
+	@Test
+	void moneyAndTimeTilesShowTheCurrentMonthAndWeek() {
+		put("/api/v1/finance/baseline").header(IF_MATCH, ifMatch(0)).body("""
+				{ "incomeSources": [
+				    { "name": "Salary", "kind": "EMPLOYMENT", "money": { "amount": "3000", "currency": "EUR" },
+				      "frequency": "MONTHLY", "basis": "NET", "effectiveFrom": "2026-01-01" } ],
+				  "expenses": [
+				    { "category": "RENT", "money": { "amount": "1000", "currency": "EUR" }, "frequency": "MONTHLY",
+				      "effectiveFrom": "2026-01-01" } ],
+				  "savingPositions": [] }""").exchange().expectStatus().isOk();
+		String goal = createGoal("""
+				{ "title": "Fitness", "primaryAreaKey": "HEALTH", "status": "ACTIVE" }""");
+		impact(goal, "Gym", "EXPENSE", "50", "COMMITTED");
+		impact(goal, "Coach", "EXPENSE", "120", "PLANNED");
+		impact(goal, "Prize", "INCOME", "30", "SCENARIO");
+
+		DocumentContext dashboard = getJson("/api/v1/dashboard");
+		LocalDate today = LocalDate.parse(dashboard.read("$.today", String.class));
+		assertThat(dashboard.read("$.moneySnapshot.month", String.class)).isEqualTo(YearMonth.from(today).toString());
+		assertThat(dashboard.read("$.moneySnapshot.baselineVersion", Integer.class)).isEqualTo(1);
+		assertThat(dashboard.read("$.moneySnapshot.currencies[*].currency", List.class)).containsExactly("EUR");
+		assertThat(dashboard.read("$.moneySnapshot.currencies[0].income.amount", String.class)).isEqualTo("3000.00");
+		assertThat(dashboard.read("$.moneySnapshot.currencies[0].expenses.amount", String.class)).isEqualTo("1000.00");
+		assertThat(dashboard.read("$.moneySnapshot.currencies[0].goalCosts.amount", String.class)).isEqualTo("50.00");
+		assertThat(dashboard.read("$.moneySnapshot.currencies[0].net.amount", String.class)).isEqualTo("1950.00");
+		assertThat(dashboard.read("$.moneySnapshot.currencies[0].planned.goalCosts.amount", String.class))
+			.isEqualTo("120.00");
+		assertThat(dashboard.read("$.moneySnapshot.currencies[0].planned.goalIncome.amount", String.class))
+			.isEqualTo("30.00");
+		assertThat(dashboard.read("$.moneySnapshot.currencies[0].planned.savings.amount", String.class))
+			.isEqualTo("0.00");
+		assertThat((Object) dashboard.read("$.timeCapacity")).isNull();
+
+		LocalDate monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+		put("/api/v1/capacity/availability").header(IF_MATCH, ifMatch(0)).body("""
+				{ "entries": [ { "effectiveFrom": "%s", "mode": "WEEKLY_TOTAL", "totalMinutes": 300 } ] }"""
+			.formatted(monday.minusWeeks(1))).exchange().expectStatus().isOk();
+		post("/api/v1/capacity/commitments").body("""
+				{ "title": "Office", "recurrence": "WEEKLY", "dayOfWeek": "MONDAY", "minutes": 480,
+				  "effectiveFrom": "%s" }""".formatted(monday.minusWeeks(1))).exchange().expectStatus().isCreated();
+
+		DocumentContext week = getJson("/api/v1/dashboard");
+		assertThat(week.read("$.timeCapacity.weekStart", String.class)).isEqualTo(monday.toString());
+		assertThat(week.read("$.timeCapacity.weekEnd", String.class)).isEqualTo(monday.plusDays(6).toString());
+		assertThat(week.read("$.timeCapacity.availableMinutes", Integer.class)).isEqualTo(300);
+		assertThat(week.read("$.timeCapacity.committedMinutes", Integer.class)).isEqualTo(480);
+		assertThat(week.read("$.timeCapacity.freeMinutes", Integer.class)).isEqualTo(-180);
+		assertThat(week.read("$.timeCapacity.plannedMinutes", Integer.class)).isZero();
+		assertThat(week.read("$.timeCapacity.unplannedEstimateMinutes", Integer.class)).isZero();
+		assertThat(week.read("$.timeCapacity.conflicts[*].type", List.class))
+			.contains("COMMITMENTS_EXCEED_AVAILABILITY");
+	}
+
+	private void impact(String goal, String title, String category, String amount, String state) {
+		post("/api/v1/finance/goal-impacts").header("Idempotency-Key", randomId()).body("""
+				{ "goalId": "%s", "title": "%s", "category": "%s", "state": "%s",
+				  "money": { "amount": "%s", "currency": "EUR" }, "frequency": "MONTHLY",
+				  "effectiveFrom": { "date": "2026-01-01", "precision": "MONTH" } }"""
+			.formatted(goal, title, category, state, amount)).exchange().expectStatus().isCreated();
 	}
 
 }

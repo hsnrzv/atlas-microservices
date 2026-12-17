@@ -504,6 +504,52 @@
         "required" : [ "entries" ],
         "type" : "object"
       },
+      "ConnectionImpact" : {
+        "properties" : {
+          "category" : {
+            "enum" : [ "INCOME", "EXPENSE", "SAVINGS", "ASSET", "LIABILITY", "DEBT_SERVICE", "ONE_TIME_COST" ],
+            "type" : "string"
+          },
+          "effectiveFrom" : {
+            "$ref" : "#/components/schemas/PlannedDate"
+          },
+          "effectiveTo" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/PlannedDate"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "frequency" : {
+            "enum" : [ "ONE_TIME", "WEEKLY", "MONTHLY", "QUARTERLY", "YEARLY", "CUSTOM" ],
+            "type" : "string"
+          },
+          "goalId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "impactId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "money" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "notes" : {
+            "description" : "The owner's notes and assumptions",
+            "type" : [ "string", "null" ]
+          },
+          "state" : {
+            "enum" : [ "PLANNED", "SCENARIO", "COMMITTED", "REALIZED" ],
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "category", "effectiveFrom", "effectiveTo", "frequency", "goalId", "impactId", "money", "notes", "state", "title" ],
+        "type" : "object"
+      },
       "CurrencyProjection" : {
         "properties" : {
           "currency" : {
@@ -551,8 +597,12 @@
             "type" : "array"
           },
           "moneySnapshot" : {
-            "description" : "null until Phase 6",
-            "type" : "null"
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/MoneySnapshot"
+            }, {
+              "type" : "null"
+            } ],
+            "description" : "The current month; null without baseline items or impacts in it"
           },
           "recentAchievements" : {
             "items" : {
@@ -564,8 +614,12 @@
             "$ref" : "#/components/schemas/DashboardSummary"
           },
           "timeCapacity" : {
-            "description" : "null until Phase 6",
-            "type" : "null"
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/DashboardTimeCapacity"
+            }, {
+              "type" : "null"
+            } ],
+            "description" : "The current week (Monday to Sunday); null without availability, commitments or plans"
           },
           "today" : {
             "format" : "date",
@@ -738,6 +792,49 @@
           }
         },
         "required" : [ "achievedWaypoints", "activeGoals" ],
+        "type" : "object"
+      },
+      "DashboardTimeCapacity" : {
+        "properties" : {
+          "availableMinutes" : {
+            "description" : "null without availability in effect",
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          },
+          "committedMinutes" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "conflicts" : {
+            "items" : {
+              "$ref" : "#/components/schemas/CapacitySummaryConflict"
+            },
+            "type" : "array"
+          },
+          "freeMinutes" : {
+            "description" : "availableMinutes − committedMinutes; may be negative",
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          },
+          "plannedMinutes" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "unplannedEstimateMinutes" : {
+            "description" : "Expected weekly effort of active goals without a plan entry",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "weekEnd" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "weekStart" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        },
+        "required" : [ "availableMinutes", "committedMinutes", "conflicts", "freeMinutes", "plannedMinutes", "unplannedEstimateMinutes", "weekEnd", "weekStart" ],
         "type" : "object"
       },
       "DependencyRequest" : {
@@ -1063,13 +1160,17 @@
             "type" : "string"
           },
           "id" : {
-            "description" : "Opaque and stable; an association is identified by its goal and Life Dimension",
+            "description" : "Opaque and stable; an association is identified by its goal and Life Dimension, a possible impact by its goal and impact",
             "example" : "6f1d2c8e-4b7a-4f0e-9a51-2d3c4b5a6e7f:CAREER",
             "type" : "string"
           },
           "impact" : {
-            "description" : "Details of a possible impact; null until Phase 6",
-            "type" : "null"
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/ConnectionImpact"
+            }, {
+              "type" : "null"
+            } ],
+            "description" : "The financial impact of a POSSIBLE_IMPACT; null for associations"
           },
           "kind" : {
             "enum" : [ "ASSOCIATION", "POSSIBLE_IMPACT" ],
@@ -1080,7 +1181,7 @@
             "type" : "boolean"
           },
           "verified" : {
-            "description" : "Confirmed by the owner; associations are always confirmed",
+            "description" : "Confirmed by the owner; associations are always confirmed, possible impacts once COMMITTED or REALIZED",
             "type" : "boolean"
           },
           "weight" : {
@@ -2092,6 +2193,79 @@
           }
         },
         "required" : [ "high", "low" ],
+        "type" : "object"
+      },
+      "MoneySnapshot" : {
+        "properties" : {
+          "baselineVersion" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "currencies" : {
+            "items" : {
+              "$ref" : "#/components/schemas/MoneySnapshotCurrency"
+            },
+            "type" : "array"
+          },
+          "month" : {
+            "example" : "2027-01",
+            "type" : "string"
+          }
+        },
+        "required" : [ "baselineVersion", "currencies", "month" ],
+        "type" : "object"
+      },
+      "MoneySnapshotCurrency" : {
+        "properties" : {
+          "currency" : {
+            "example" : "EUR",
+            "type" : "string"
+          },
+          "expenses" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "goalCosts" : {
+            "$ref" : "#/components/schemas/Money",
+            "description" : "Committed impacts"
+          },
+          "goalIncome" : {
+            "$ref" : "#/components/schemas/Money",
+            "description" : "Committed impacts"
+          },
+          "income" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "net" : {
+            "$ref" : "#/components/schemas/Money",
+            "description" : "income − expenses − goalCosts + goalIncome"
+          },
+          "netAfterSavings" : {
+            "$ref" : "#/components/schemas/Money",
+            "description" : "net − savings"
+          },
+          "planned" : {
+            "$ref" : "#/components/schemas/MoneySnapshotPlanned"
+          },
+          "savings" : {
+            "$ref" : "#/components/schemas/Money"
+          }
+        },
+        "required" : [ "currency", "expenses", "goalCosts", "goalIncome", "income", "net", "netAfterSavings", "planned", "savings" ],
+        "type" : "object"
+      },
+      "MoneySnapshotPlanned" : {
+        "properties" : {
+          "goalCosts" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "goalIncome" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "savings" : {
+            "$ref" : "#/components/schemas/Money"
+          }
+        },
+        "required" : [ "goalCosts", "goalIncome", "savings" ],
         "type" : "object"
       },
       "NodeAvailability" : {

@@ -1,10 +1,14 @@
 package dev.myatlas.dashboard.application;
 
+import static java.time.DayOfWeek.MONDAY;
+
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.time.ZoneId;
+import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumSet;
@@ -13,6 +17,9 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import dev.myatlas.capacity.CapacityQueries;
+import dev.myatlas.capacity.CapacitySummary;
+import dev.myatlas.finance.FinanceQueries;
 import dev.myatlas.goals.AvailabilityState;
 import dev.myatlas.goals.GoalQueries;
 import dev.myatlas.goals.GoalQueries.GoalSnapshot;
@@ -53,12 +60,19 @@ public class DashboardService {
 
 	private final ProfileQueries profile;
 
+	private final FinanceQueries finance;
+
+	private final CapacityQueries capacity;
+
 	private final Clock clock;
 
-	DashboardService(GoalQueries goals, LifeDimensions lifeDimensions, ProfileQueries profile, Clock clock) {
+	DashboardService(GoalQueries goals, LifeDimensions lifeDimensions, ProfileQueries profile, FinanceQueries finance,
+			CapacityQueries capacity, Clock clock) {
 		this.goals = goals;
 		this.lifeDimensions = lifeDimensions;
 		this.profile = profile;
+		this.finance = finance;
+		this.capacity = capacity;
 		this.clock = clock;
 	}
 
@@ -75,7 +89,24 @@ public class DashboardService {
 				new DashboardView.Summary(active.size(),
 						activeGoals.stream().mapToInt(DashboardView.ActiveGoal::achievedWaypoints).sum()),
 				lifeBalance(owner, active), activeGoals, deadlines(active, today, today.plusDays(horizonDays)),
-				inProgress(active), null, null, achievements(visible));
+				inProgress(active), finance.monthSnapshot(owner, YearMonth.from(today)),
+				timeCapacity(capacity.weekSummary(owner, today.with(TemporalAdjusters.previousOrSame(MONDAY)))),
+				achievements(visible));
+	}
+
+	/** The week's capacity, or {@code null} while there is nothing to show (no availability, commitments or plans). */
+	private static DashboardView.TimeCapacity timeCapacity(CapacitySummary week) {
+		if (week.availableMinutes() == null && week.commitments().isEmpty() && week.plans().isEmpty()
+				&& week.unplannedEstimates().isEmpty()) {
+			return null;
+		}
+		return new DashboardView.TimeCapacity(week.weekStart(), week.weekEnd(), week.availableMinutes(),
+				week.committedMinutes(), week.plannedMinutes(), week.freeMinutes(),
+				week.unplannedEstimates()
+					.stream()
+					.mapToInt(CapacitySummary.UnplannedEstimate::expectedWeeklyEffortMinutes)
+					.sum(),
+				week.conflicts());
 	}
 
 	/** The next node of the first active goal (plan order) that is not locked, else of the first one. */

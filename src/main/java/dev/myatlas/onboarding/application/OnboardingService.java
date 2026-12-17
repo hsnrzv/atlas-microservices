@@ -65,8 +65,8 @@ public class OnboardingService {
 	private final Clock clock;
 
 	OnboardingService(OnboardingProgressRepository progress, OnboardingStepStateRepository steps,
-			ProfileOnboarding profile, LifeDimensions lifeDimensions, FinanceOnboarding finance, JsonMapper jsonMapper, Validator validator,
-			Clock clock) {
+			ProfileOnboarding profile, LifeDimensions lifeDimensions, FinanceOnboarding finance, JsonMapper jsonMapper,
+			Validator validator, Clock clock) {
 		this.progress = progress;
 		this.steps = steps;
 		this.profile = profile;

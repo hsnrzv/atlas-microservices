@@ -101,8 +101,15 @@ public class ProjectionService {
 			throw AtlasException.validation("months", "Range", "must be between 1 and " + MAX_MONTHS);
 		}
 		Scenario scenario = scenarioId == null ? null : scenarios.load(owner, scenarioId);
-		Set<UUID> selected = scenario == null ? Set.of() : new HashSet<>(scenario.getImpactIds());
+		return compute(owner, scenario, scenario == null ? Set.of() : new HashSet<>(scenario.getImpactIds()), start,
+				count);
+	}
 
+	/**
+	 * The projection with the baseline, committed impacts and the {@code selected} planned or scenario impacts
+	 * ({@code scenario} only labels the result and the exclusion reasons).
+	 */
+	ProjectionView compute(OwnerId owner, Scenario scenario, Set<UUID> selected, YearMonth start, int count) {
 		FinanceBaseline baseline = baselines.findById(owner.value()).orElse(null);
 		long baselineVersion = baseline == null ? 0 : baseline.getVersion();
 		List<Candidate> candidates = new ArrayList<>();
