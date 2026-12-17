@@ -48,7 +48,6 @@ public abstract class BaselineItem {
 
 	private String notes;
 
-	@Column(updatable = false)
 	private UUID originImpactId;
 
 	protected BaselineItem() {
@@ -105,6 +104,11 @@ public abstract class BaselineItem {
 
 	public String getNotes() {
 		return notes;
+	}
+
+	/** Links this actual item to the goal impact it realises (BE-6.03). */
+	public void realises(UUID impactId) {
+		this.originImpactId = impactId;
 	}
 
 	public UUID getOriginImpactId() {

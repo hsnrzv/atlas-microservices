@@ -28,6 +28,7 @@ import dev.myatlas.finance.application.GoalImpactCreateRequest;
 import dev.myatlas.finance.application.GoalImpactPatch;
 import dev.myatlas.finance.application.GoalImpactView;
 import dev.myatlas.finance.application.ImpactService;
+import dev.myatlas.finance.application.RealizeImpactRequest;
 import dev.myatlas.shared.CurrentOwner;
 import dev.myatlas.shared.idempotency.IdempotencyExecutor;
 import dev.myatlas.shared.web.ETags;
@@ -86,6 +87,19 @@ class GoalImpactController {
 			@RequestHeader(name = ETags.IF_MATCH, required = false) String ifMatch,
 			@Valid @RequestBody GoalImpactPatch patch) {
 		GoalImpactView impact = impacts.patch(currentOwner.get(), impactId, ifMatch, patch);
+		return Locations.ok(impact.version(), impact);
+	}
+
+	@PostMapping("/{impactId}/realize")
+	@Operation(operationId = "realizeGoalImpact", summary = "Realise an impact into the actual baseline",
+			description = "Requires an Idempotency-Key and If-Match. Creates the matching baseline item (or links "
+					+ "baselineItemId) with originImpactId, so the impact is never counted twice; one-time costs and "
+					+ "liabilities have none. Changes the baseline's version.")
+	ResponseEntity<GoalImpactView> realize(@PathVariable UUID impactId,
+			@RequestHeader(name = ETags.IF_MATCH, required = false) String ifMatch,
+			@RequestHeader(name = IdempotencyExecutor.HEADER, required = false) UUID key,
+			@RequestBody(required = false) RealizeImpactRequest request) {
+		GoalImpactView impact = commands.realizeImpact(currentOwner.get(), impactId, ifMatch, key, request).body();
 		return Locations.ok(impact.version(), impact);
 	}
 

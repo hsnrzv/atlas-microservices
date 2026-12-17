@@ -20,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 import dev.myatlas.finance.ImpactCategory;
 import dev.myatlas.finance.ImpactState;
 import dev.myatlas.finance.application.GoalImpactView.BaselineItemRef;
+import dev.myatlas.finance.domain.FinanceBaseline;
 import dev.myatlas.finance.domain.GoalImpact;
 import dev.myatlas.finance.domain.GoalImpact.Values;
 import dev.myatlas.finance.domain.GoalImpactRepository;
@@ -150,6 +151,34 @@ public class ImpactService {
 		impact.update(values, clock.instant());
 		impacts.flush();
 		return GoalImpactView.of(impact, null);
+	}
+
+	/**
+	 * Realises an impact ({@code If-Match} required): links or creates the actual baseline item, marks the impact
+	 * {@code REALIZED} (frozen from then on) and changes the baseline's version. One-time costs and liabilities have
+	 * no baseline item.
+	 */
+	public GoalImpactView realize(OwnerId owner, UUID impactId, String ifMatch, RealizeImpactRequest request) {
+		GoalImpact impact = load(owner, impactId);
+		ETags.requireMatch(ifMatch, impact.getVersion());
+		if (impact.getState() == ImpactState.REALIZED) {
+			throw AtlasException.rule("The impact is already realised.");
+		}
+		UUID itemId = request == null ? null : request.baselineItemId();
+		BaselineItemRef item = RealizedItems.typeOf(impact.getCategory()).map(type -> {
+			FinanceBaseline actual = baseline.load(owner);
+			BaselineItemRef ref = itemId == null ? RealizedItems.create(actual, impact, type)
+					: RealizedItems.link(actual, impact, type, itemId);
+			actual.touch(clock.instant());
+			return ref;
+		}).orElse(null);
+		if (item == null && itemId != null) {
+			throw AtlasException.validation("baselineItemId", "Null",
+					"must be null: " + impact.getCategory() + " impacts have no baseline item");
+		}
+		impact.realize(clock.instant());
+		impacts.flush();
+		return GoalImpactView.of(impact, item);
 	}
 
 	/**

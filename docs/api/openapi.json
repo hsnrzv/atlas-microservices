@@ -2235,6 +2235,16 @@
         "required" : [ "goalId", "nodes", "policy", "progress" ],
         "type" : "object"
       },
+      "RealizeImpactRequest" : {
+        "properties" : {
+          "baselineItemId" : {
+            "description" : "An existing, unlinked baseline item of the matching list to link instead of creating one",
+            "format" : "uuid",
+            "type" : [ "string", "null" ]
+          }
+        },
+        "type" : "object"
+      },
       "RecentAchievement" : {
         "properties" : {
           "completedAt" : {
@@ -3386,6 +3396,139 @@
           }
         },
         "summary" : "Partial update (merge patch) of a non-realised impact",
+        "tags" : [ "Finance" ]
+      }
+    },
+    "/api/v1/finance/goal-impacts/{impactId}/realize" : {
+      "post" : {
+        "description" : "Requires an Idempotency-Key and If-Match. Creates the matching baseline item (or links baselineItemId) with originImpactId, so the impact is never counted twice; one-time costs and liabilities have none. Changes the baseline's version.",
+        "operationId" : "realizeGoalImpact",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "impactId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "If-Match",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RealizeImpactRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GoalImpact"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Malformed request or validation failed"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Authentication required"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Resource not found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflict with the current state"
+          },
+          "412" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Stale If-Match (VERSION_CONFLICT); the current ETag is returned"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Business rule violated"
+          },
+          "428" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Missing If-Match (PRECONDITION_REQUIRED)"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected error (INTERNAL_ERROR, with traceId)"
+          }
+        },
+        "summary" : "Realise an impact into the actual baseline",
         "tags" : [ "Finance" ]
       }
     },

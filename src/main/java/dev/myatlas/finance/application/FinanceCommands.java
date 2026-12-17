@@ -20,6 +20,12 @@ public class FinanceCommands {
 
 	static final String CREATE_IMPACT = "POST /finance/goal-impacts";
 
+	static final String REALIZE_IMPACT = "POST /finance/goal-impacts/{impactId}/realize";
+
+	/** The hashed payload of a realisation: the same key on another impact is {@code IDEMPOTENCY_KEY_REUSED}. */
+	record RealizePayload(UUID impactId, UUID baselineItemId) {
+	}
+
 	private final IdempotencyExecutor executor;
 
 	private final IdempotencyStore store;
@@ -39,6 +45,15 @@ public class FinanceCommands {
 			GoalImpactView impact = impacts.create(owner, request);
 			return IdempotentResult.of(201, impact, impact.id());
 		});
+	}
+
+	public IdempotentResult<GoalImpactView> realizeImpact(OwnerId owner, UUID impactId, String ifMatch, UUID key,
+			RealizeImpactRequest request) {
+		requireKey(key);
+		RealizeImpactRequest body = request == null ? RealizeImpactRequest.NONE : request;
+		return executor.execute(store, owner, REALIZE_IMPACT, key, new RealizePayload(impactId, body.baselineItemId()),
+				GoalImpactView.class,
+				() -> IdempotentResult.of(200, impacts.realize(owner, impactId, ifMatch, body), impactId));
 	}
 
 	static void requireKey(UUID key) {
