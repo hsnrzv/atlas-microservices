@@ -2509,6 +2509,21 @@
         "required" : [ "content", "page" ],
         "type" : "object"
       },
+      "PageResponseProjectionSnapshot" : {
+        "properties" : {
+          "content" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ProjectionSnapshot"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "$ref" : "#/components/schemas/PageMetadata"
+          }
+        },
+        "required" : [ "content", "page" ],
+        "type" : "object"
+      },
       "PageResponseScenario" : {
         "properties" : {
           "content" : {
@@ -2936,6 +2951,76 @@
           }
         },
         "required" : [ "id", "name", "version" ],
+        "type" : "object"
+      },
+      "ProjectionSnapshot" : {
+        "properties" : {
+          "calculationVersion" : {
+            "type" : "string"
+          },
+          "from" : {
+            "example" : "2027-01",
+            "type" : "string"
+          },
+          "generatedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "label" : {
+            "type" : [ "string", "null" ]
+          },
+          "months" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "projection" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/Projection"
+            }, {
+              "type" : "null"
+            } ],
+            "description" : "The stored projection (not included in lists)"
+          },
+          "scenarioId" : {
+            "description" : "null without a scenario or after it was deleted",
+            "format" : "uuid",
+            "type" : [ "string", "null" ]
+          },
+          "scenarioName" : {
+            "description" : "The scenario's name when the snapshot was taken",
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "calculationVersion", "from", "generatedAt", "id", "months" ],
+        "type" : "object"
+      },
+      "ProjectionSnapshotRequest" : {
+        "properties" : {
+          "from" : {
+            "description" : "YYYY-MM, default the current month",
+            "example" : "2027-01",
+            "type" : [ "string", "null" ]
+          },
+          "label" : {
+            "example" : "Before the move",
+            "maxLength" : 200,
+            "minLength" : 0,
+            "type" : [ "string", "null" ]
+          },
+          "months" : {
+            "description" : "1 to 120, default 12",
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          },
+          "scenarioId" : {
+            "format" : "uuid",
+            "type" : [ "string", "null" ]
+          }
+        },
         "type" : "object"
       },
       "RealizeImpactRequest" : {
@@ -5154,6 +5239,305 @@
           }
         },
         "summary" : "Realise an impact into the actual baseline",
+        "tags" : [ "Finance" ]
+      }
+    },
+    "/api/v1/finance/projection-snapshots" : {
+      "get" : {
+        "operationId" : "listProjectionSnapshots",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "scenarioId",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseProjectionSnapshot"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Malformed request or validation failed"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Authentication required"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected error (INTERNAL_ERROR, with traceId)"
+          }
+        },
+        "summary" : "Stored projections, newest first (without results)",
+        "tags" : [ "Finance" ]
+      },
+      "post" : {
+        "description" : "The latest 12 snapshots per scenario (or without one) are kept; older ones are removed.",
+        "operationId" : "createProjectionSnapshot",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ProjectionSnapshotRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProjectionSnapshot"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Malformed request or validation failed"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Authentication required"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflict with the current state"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Business rule violated"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected error (INTERNAL_ERROR, with traceId)"
+          }
+        },
+        "summary" : "Calculate a projection and store it with its inputs and calculation version",
+        "tags" : [ "Finance" ]
+      }
+    },
+    "/api/v1/finance/projection-snapshots/{snapshotId}" : {
+      "delete" : {
+        "operationId" : "deleteProjectionSnapshot",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "snapshotId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Malformed request or validation failed"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Authentication required"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Resource not found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflict with the current state"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Business rule violated"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected error (INTERNAL_ERROR, with traceId)"
+          }
+        },
+        "summary" : "Delete a stored projection",
+        "tags" : [ "Finance" ]
+      },
+      "get" : {
+        "operationId" : "getProjectionSnapshot",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "snapshotId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProjectionSnapshot"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Malformed request or validation failed"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Authentication required"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Resource not found"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected error (INTERNAL_ERROR, with traceId)"
+          }
+        },
+        "summary" : "A stored projection with its inputs",
         "tags" : [ "Finance" ]
       }
     },

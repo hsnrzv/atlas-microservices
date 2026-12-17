@@ -311,4 +311,54 @@ class FinanceConstraintsIT extends AbstractConstraintsIT {
 		deleteOwner(owner);
 	}
 
+	private static final String SNAPSHOT = """
+			insert into atlas.finance_projection_snapshot (id, owner_id, label, scenario_id, scenario_name,
+			  period_from, months, calculation_version, inputs, result, generated_at)
+			values (?, ?, ?, ?, ?, ?::date, ?, ?, '{}'::jsonb, '{}'::jsonb, now())""";
+
+	private void snapshotViolates(String constraint, UUID owner, String label, UUID scenario, String scenarioName,
+			String from, int months, String version) {
+		assertViolates(constraint, SNAPSHOT, UUID.randomUUID(), owner, label, scenario, scenarioName, from, months,
+				version);
+	}
+
+	@Test
+	void projectionSnapshotConstraints() {
+		UUID owner = insertOwner();
+		snapshotViolates("fk_finance_projection_snapshot_owner", UUID.randomUUID(), null, null, null, "2027-01-01",
+				12, "1");
+		snapshotViolates("ck_finance_projection_snapshot_label_not_blank", owner, " ", null, null, "2027-01-01", 12,
+				"1");
+		snapshotViolates("ck_finance_projection_snapshot_scenario_name", owner, null, UUID.randomUUID(), null,
+				"2027-01-01", 12, "1");
+		snapshotViolates("ck_finance_projection_snapshot_period_from", owner, null, null, null, "2027-01-02", 12,
+				"1");
+		snapshotViolates("ck_finance_projection_snapshot_months", owner, null, null, null, "2027-01-01", 0, "1");
+		snapshotViolates("ck_finance_projection_snapshot_months", owner, null, null, null, "2027-01-01", 121, "1");
+		snapshotViolates("ck_finance_projection_snapshot_calculation_version", owner, null, null, null,
+				"2027-01-01", 12, " ");
+		UUID foreignScenario = UUID.randomUUID();
+		UUID other = insertOwner();
+		jdbc.update(SCENARIO, foreignScenario, other, "Move");
+		snapshotViolates("fk_finance_projection_snapshot_scenario", owner, null, foreignScenario, "Move",
+				"2027-01-01", 12, "1");
+
+		UUID snapshot = UUID.randomUUID();
+		jdbc.update(SNAPSHOT, snapshot, owner, "Before", null, null, "2027-01-01", 12, "1");
+		assertOwnerDeletionRestricted("fk_finance_projection_snapshot_owner", owner);
+
+		UUID scenario = UUID.randomUUID();
+		jdbc.update(SCENARIO, scenario, other, "Degree");
+		UUID linked = UUID.randomUUID();
+		jdbc.update(SNAPSHOT, linked, other, null, scenario, "Degree", "2027-01-01", 12, "1");
+		jdbc.update("delete from atlas.finance_scenario where id = ?", scenario);
+		assertThat(count("select count(*) from atlas.finance_projection_snapshot where id = ? and owner_id = ?"
+				+ " and scenario_id is null and scenario_name = 'Degree'", linked, other)).isEqualTo(1);
+
+		jdbc.update("delete from atlas.finance_projection_snapshot where owner_id in (?, ?)", owner, other);
+		jdbc.update("delete from atlas.finance_scenario where owner_id = ?", other);
+		deleteOwner(owner);
+		deleteOwner(other);
+	}
+
 }
