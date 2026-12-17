@@ -73,6 +73,9 @@ class SecurityIT extends GoalApiTest {
 		getJson("/api/v1/ikigai/areas");
 		patch("/api/v1/ikigai/areas/{k}", "HEALTH").header(IF_MATCH, ifMatch(0)).body("{ \"label\": \"Owner A health\" }")
 			.exchange().expectStatus().isOk();
+		put("/api/v1/capacity/availability").header(IF_MATCH, ifMatch(0)).body("""
+				{ "entries": [ { "effectiveFrom": "2026-01-05", "mode": "WEEKLY_TOTAL", "totalMinutes": 600 } ] }""")
+			.exchange().expectStatus().isOk();
 		idsA = Map.of("goalId", goal, "nodeId", task, "dependencyId", dependency, "linkId", link, "noteId", note,
 				"otherGoalId", other, "prerequisiteId", milestone);
 	}
@@ -176,6 +179,9 @@ class SecurityIT extends GoalApiTest {
 		assertThat(dashboard.<List<Object>>read("$.activeGoals")).isEmpty();
 		assertThat(dashboard.<List<Object>>read("$.upcomingDeadlines")).isEmpty();
 		assertThat(dashboard.read("$.focus", Object.class)).isNull();
+		DocumentContext availability = getJson("/api/v1/capacity/availability");
+		assertThat(availability.<List<Object>>read("$.entries")).isEmpty();
+		assertThat(availability.read("$.version", Integer.class)).isZero();
 	}
 
 	@Test
