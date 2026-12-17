@@ -73,8 +73,17 @@ class SecurityIT extends GoalApiTest {
 		getJson("/api/v1/ikigai/areas");
 		patch("/api/v1/ikigai/areas/{k}", "HEALTH").header(IF_MATCH, ifMatch(0)).body("{ \"label\": \"Owner A health\" }")
 			.exchange().expectStatus().isOk();
+		put("/api/v1/capacity/availability").header(IF_MATCH, ifMatch(0)).body("""
+				{ "entries": [ { "effectiveFrom": "2026-01-05", "mode": "WEEKLY_TOTAL", "totalMinutes": 600 } ] }""")
+			.exchange().expectStatus().isOk();
+		put("/api/v1/capacity/plans/{g}", goal).header(IF_MATCH, ifMatch(0)).body("""
+				{ "entries": [ { "nodeId": "%s", "minutesPerWeek": 180, "periodFrom": "2026-01-05" } ] }"""
+			.formatted(task)).exchange().expectStatus().isOk();
+		String commitment = read(post("/api/v1/capacity/commitments").body("""
+				{ "title": "Owner A work", "recurrence": "WEEKLY", "minutes": 2400, "effectiveFrom": "2026-01-05" }""")
+			.exchange().expectStatus().isCreated()).read("$.id");
 		idsA = Map.of("goalId", goal, "nodeId", task, "dependencyId", dependency, "linkId", link, "noteId", note,
-				"otherGoalId", other, "prerequisiteId", milestone);
+				"otherGoalId", other, "prerequisiteId", milestone, "commitmentId", commitment);
 	}
 
 	static Stream<Arguments> operations() throws IOException {
@@ -87,6 +96,10 @@ class SecurityIT extends GoalApiTest {
 
 	static Stream<Arguments> goalScopedOperations() throws IOException {
 		return operations().filter(operation -> ((String) operation.get()[1]).contains("{goalId}"));
+	}
+
+	static Stream<Arguments> commitmentOperations() throws IOException {
+		return operations().filter(operation -> ((String) operation.get()[1]).contains("{commitmentId}"));
 	}
 
 	@ParameterizedTest(name = "{0} {1}")
@@ -149,6 +162,16 @@ class SecurityIT extends GoalApiTest {
 			.expectBody().jsonPath("$.code").isEqualTo("RESOURCE_NOT_FOUND");
 	}
 
+	@ParameterizedTest(name = "{0} {1}")
+	@MethodSource("commitmentOperations")
+	void anotherOwnersCommitmentsAreNotFound(String method, String path) {
+		long versionBefore = versionOfCommitmentA();
+		request(method, expand(path, idsA), path).exchange()
+			.expectStatus().isNotFound()
+			.expectBody().jsonPath("$.code").isEqualTo("RESOURCE_NOT_FOUND");
+		assertThat(versionOfCommitmentA()).isEqualTo(versionBefore);
+	}
+
 	@Test
 	void referencesToAnotherOwnersResourcesAreNotFound() {
 		String own = createGoal();
@@ -176,6 +199,17 @@ class SecurityIT extends GoalApiTest {
 		assertThat(dashboard.<List<Object>>read("$.activeGoals")).isEmpty();
 		assertThat(dashboard.<List<Object>>read("$.upcomingDeadlines")).isEmpty();
 		assertThat(dashboard.read("$.focus", Object.class)).isNull();
+		DocumentContext availability = getJson("/api/v1/capacity/availability");
+		assertThat(availability.<List<Object>>read("$.entries")).isEmpty();
+		assertThat(availability.read("$.version", Integer.class)).isZero();
+		assertThat(getJson("/api/v1/capacity/commitments").<List<Object>>read("$.content")).isEmpty();
+		DocumentContext capacity = getJson("/api/v1/capacity/summary?weekOf=2026-01-05");
+		assertThat((Object) capacity.read("$.availableMinutes")).isNull();
+		assertThat(capacity.read("$.committedMinutes", Integer.class)).isZero();
+		assertThat(capacity.read("$.plannedMinutes", Integer.class)).isZero();
+		assertThat(capacity.<List<Object>>read("$.commitments")).isEmpty();
+		assertThat(capacity.<List<Object>>read("$.plans")).isEmpty();
+		assertThat(capacity.<List<Object>>read("$.unplannedEstimates")).isEmpty();
 	}
 
 	@Test
@@ -191,6 +225,14 @@ class SecurityIT extends GoalApiTest {
 
 	private long versionOfGoalA() {
 		return ((Number) JsonPath.parse(http.get().uri("/api/v1/goals/{g}", idsA.get("goalId"))
+			.headers(h -> h.setBearerAuth(tokenA))
+			.exchange()
+			.expectStatus().isOk()
+			.expectBody(String.class).returnResult().getResponseBody()).read("$.version")).longValue();
+	}
+
+	private long versionOfCommitmentA() {
+		return ((Number) JsonPath.parse(http.get().uri("/api/v1/capacity/commitments/{c}", idsA.get("commitmentId"))
 			.headers(h -> h.setBearerAuth(tokenA))
 			.exchange()
 			.expectStatus().isOk()
@@ -222,6 +264,7 @@ class SecurityIT extends GoalApiTest {
 			case "PUT /reward", "PUT /nodes/{nodeId}/reward" -> "{ \"description\": \"Intruder\" }";
 			case "PATCH /nodes/{nodeId}/unlock-condition" -> "{ \"unlockCondition\": \"ANY\" }";
 			case "POST /notes" -> "{ \"body\": \"Intruder\" }";
+			case "PUT /api/v1/capacity/plans/{goalId}" -> "{ \"entries\": [] }";
 			default -> "{}";
 		};
 	}
