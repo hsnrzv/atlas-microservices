@@ -48,3 +48,4 @@ All schema changes for the `atlas` PostgreSQL schema live here. Hibernate only *
 | `V11__goals_create_idempotency_key.sql` | `goal_idempotency_key`: stored responses for `Idempotency-Key` (API-CONTRACT §8). |
 | `V12__goals_backfill_primary_area.sql` | Gives every goal without a primary Life Dimension `CAREER` (promotes a `CAREER` secondary); `primaryAreaKey` is required from now on. |
 | `V13__finance_create_baseline.sql` | `finance_baseline` (root, version = baseline ETag), `finance_income_source`, `finance_expense`, `finance_saving_position` (project-instruction §6.1). |
+| `V14__finance_create_goal_impact.sql` | `finance_goal_impact` (planned money effects of a goal, §7.2), `finance_goal_impact_schedule_item` (CUSTOM due amounts), origin FKs from baseline items to their realised impact, `finance_idempotency_key`. |
