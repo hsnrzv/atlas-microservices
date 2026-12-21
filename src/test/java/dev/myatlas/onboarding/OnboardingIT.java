@@ -96,16 +96,57 @@ class OnboardingIT extends ApiIntegrationTest {
 	}
 
 	@Test
-	void financialBaselineIsAvailableLater() {
+	void financialBaselineStepReplacesTheBaseline() {
 		put("/api/v1/onboarding/steps/financial-baseline").body("""
-				{ "status": "COMPLETED", "payload": {} }""")
+				{ "status": "COMPLETED", "payload": {
+				    "incomeSources": [
+				      { "name": "Salary", "kind": "EMPLOYMENT", "money": { "amount": "3000", "currency": "EUR" },
+				        "frequency": "MONTHLY", "basis": "NET", "effectiveFrom": "2026-01-01" } ],
+				    "expenses": [], "savingPositions": [] } }""")
 			.exchange()
-			.expectStatus().isEqualTo(422)
-			.expectBody().jsonPath("$.code").isEqualTo("BUSINESS_RULE_VIOLATED");
+			.expectStatus().isOk()
+			.expectBody().jsonPath("$.steps[3].status").isEqualTo("COMPLETED");
+		get("/api/v1/finance/baseline").exchange()
+			.expectStatus().isOk()
+			.expectHeader().valueEquals("ETag", "\"1\"")
+			.expectBody()
+			.jsonPath("$.incomeSources[0].name").isEqualTo("Salary");
+
+		// Confirming without a payload and skipping leave the baseline unchanged.
 		put("/api/v1/onboarding/steps/financial-baseline").body("""
-				{ "status": "SKIPPED", "payload": null }""")
+				{ "status": "COMPLETED", "payload": null }""").exchange().expectStatus().isOk();
+		put("/api/v1/onboarding/steps/financial-baseline").body("""
+				{ "status": "SKIPPED", "payload": { "incomeSources": [], "expenses": [], "savingPositions": [] } }""")
 			.exchange()
-			.expectStatus().isOk();
+			.expectStatus().isOk()
+			.expectBody().jsonPath("$.steps[3].status").isEqualTo("SKIPPED");
+		get("/api/v1/finance/baseline").exchange()
+			.expectHeader().valueEquals("ETag", "\"1\"")
+			.expectBody()
+			.jsonPath("$.incomeSources.length()").isEqualTo(1);
+	}
+
+	@Test
+	void financialBaselineErrorsPointIntoThePayload() {
+		put("/api/v1/onboarding/steps/financial-baseline").body("""
+				{ "status": "COMPLETED", "payload": { "incomeSources": [], "savingPositions": [] } }""")
+			.exchange()
+			.expectStatus().isBadRequest()
+			.expectBody().jsonPath("$.errors[0].field").isEqualTo("payload.expenses");
+		put("/api/v1/onboarding/steps/financial-baseline").body("""
+				{ "status": "COMPLETED", "payload": {
+				    "incomeSources": [
+				      { "name": "Salary", "kind": "EMPLOYMENT", "money": { "amount": "3000", "currency": "EUR" },
+				        "frequency": "MONTHLY", "basis": "NET", "effectiveFrom": "2026-02-01",
+				        "effectiveTo": "2026-01-01" } ],
+				    "expenses": [], "savingPositions": [] } }""")
+			.exchange()
+			.expectStatus().isBadRequest()
+			.expectBody()
+			.jsonPath("$.errors[0].field").isEqualTo("payload.incomeSources[0].effectiveTo")
+			.jsonPath("$.errors[0].code").isEqualTo("Period");
+		get("/api/v1/onboarding").exchange()
+			.expectBody().jsonPath("$.steps[3].status").isEqualTo("NOT_STARTED");
 	}
 
 	@Test

@@ -21,6 +21,8 @@ import tools.jackson.databind.exc.InvalidFormatException;
 import tools.jackson.databind.exc.PropertyBindingException;
 import tools.jackson.databind.json.JsonMapper;
 
+import dev.myatlas.finance.FinanceOnboarding;
+import dev.myatlas.finance.FinancialBaselineRequest;
 import dev.myatlas.ikigai.IkigaiAreaKey;
 import dev.myatlas.ikigai.LifeDimensions;
 import dev.myatlas.onboarding.domain.OnboardingProgress;
@@ -54,6 +56,8 @@ public class OnboardingService {
 
 	private final LifeDimensions lifeDimensions;
 
+	private final FinanceOnboarding finance;
+
 	private final JsonMapper jsonMapper;
 
 	private final Validator validator;
@@ -61,12 +65,13 @@ public class OnboardingService {
 	private final Clock clock;
 
 	OnboardingService(OnboardingProgressRepository progress, OnboardingStepStateRepository steps,
-			ProfileOnboarding profile, LifeDimensions lifeDimensions, JsonMapper jsonMapper, Validator validator,
-			Clock clock) {
+			ProfileOnboarding profile, LifeDimensions lifeDimensions, FinanceOnboarding finance, JsonMapper jsonMapper,
+			Validator validator, Clock clock) {
 		this.progress = progress;
 		this.steps = steps;
 		this.profile = profile;
 		this.lifeDimensions = lifeDimensions;
+		this.finance = finance;
 		this.jsonMapper = jsonMapper;
 		this.validator = validator;
 		this.clock = clock;
@@ -138,8 +143,21 @@ public class OnboardingService {
 					profile.replacePersonalContext(owner, convert(payload, PersonalContext.class));
 				}
 			}
-			case FINANCIAL_BASELINE -> throw AtlasException
-				.rule("The financial baseline is available later (Phase 6); skip this step for now.");
+			case FINANCIAL_BASELINE -> {
+				if (payload != null) {
+					FinancialBaselineRequest baseline = convert(payload, FinancialBaselineRequest.class);
+					try {
+						finance.replaceBaseline(owner, baseline);
+					}
+					catch (AtlasException ex) {
+						// Field paths are relative to the step payload, as for Bean Validation errors.
+						throw ex.errors().isEmpty() ? ex
+								: new AtlasException(ex.code(), ex.getMessage(),
+										ex.errors().stream().map(error -> error.prefixed("payload")).toList(),
+										ex.etag());
+					}
+				}
+			}
 		}
 	}
 

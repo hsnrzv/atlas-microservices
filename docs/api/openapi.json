@@ -33,6 +33,542 @@
         "required" : [ "areaKey", "completedAt", "goalId", "nodeId", "progress", "title" ],
         "type" : "object"
       },
+      "BaselineItemRef" : {
+        "properties" : {
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "type" : {
+            "enum" : [ "INCOME_SOURCE", "EXPENSE", "SAVING_POSITION" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "id", "type" ],
+        "type" : "object"
+      },
+      "CapacityAvailability" : {
+        "properties" : {
+          "entries" : {
+            "items" : {
+              "$ref" : "#/components/schemas/CapacityAvailabilityEntry"
+            },
+            "type" : "array"
+          },
+          "version" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "entries", "version" ],
+        "type" : "object"
+      },
+      "CapacityAvailabilityEntry" : {
+        "properties" : {
+          "effectiveFrom" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "mode" : {
+            "enum" : [ "PER_WEEKDAY", "WEEKLY_TOTAL" ],
+            "type" : "string"
+          },
+          "totalMinutes" : {
+            "description" : "Minutes per week; WEEKLY_TOTAL only",
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          },
+          "weekdayMinutes" : {
+            "additionalProperties" : {
+              "format" : "int32",
+              "type" : "integer"
+            },
+            "description" : "Minutes per weekday MONDAY…SUNDAY; PER_WEEKDAY only",
+            "type" : [ "object", "null" ]
+          }
+        },
+        "required" : [ "effectiveFrom", "mode", "totalMinutes", "weekdayMinutes" ],
+        "type" : "object"
+      },
+      "CapacityAvailabilityEntryRequest" : {
+        "properties" : {
+          "effectiveFrom" : {
+            "example" : "2026-11-02",
+            "format" : "date",
+            "type" : "string"
+          },
+          "mode" : {
+            "enum" : [ "PER_WEEKDAY", "WEEKLY_TOTAL" ],
+            "type" : "string"
+          },
+          "totalMinutes" : {
+            "description" : "Minutes per week; WEEKLY_TOTAL only",
+            "format" : "int32",
+            "maximum" : 10080,
+            "minimum" : 0,
+            "type" : [ "integer", "null" ]
+          },
+          "weekdayMinutes" : {
+            "additionalProperties" : {
+              "format" : "int32",
+              "type" : "integer"
+            },
+            "description" : "Minutes (0–1440) for each of the seven days MONDAY…SUNDAY; PER_WEEKDAY only",
+            "type" : [ "object", "null" ]
+          }
+        },
+        "required" : [ "effectiveFrom", "mode" ],
+        "type" : "object"
+      },
+      "CapacityAvailabilityRequest" : {
+        "properties" : {
+          "entries" : {
+            "items" : {
+              "$ref" : "#/components/schemas/CapacityAvailabilityEntryRequest"
+            },
+            "maxItems" : 50,
+            "minItems" : 0,
+            "type" : "array"
+          }
+        },
+        "required" : [ "entries" ],
+        "type" : "object"
+      },
+      "CapacityCommitment" : {
+        "properties" : {
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "dayOfWeek" : {
+            "enum" : [ "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY" ],
+            "type" : [ "string", "null" ]
+          },
+          "effectiveFrom" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "effectiveTo" : {
+            "format" : "date",
+            "type" : [ "string", "null" ]
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "minutes" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "notes" : {
+            "type" : [ "string", "null" ]
+          },
+          "recurrence" : {
+            "enum" : [ "WEEKLY", "ONE_TIME" ],
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "updatedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "version" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "createdAt", "dayOfWeek", "effectiveFrom", "effectiveTo", "id", "minutes", "notes", "recurrence", "title", "updatedAt", "version" ],
+        "type" : "object"
+      },
+      "CapacityCommitmentCreateRequest" : {
+        "properties" : {
+          "dayOfWeek" : {
+            "description" : "WEEKLY only: the weekday it takes place on",
+            "enum" : [ "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY" ],
+            "type" : [ "string", "null" ]
+          },
+          "effectiveFrom" : {
+            "description" : "First day (WEEKLY) or the date (ONE_TIME)",
+            "format" : "date",
+            "type" : "string"
+          },
+          "effectiveTo" : {
+            "description" : "WEEKLY only: last day, open-ended if null",
+            "format" : "date",
+            "type" : [ "string", "null" ]
+          },
+          "minutes" : {
+            "description" : "Minutes per week; at most 1440 with dayOfWeek or for ONE_TIME",
+            "format" : "int32",
+            "maximum" : 10080,
+            "minimum" : 1,
+            "type" : "integer"
+          },
+          "notes" : {
+            "maxLength" : 2000,
+            "minLength" : 0,
+            "type" : [ "string", "null" ]
+          },
+          "recurrence" : {
+            "enum" : [ "WEEKLY", "ONE_TIME" ],
+            "type" : "string"
+          },
+          "title" : {
+            "maxLength" : 200,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "effectiveFrom", "minutes", "recurrence", "title" ],
+        "type" : "object"
+      },
+      "CapacityCommitmentPatch" : {
+        "properties" : {
+          "dayOfWeek" : {
+            "enum" : [ "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY" ],
+            "type" : [ "string", "null" ]
+          },
+          "effectiveFrom" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "effectiveTo" : {
+            "format" : "date",
+            "type" : [ "string", "null" ]
+          },
+          "minutes" : {
+            "format" : "int32",
+            "maximum" : 10080,
+            "minimum" : 1,
+            "type" : "integer"
+          },
+          "notes" : {
+            "maxLength" : 2000,
+            "minLength" : 0,
+            "type" : [ "string", "null" ]
+          },
+          "recurrence" : {
+            "enum" : [ "WEEKLY", "ONE_TIME" ],
+            "type" : "string"
+          },
+          "title" : {
+            "maxLength" : 200,
+            "minLength" : 1,
+            "pattern" : "(?s).*\\S.*",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "CapacitySummary" : {
+        "properties" : {
+          "availability" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/CapacitySummaryAvailability"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "availableMinutes" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          },
+          "commitments" : {
+            "items" : {
+              "$ref" : "#/components/schemas/CapacitySummaryCommitment"
+            },
+            "type" : "array"
+          },
+          "committedMinutes" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "conflicts" : {
+            "items" : {
+              "$ref" : "#/components/schemas/CapacitySummaryConflict"
+            },
+            "type" : "array"
+          },
+          "freeMinutes" : {
+            "description" : "availableMinutes − committedMinutes; may be negative",
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          },
+          "plannedMinutes" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "plans" : {
+            "items" : {
+              "$ref" : "#/components/schemas/CapacitySummaryPlan"
+            },
+            "type" : "array"
+          },
+          "unplannedEstimates" : {
+            "items" : {
+              "$ref" : "#/components/schemas/CapacitySummaryUnplannedEstimate"
+            },
+            "type" : "array"
+          },
+          "weekEnd" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "weekStart" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        },
+        "required" : [ "availability", "availableMinutes", "commitments", "committedMinutes", "conflicts", "freeMinutes", "plannedMinutes", "plans", "unplannedEstimates", "weekEnd", "weekStart" ],
+        "type" : "object"
+      },
+      "CapacitySummaryAvailability" : {
+        "properties" : {
+          "effectiveFrom" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "mode" : {
+            "enum" : [ "PER_WEEKDAY", "WEEKLY_TOTAL" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "effectiveFrom", "mode" ],
+        "type" : "object"
+      },
+      "CapacitySummaryCommitment" : {
+        "properties" : {
+          "commitmentId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "minutes" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "commitmentId", "minutes", "title" ],
+        "type" : "object"
+      },
+      "CapacitySummaryConflict" : {
+        "properties" : {
+          "message" : {
+            "type" : "string"
+          },
+          "minutes" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "type" : {
+            "enum" : [ "NO_AVAILABILITY", "COMMITMENTS_EXCEED_AVAILABILITY", "OVER_CAPACITY" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "message", "minutes", "type" ],
+        "type" : "object"
+      },
+      "CapacitySummaryPlan" : {
+        "properties" : {
+          "goalId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "goalTitle" : {
+            "type" : "string"
+          },
+          "minutesPerWeek" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "nodeId" : {
+            "format" : "uuid",
+            "type" : [ "string", "null" ]
+          },
+          "nodeTitle" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "goalId", "goalTitle", "minutesPerWeek", "nodeId", "nodeTitle" ],
+        "type" : "object"
+      },
+      "CapacitySummaryUnplannedEstimate" : {
+        "properties" : {
+          "expectedWeeklyEffortMinutes" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "goalId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "goalTitle" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "expectedWeeklyEffortMinutes", "goalId", "goalTitle" ],
+        "type" : "object"
+      },
+      "CapacityTimePlan" : {
+        "properties" : {
+          "entries" : {
+            "items" : {
+              "$ref" : "#/components/schemas/CapacityTimePlanEntry"
+            },
+            "type" : "array"
+          },
+          "goalId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "version" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "entries", "goalId", "version" ],
+        "type" : "object"
+      },
+      "CapacityTimePlanEntry" : {
+        "properties" : {
+          "minutesPerWeek" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "nodeId" : {
+            "format" : "uuid",
+            "type" : [ "string", "null" ]
+          },
+          "notes" : {
+            "type" : [ "string", "null" ]
+          },
+          "periodFrom" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "periodTo" : {
+            "format" : "date",
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "minutesPerWeek", "nodeId", "notes", "periodFrom", "periodTo" ],
+        "type" : "object"
+      },
+      "CapacityTimePlanEntryRequest" : {
+        "properties" : {
+          "minutesPerWeek" : {
+            "format" : "int32",
+            "maximum" : 10080,
+            "minimum" : 1,
+            "type" : "integer"
+          },
+          "nodeId" : {
+            "description" : "A node of the goal; null plans the goal as a whole",
+            "format" : "uuid",
+            "type" : [ "string", "null" ]
+          },
+          "notes" : {
+            "maxLength" : 2000,
+            "minLength" : 0,
+            "type" : [ "string", "null" ]
+          },
+          "periodFrom" : {
+            "example" : "2026-11-02",
+            "format" : "date",
+            "type" : "string"
+          },
+          "periodTo" : {
+            "description" : "Last day; open-ended if null",
+            "format" : "date",
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "minutesPerWeek", "periodFrom" ],
+        "type" : "object"
+      },
+      "CapacityTimePlanRequest" : {
+        "properties" : {
+          "entries" : {
+            "items" : {
+              "$ref" : "#/components/schemas/CapacityTimePlanEntryRequest"
+            },
+            "maxItems" : 100,
+            "minItems" : 0,
+            "type" : "array"
+          }
+        },
+        "required" : [ "entries" ],
+        "type" : "object"
+      },
+      "ConnectionImpact" : {
+        "properties" : {
+          "category" : {
+            "enum" : [ "INCOME", "EXPENSE", "SAVINGS", "ASSET", "LIABILITY", "DEBT_SERVICE", "ONE_TIME_COST" ],
+            "type" : "string"
+          },
+          "effectiveFrom" : {
+            "$ref" : "#/components/schemas/PlannedDate"
+          },
+          "effectiveTo" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/PlannedDate"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "frequency" : {
+            "enum" : [ "ONE_TIME", "WEEKLY", "MONTHLY", "QUARTERLY", "YEARLY", "CUSTOM" ],
+            "type" : "string"
+          },
+          "goalId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "impactId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "money" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "notes" : {
+            "description" : "The owner's notes and assumptions",
+            "type" : [ "string", "null" ]
+          },
+          "state" : {
+            "enum" : [ "PLANNED", "SCENARIO", "COMMITTED", "REALIZED" ],
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "category", "effectiveFrom", "effectiveTo", "frequency", "goalId", "impactId", "money", "notes", "state", "title" ],
+        "type" : "object"
+      },
+      "CurrencyProjection" : {
+        "properties" : {
+          "currency" : {
+            "example" : "EUR",
+            "type" : "string"
+          },
+          "months" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ProjectionMonth"
+            },
+            "type" : "array"
+          },
+          "totals" : {
+            "$ref" : "#/components/schemas/ProjectionFigures"
+          }
+        },
+        "required" : [ "currency", "months", "totals" ],
+        "type" : "object"
+      },
       "Dashboard" : {
         "properties" : {
           "activeGoals" : {
@@ -61,8 +597,12 @@
             "type" : "array"
           },
           "moneySnapshot" : {
-            "description" : "null until Phase 6",
-            "type" : "null"
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/MoneySnapshot"
+            }, {
+              "type" : "null"
+            } ],
+            "description" : "The current month; null without baseline items or impacts in it"
           },
           "recentAchievements" : {
             "items" : {
@@ -74,8 +614,12 @@
             "$ref" : "#/components/schemas/DashboardSummary"
           },
           "timeCapacity" : {
-            "description" : "null until Phase 6",
-            "type" : "null"
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/DashboardTimeCapacity"
+            }, {
+              "type" : "null"
+            } ],
+            "description" : "The current week (Monday to Sunday); null without availability, commitments or plans"
           },
           "today" : {
             "format" : "date",
@@ -250,6 +794,49 @@
         "required" : [ "achievedWaypoints", "activeGoals" ],
         "type" : "object"
       },
+      "DashboardTimeCapacity" : {
+        "properties" : {
+          "availableMinutes" : {
+            "description" : "null without availability in effect",
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          },
+          "committedMinutes" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "conflicts" : {
+            "items" : {
+              "$ref" : "#/components/schemas/CapacitySummaryConflict"
+            },
+            "type" : "array"
+          },
+          "freeMinutes" : {
+            "description" : "availableMinutes − committedMinutes; may be negative",
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          },
+          "plannedMinutes" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "unplannedEstimateMinutes" : {
+            "description" : "Expected weekly effort of active goals without a plan entry",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "weekEnd" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "weekStart" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        },
+        "required" : [ "availableMinutes", "committedMinutes", "conflicts", "freeMinutes", "plannedMinutes", "unplannedEstimateMinutes", "weekEnd", "weekStart" ],
+        "type" : "object"
+      },
       "DependencyRequest" : {
         "properties" : {
           "dependentNodeId" : {
@@ -275,6 +862,149 @@
           }
         },
         "required" : [ "nodeId", "title" ],
+        "type" : "object"
+      },
+      "Expense" : {
+        "properties" : {
+          "category" : {
+            "enum" : [ "RENT", "GROCERIES", "HOUSEHOLD", "INTERNET", "ELECTRICITY", "INSURANCE", "GYM", "CLOTHES", "HOBBIES", "STREAMING", "ONLINE_COURSES", "EDUCATION", "PUBLIC_TRANSPORT", "DEBT_SERVICE", "OTHER" ],
+            "type" : "string"
+          },
+          "effectiveFrom" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "effectiveTo" : {
+            "format" : "date",
+            "type" : [ "string", "null" ]
+          },
+          "frequency" : {
+            "enum" : [ "ONE_TIME", "WEEKLY", "MONTHLY", "QUARTERLY", "YEARLY" ],
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "money" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "name" : {
+            "type" : [ "string", "null" ]
+          },
+          "notes" : {
+            "type" : [ "string", "null" ]
+          },
+          "originImpactId" : {
+            "format" : "uuid",
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "category", "effectiveFrom", "frequency", "id", "money" ],
+        "type" : "object"
+      },
+      "ExpenseInput" : {
+        "properties" : {
+          "category" : {
+            "enum" : [ "RENT", "GROCERIES", "HOUSEHOLD", "INTERNET", "ELECTRICITY", "INSURANCE", "GYM", "CLOTHES", "HOBBIES", "STREAMING", "ONLINE_COURSES", "EDUCATION", "PUBLIC_TRANSPORT", "DEBT_SERVICE", "OTHER" ],
+            "type" : "string"
+          },
+          "effectiveFrom" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "effectiveTo" : {
+            "format" : "date",
+            "type" : [ "string", "null" ]
+          },
+          "frequency" : {
+            "enum" : [ "ONE_TIME", "WEEKLY", "MONTHLY", "QUARTERLY", "YEARLY" ],
+            "type" : "string"
+          },
+          "id" : {
+            "description" : "Omit to add a new item",
+            "format" : "uuid",
+            "type" : [ "string", "null" ]
+          },
+          "money" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "name" : {
+            "example" : "Liability insurance",
+            "maxLength" : 200,
+            "minLength" : 0,
+            "pattern" : "(?s).*\\S.*",
+            "type" : [ "string", "null" ]
+          },
+          "notes" : {
+            "maxLength" : 2000,
+            "minLength" : 0,
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "category", "effectiveFrom", "frequency", "money" ],
+        "type" : "object"
+      },
+      "FinancialBaseline" : {
+        "properties" : {
+          "expenses" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Expense"
+            },
+            "type" : "array"
+          },
+          "incomeSources" : {
+            "items" : {
+              "$ref" : "#/components/schemas/IncomeSource"
+            },
+            "type" : "array"
+          },
+          "savingPositions" : {
+            "items" : {
+              "$ref" : "#/components/schemas/SavingPosition"
+            },
+            "type" : "array"
+          },
+          "updatedAt" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "version" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "expenses", "incomeSources", "savingPositions", "version" ],
+        "type" : "object"
+      },
+      "FinancialBaselineRequest" : {
+        "properties" : {
+          "expenses" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ExpenseInput"
+            },
+            "maxItems" : 100,
+            "minItems" : 0,
+            "type" : "array"
+          },
+          "incomeSources" : {
+            "items" : {
+              "$ref" : "#/components/schemas/IncomeSourceInput"
+            },
+            "maxItems" : 100,
+            "minItems" : 0,
+            "type" : "array"
+          },
+          "savingPositions" : {
+            "items" : {
+              "$ref" : "#/components/schemas/SavingPositionInput"
+            },
+            "maxItems" : 100,
+            "minItems" : 0,
+            "type" : "array"
+          }
+        },
+        "required" : [ "expenses", "incomeSources", "savingPositions" ],
         "type" : "object"
       },
       "Goal" : {
@@ -430,13 +1160,17 @@
             "type" : "string"
           },
           "id" : {
-            "description" : "Opaque and stable; an association is identified by its goal and Life Dimension",
+            "description" : "Opaque and stable; an association is identified by its goal and Life Dimension, a possible impact by its goal and impact",
             "example" : "6f1d2c8e-4b7a-4f0e-9a51-2d3c4b5a6e7f:CAREER",
             "type" : "string"
           },
           "impact" : {
-            "description" : "Details of a possible impact; null until Phase 6",
-            "type" : "null"
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/ConnectionImpact"
+            }, {
+              "type" : "null"
+            } ],
+            "description" : "The financial impact of a POSSIBLE_IMPACT; null for associations"
           },
           "kind" : {
             "enum" : [ "ASSOCIATION", "POSSIBLE_IMPACT" ],
@@ -447,7 +1181,7 @@
             "type" : "boolean"
           },
           "verified" : {
-            "description" : "Confirmed by the owner; associations are always confirmed",
+            "description" : "Confirmed by the owner; associations are always confirmed, possible impacts once COMMITTED or REALIZED",
             "type" : "boolean"
           },
           "weight" : {
@@ -559,6 +1293,228 @@
           }
         },
         "required" : [ "createdAt", "dependentNodeId", "goalId", "id", "prerequisiteNodeId" ],
+        "type" : "object"
+      },
+      "GoalImpact" : {
+        "properties" : {
+          "accountCategory" : {
+            "type" : [ "string", "null" ]
+          },
+          "baselineItem" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/BaselineItemRef"
+            }, {
+              "type" : "null"
+            } ],
+            "description" : "The actual baseline item a realised impact created or linked"
+          },
+          "category" : {
+            "enum" : [ "INCOME", "EXPENSE", "SAVINGS", "ASSET", "LIABILITY", "DEBT_SERVICE", "ONE_TIME_COST" ],
+            "type" : "string"
+          },
+          "confidence" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/MoneyRange"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "effectiveFrom" : {
+            "$ref" : "#/components/schemas/PlannedDate"
+          },
+          "effectiveTo" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/PlannedDate"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "frequency" : {
+            "enum" : [ "ONE_TIME", "WEEKLY", "MONTHLY", "QUARTERLY", "YEARLY", "CUSTOM" ],
+            "type" : "string"
+          },
+          "goalId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "money" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "nodeId" : {
+            "format" : "uuid",
+            "type" : [ "string", "null" ]
+          },
+          "notes" : {
+            "type" : [ "string", "null" ]
+          },
+          "realizedAt" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "schedule" : {
+            "description" : "Empty unless frequency is CUSTOM",
+            "items" : {
+              "$ref" : "#/components/schemas/ScheduleItem"
+            },
+            "type" : "array"
+          },
+          "state" : {
+            "enum" : [ "PLANNED", "SCENARIO", "COMMITTED", "REALIZED" ],
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "updatedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "version" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "category", "createdAt", "effectiveFrom", "frequency", "goalId", "id", "money", "schedule", "state", "title", "updatedAt", "version" ],
+        "type" : "object"
+      },
+      "GoalImpactCreateRequest" : {
+        "properties" : {
+          "accountCategory" : {
+            "description" : "The baseline category a realised impact uses: an IncomeKind for INCOME, an ExpenseCategory for EXPENSE and DEBT_SERVICE, a SavingCategory for SAVINGS and ASSET; null otherwise (OTHER when omitted)",
+            "maxLength" : 40,
+            "minLength" : 0,
+            "type" : [ "string", "null" ]
+          },
+          "category" : {
+            "enum" : [ "INCOME", "EXPENSE", "SAVINGS", "ASSET", "LIABILITY", "DEBT_SERVICE", "ONE_TIME_COST" ],
+            "type" : "string"
+          },
+          "confidence" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/MoneyRange"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "effectiveFrom" : {
+            "$ref" : "#/components/schemas/PlannedDate"
+          },
+          "effectiveTo" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/PlannedDate"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "frequency" : {
+            "enum" : [ "ONE_TIME", "WEEKLY", "MONTHLY", "QUARTERLY", "YEARLY", "CUSTOM" ],
+            "type" : "string"
+          },
+          "goalId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "money" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "nodeId" : {
+            "description" : "A node of the goal",
+            "format" : "uuid",
+            "type" : [ "string", "null" ]
+          },
+          "notes" : {
+            "maxLength" : 2000,
+            "minLength" : 0,
+            "type" : [ "string", "null" ]
+          },
+          "schedule" : {
+            "description" : "CUSTOM only: 1 to 120 items summing to money",
+            "items" : {
+              "$ref" : "#/components/schemas/ScheduleItem"
+            },
+            "maxItems" : 120,
+            "minItems" : 0,
+            "type" : [ "array", "null" ]
+          },
+          "state" : {
+            "description" : "Default PLANNED",
+            "enum" : [ "PLANNED", "SCENARIO", "COMMITTED" ],
+            "type" : [ "string", "null" ]
+          },
+          "title" : {
+            "example" : "Tuition",
+            "maxLength" : 200,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "category", "effectiveFrom", "frequency", "goalId", "money", "title" ],
+        "type" : "object"
+      },
+      "GoalImpactPatch" : {
+        "properties" : {
+          "accountCategory" : {
+            "description" : "The baseline category a realised impact uses: an IncomeKind for INCOME, an ExpenseCategory for EXPENSE and DEBT_SERVICE, a SavingCategory for SAVINGS and ASSET; null otherwise (OTHER when omitted)",
+            "maxLength" : 40,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "category" : {
+            "enum" : [ "INCOME", "EXPENSE", "SAVINGS", "ASSET", "LIABILITY", "DEBT_SERVICE", "ONE_TIME_COST" ],
+            "type" : "string"
+          },
+          "confidence" : {
+            "$ref" : "#/components/schemas/MoneyRange"
+          },
+          "effectiveFrom" : {
+            "$ref" : "#/components/schemas/PlannedDate"
+          },
+          "effectiveTo" : {
+            "$ref" : "#/components/schemas/PlannedDate"
+          },
+          "frequency" : {
+            "enum" : [ "ONE_TIME", "WEEKLY", "MONTHLY", "QUARTERLY", "YEARLY", "CUSTOM" ],
+            "type" : "string"
+          },
+          "money" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "nodeId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "notes" : {
+            "maxLength" : 2000,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "schedule" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ScheduleItem"
+            },
+            "maxItems" : 120,
+            "minItems" : 0,
+            "type" : "array"
+          },
+          "state" : {
+            "enum" : [ "PLANNED", "SCENARIO", "COMMITTED" ],
+            "type" : "string"
+          },
+          "title" : {
+            "maxLength" : 200,
+            "minLength" : 0,
+            "pattern" : "(?s).*\\S.*",
+            "type" : "string"
+          }
+        },
         "type" : "object"
       },
       "GoalLink" : {
@@ -1034,6 +1990,94 @@
         },
         "type" : "object"
       },
+      "IncomeSource" : {
+        "properties" : {
+          "basis" : {
+            "enum" : [ "GROSS", "NET", "UNKNOWN" ],
+            "type" : "string"
+          },
+          "effectiveFrom" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "effectiveTo" : {
+            "format" : "date",
+            "type" : [ "string", "null" ]
+          },
+          "frequency" : {
+            "enum" : [ "ONE_TIME", "WEEKLY", "MONTHLY", "QUARTERLY", "YEARLY" ],
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "kind" : {
+            "enum" : [ "EMPLOYMENT", "FREELANCE", "RENTAL", "OTHER" ],
+            "type" : "string"
+          },
+          "money" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "notes" : {
+            "type" : [ "string", "null" ]
+          },
+          "originImpactId" : {
+            "format" : "uuid",
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "basis", "effectiveFrom", "frequency", "id", "kind", "money", "name" ],
+        "type" : "object"
+      },
+      "IncomeSourceInput" : {
+        "properties" : {
+          "basis" : {
+            "enum" : [ "GROSS", "NET", "UNKNOWN" ],
+            "type" : "string"
+          },
+          "effectiveFrom" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "effectiveTo" : {
+            "format" : "date",
+            "type" : [ "string", "null" ]
+          },
+          "frequency" : {
+            "enum" : [ "ONE_TIME", "WEEKLY", "MONTHLY", "QUARTERLY", "YEARLY" ],
+            "type" : "string"
+          },
+          "id" : {
+            "description" : "Omit to add a new item",
+            "format" : "uuid",
+            "type" : [ "string", "null" ]
+          },
+          "kind" : {
+            "enum" : [ "EMPLOYMENT", "FREELANCE", "RENTAL", "OTHER" ],
+            "type" : "string"
+          },
+          "money" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "name" : {
+            "example" : "Salary",
+            "maxLength" : 200,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "notes" : {
+            "maxLength" : 2000,
+            "minLength" : 0,
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "basis", "effectiveFrom", "frequency", "kind", "money", "name" ],
+        "type" : "object"
+      },
       "JsonNode" : { },
       "KeyDate" : {
         "properties" : {
@@ -1119,6 +2163,109 @@
           }
         },
         "required" : [ "prerequisiteNodeId", "status", "title" ],
+        "type" : "object"
+      },
+      "Money" : {
+        "description" : "An amount in one ISO 4217 currency. Entered amounts are never negative; the direction comes from the category. Calculated results (e.g. net cash flow) can be negative.",
+        "properties" : {
+          "amount" : {
+            "description" : "Decimal in plain notation, sent as a JSON string",
+            "example" : "1250.00",
+            "pattern" : "^-?\\d{1,13}(\\.\\d{1,4})?$",
+            "type" : "string"
+          },
+          "currency" : {
+            "example" : "EUR",
+            "pattern" : "^[A-Z]{3}$",
+            "type" : "string"
+          }
+        },
+        "required" : [ "amount", "currency" ],
+        "type" : "object"
+      },
+      "MoneyRange" : {
+        "properties" : {
+          "high" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "low" : {
+            "$ref" : "#/components/schemas/Money"
+          }
+        },
+        "required" : [ "high", "low" ],
+        "type" : "object"
+      },
+      "MoneySnapshot" : {
+        "properties" : {
+          "baselineVersion" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "currencies" : {
+            "items" : {
+              "$ref" : "#/components/schemas/MoneySnapshotCurrency"
+            },
+            "type" : "array"
+          },
+          "month" : {
+            "example" : "2027-01",
+            "type" : "string"
+          }
+        },
+        "required" : [ "baselineVersion", "currencies", "month" ],
+        "type" : "object"
+      },
+      "MoneySnapshotCurrency" : {
+        "properties" : {
+          "currency" : {
+            "example" : "EUR",
+            "type" : "string"
+          },
+          "expenses" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "goalCosts" : {
+            "$ref" : "#/components/schemas/Money",
+            "description" : "Committed impacts"
+          },
+          "goalIncome" : {
+            "$ref" : "#/components/schemas/Money",
+            "description" : "Committed impacts"
+          },
+          "income" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "net" : {
+            "$ref" : "#/components/schemas/Money",
+            "description" : "income − expenses − goalCosts + goalIncome"
+          },
+          "netAfterSavings" : {
+            "$ref" : "#/components/schemas/Money",
+            "description" : "net − savings"
+          },
+          "planned" : {
+            "$ref" : "#/components/schemas/MoneySnapshotPlanned"
+          },
+          "savings" : {
+            "$ref" : "#/components/schemas/Money"
+          }
+        },
+        "required" : [ "currency", "expenses", "goalCosts", "goalIncome", "income", "net", "netAfterSavings", "planned", "savings" ],
+        "type" : "object"
+      },
+      "MoneySnapshotPlanned" : {
+        "properties" : {
+          "goalCosts" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "goalIncome" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "savings" : {
+            "$ref" : "#/components/schemas/Money"
+          }
+        },
+        "required" : [ "goalCosts", "goalIncome", "savings" ],
         "type" : "object"
       },
       "NodeAvailability" : {
@@ -1461,11 +2608,41 @@
         "required" : [ "number", "size", "totalElements", "totalPages" ],
         "type" : "object"
       },
+      "PageResponseCapacityCommitment" : {
+        "properties" : {
+          "content" : {
+            "items" : {
+              "$ref" : "#/components/schemas/CapacityCommitment"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "$ref" : "#/components/schemas/PageMetadata"
+          }
+        },
+        "required" : [ "content", "page" ],
+        "type" : "object"
+      },
       "PageResponseGoalChange" : {
         "properties" : {
           "content" : {
             "items" : {
               "$ref" : "#/components/schemas/GoalChange"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "$ref" : "#/components/schemas/PageMetadata"
+          }
+        },
+        "required" : [ "content", "page" ],
+        "type" : "object"
+      },
+      "PageResponseGoalImpact" : {
+        "properties" : {
+          "content" : {
+            "items" : {
+              "$ref" : "#/components/schemas/GoalImpact"
             },
             "type" : "array"
           },
@@ -1496,6 +2673,36 @@
           "content" : {
             "items" : {
               "$ref" : "#/components/schemas/GoalSummary"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "$ref" : "#/components/schemas/PageMetadata"
+          }
+        },
+        "required" : [ "content", "page" ],
+        "type" : "object"
+      },
+      "PageResponseProjectionSnapshot" : {
+        "properties" : {
+          "content" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ProjectionSnapshot"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "$ref" : "#/components/schemas/PageMetadata"
+          }
+        },
+        "required" : [ "content", "page" ],
+        "type" : "object"
+      },
+      "PageResponseScenario" : {
+        "properties" : {
+          "content" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Scenario"
             },
             "type" : "array"
           },
@@ -1723,6 +2930,283 @@
         "required" : [ "goalId", "nodes", "policy", "progress" ],
         "type" : "object"
       },
+      "Projection" : {
+        "properties" : {
+          "assumptions" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "baselineVersion" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "calculationVersion" : {
+            "example" : "1",
+            "type" : "string"
+          },
+          "currencies" : {
+            "description" : "Sorted by currency; never converted",
+            "items" : {
+              "$ref" : "#/components/schemas/CurrencyProjection"
+            },
+            "type" : "array"
+          },
+          "from" : {
+            "example" : "2027-01",
+            "pattern" : "^\\d{4}-\\d{2}$",
+            "type" : "string"
+          },
+          "inputs" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ProjectionInput"
+            },
+            "type" : "array"
+          },
+          "months" : {
+            "example" : 12,
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "scenario" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/ProjectionScenario"
+            }, {
+              "type" : "null"
+            } ],
+            "description" : "null: baseline and COMMITTED impacts only"
+          }
+        },
+        "required" : [ "assumptions", "baselineVersion", "calculationVersion", "currencies", "from", "inputs", "months" ],
+        "type" : "object"
+      },
+      "ProjectionFigures" : {
+        "properties" : {
+          "expenses" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "goalCosts" : {
+            "$ref" : "#/components/schemas/Money",
+            "description" : "EXPENSE, DEBT_SERVICE and ONE_TIME_COST impacts"
+          },
+          "goalIncome" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "income" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "net" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "netAfterSavings" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "savings" : {
+            "$ref" : "#/components/schemas/Money",
+            "description" : "Baseline contributions and SAVINGS impacts"
+          }
+        },
+        "required" : [ "expenses", "goalCosts", "goalIncome", "income", "net", "netAfterSavings", "savings" ],
+        "type" : "object"
+      },
+      "ProjectionInput" : {
+        "properties" : {
+          "amounts" : {
+            "description" : "Months with an amount",
+            "items" : {
+              "$ref" : "#/components/schemas/ProjectionMonthAmount"
+            },
+            "type" : "array"
+          },
+          "category" : {
+            "description" : "The item's or impact's category or kind",
+            "type" : "string"
+          },
+          "effectiveFrom" : {
+            "format" : "date",
+            "type" : [ "string", "null" ]
+          },
+          "effectiveTo" : {
+            "format" : "date",
+            "type" : [ "string", "null" ]
+          },
+          "excludedReason" : {
+            "enum" : [ "REALIZED", "NOT_COMMITTED", "NOT_IN_SCENARIO", "NOT_CASH_FLOW", "OUTSIDE_PERIOD" ],
+            "type" : [ "string", "null" ]
+          },
+          "frequency" : {
+            "description" : "null for saving balances",
+            "enum" : [ "ONE_TIME", "WEEKLY", "MONTHLY", "QUARTERLY", "YEARLY", "CUSTOM" ],
+            "type" : [ "string", "null" ]
+          },
+          "goalId" : {
+            "description" : "Goal impacts only",
+            "format" : "uuid",
+            "type" : [ "string", "null" ]
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "line" : {
+            "description" : "The line it counts in; null when excluded",
+            "enum" : [ "INCOME", "EXPENSES", "SAVINGS", "GOAL_INCOME", "GOAL_COSTS" ],
+            "type" : [ "string", "null" ]
+          },
+          "money" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "name" : {
+            "description" : "Item name or impact title",
+            "type" : [ "string", "null" ]
+          },
+          "state" : {
+            "description" : "Goal impacts only",
+            "enum" : [ "PLANNED", "SCENARIO", "COMMITTED", "REALIZED" ],
+            "type" : [ "string", "null" ]
+          },
+          "type" : {
+            "enum" : [ "INCOME_SOURCE", "EXPENSE", "SAVING_POSITION", "GOAL_IMPACT" ],
+            "type" : "string"
+          },
+          "version" : {
+            "description" : "Impact version, or the baseline version for baseline items",
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "amounts", "category", "id", "money", "type", "version" ],
+        "type" : "object"
+      },
+      "ProjectionMonth" : {
+        "properties" : {
+          "figures" : {
+            "$ref" : "#/components/schemas/ProjectionFigures"
+          },
+          "month" : {
+            "example" : "2027-01",
+            "pattern" : "^\\d{4}-\\d{2}$",
+            "type" : "string"
+          }
+        },
+        "required" : [ "figures", "month" ],
+        "type" : "object"
+      },
+      "ProjectionMonthAmount" : {
+        "properties" : {
+          "money" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "month" : {
+            "example" : "2027-01",
+            "pattern" : "^\\d{4}-\\d{2}$",
+            "type" : "string"
+          }
+        },
+        "required" : [ "money", "month" ],
+        "type" : "object"
+      },
+      "ProjectionScenario" : {
+        "properties" : {
+          "assumptionNotes" : {
+            "type" : [ "string", "null" ]
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "version" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "id", "name", "version" ],
+        "type" : "object"
+      },
+      "ProjectionSnapshot" : {
+        "properties" : {
+          "calculationVersion" : {
+            "type" : "string"
+          },
+          "from" : {
+            "example" : "2027-01",
+            "type" : "string"
+          },
+          "generatedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "label" : {
+            "type" : [ "string", "null" ]
+          },
+          "months" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "projection" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/Projection"
+            }, {
+              "type" : "null"
+            } ],
+            "description" : "The stored projection (not included in lists)"
+          },
+          "scenarioId" : {
+            "description" : "null without a scenario or after it was deleted",
+            "format" : "uuid",
+            "type" : [ "string", "null" ]
+          },
+          "scenarioName" : {
+            "description" : "The scenario's name when the snapshot was taken",
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "calculationVersion", "from", "generatedAt", "id", "months" ],
+        "type" : "object"
+      },
+      "ProjectionSnapshotRequest" : {
+        "properties" : {
+          "from" : {
+            "description" : "YYYY-MM, default the current month",
+            "example" : "2027-01",
+            "type" : [ "string", "null" ]
+          },
+          "label" : {
+            "example" : "Before the move",
+            "maxLength" : 200,
+            "minLength" : 0,
+            "type" : [ "string", "null" ]
+          },
+          "months" : {
+            "description" : "1 to 120, default 12",
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          },
+          "scenarioId" : {
+            "format" : "uuid",
+            "type" : [ "string", "null" ]
+          }
+        },
+        "type" : "object"
+      },
+      "RealizeImpactRequest" : {
+        "properties" : {
+          "baselineItemId" : {
+            "description" : "An existing, unlinked baseline item of the matching list to link instead of creating one",
+            "format" : "uuid",
+            "type" : [ "string", "null" ]
+          }
+        },
+        "type" : "object"
+      },
       "RecentAchievement" : {
         "properties" : {
           "completedAt" : {
@@ -1854,6 +3338,184 @@
           }
         },
         "required" : [ "description", "earnedAt", "redeemedAt", "status" ],
+        "type" : "object"
+      },
+      "SavingPosition" : {
+        "properties" : {
+          "category" : {
+            "enum" : [ "EMERGENCY_RESERVE", "ETF", "STOCK", "CASH", "OTHER" ],
+            "type" : "string"
+          },
+          "effectiveFrom" : {
+            "format" : "date",
+            "type" : [ "string", "null" ]
+          },
+          "effectiveTo" : {
+            "format" : "date",
+            "type" : [ "string", "null" ]
+          },
+          "frequency" : {
+            "enum" : [ "ONE_TIME", "WEEKLY", "MONTHLY", "QUARTERLY", "YEARLY" ],
+            "type" : [ "string", "null" ]
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "kind" : {
+            "enum" : [ "BALANCE", "CONTRIBUTION" ],
+            "type" : "string"
+          },
+          "money" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "name" : {
+            "type" : [ "string", "null" ]
+          },
+          "notes" : {
+            "type" : [ "string", "null" ]
+          },
+          "originImpactId" : {
+            "format" : "uuid",
+            "type" : [ "string", "null" ]
+          },
+          "valuationDate" : {
+            "format" : "date",
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "category", "id", "kind", "money" ],
+        "type" : "object"
+      },
+      "SavingPositionInput" : {
+        "properties" : {
+          "category" : {
+            "enum" : [ "EMERGENCY_RESERVE", "ETF", "STOCK", "CASH", "OTHER" ],
+            "type" : "string"
+          },
+          "effectiveFrom" : {
+            "description" : "CONTRIBUTION only",
+            "format" : "date",
+            "type" : [ "string", "null" ]
+          },
+          "effectiveTo" : {
+            "description" : "CONTRIBUTION only",
+            "format" : "date",
+            "type" : [ "string", "null" ]
+          },
+          "frequency" : {
+            "description" : "CONTRIBUTION only",
+            "enum" : [ "ONE_TIME", "WEEKLY", "MONTHLY", "QUARTERLY", "YEARLY" ],
+            "type" : [ "string", "null" ]
+          },
+          "id" : {
+            "description" : "Omit to add a new item",
+            "format" : "uuid",
+            "type" : [ "string", "null" ]
+          },
+          "kind" : {
+            "enum" : [ "BALANCE", "CONTRIBUTION" ],
+            "type" : "string"
+          },
+          "money" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "name" : {
+            "example" : "World ETF",
+            "maxLength" : 200,
+            "minLength" : 0,
+            "pattern" : "(?s).*\\S.*",
+            "type" : [ "string", "null" ]
+          },
+          "notes" : {
+            "maxLength" : 2000,
+            "minLength" : 0,
+            "type" : [ "string", "null" ]
+          },
+          "valuationDate" : {
+            "description" : "BALANCE only",
+            "format" : "date",
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "category", "kind", "money" ],
+        "type" : "object"
+      },
+      "Scenario" : {
+        "properties" : {
+          "assumptionNotes" : {
+            "type" : [ "string", "null" ]
+          },
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "impactIds" : {
+            "description" : "Sorted; deleted impacts drop out",
+            "items" : {
+              "format" : "uuid",
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "updatedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "version" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "createdAt", "id", "impactIds", "name", "updatedAt", "version" ],
+        "type" : "object"
+      },
+      "ScenarioRequest" : {
+        "properties" : {
+          "assumptionNotes" : {
+            "maxLength" : 4000,
+            "minLength" : 0,
+            "type" : [ "string", "null" ]
+          },
+          "impactIds" : {
+            "description" : "The selected goal impacts (default none)",
+            "items" : {
+              "format" : "uuid",
+              "type" : "string"
+            },
+            "maxItems" : 200,
+            "minItems" : 0,
+            "type" : [ "array", "null" ]
+          },
+          "name" : {
+            "example" : "Move to Munich",
+            "maxLength" : 200,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "name" ],
+        "type" : "object"
+      },
+      "ScheduleItem" : {
+        "properties" : {
+          "date" : {
+            "example" : "2027-03-01",
+            "format" : "date",
+            "type" : "string"
+          },
+          "money" : {
+            "$ref" : "#/components/schemas/Money"
+          }
+        },
+        "required" : [ "date", "money" ],
         "type" : "object"
       },
       "SecondaryArea" : {
@@ -2000,6 +3662,865 @@
   },
   "openapi" : "3.1.0",
   "paths" : {
+    "/api/v1/capacity/availability" : {
+      "get" : {
+        "operationId" : "getCapacityAvailability",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CapacityAvailability"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Malformed request or validation failed"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Authentication required"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected error (INTERNAL_ERROR, with traceId)"
+          }
+        },
+        "summary" : "The owner's weekly availability entries (version 0 and empty before the first write)",
+        "tags" : [ "Capacity availability" ]
+      },
+      "put" : {
+        "operationId" : "replaceCapacityAvailability",
+        "parameters" : [ {
+          "in" : "header",
+          "name" : "If-Match",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CapacityAvailabilityRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CapacityAvailability"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Malformed request or validation failed"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Authentication required"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflict with the current state"
+          },
+          "412" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Stale If-Match (VERSION_CONFLICT); the current ETag is returned"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Business rule violated"
+          },
+          "428" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Missing If-Match (PRECONDITION_REQUIRED)"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected error (INTERNAL_ERROR, with traceId)"
+          }
+        },
+        "summary" : "Replace all availability entries (If-Match: \"0\" before the first write)",
+        "tags" : [ "Capacity availability" ]
+      }
+    },
+    "/api/v1/capacity/commitments" : {
+      "get" : {
+        "operationId" : "listCapacityCommitments",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "sort",
+          "required" : false,
+          "schema" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseCapacityCommitment"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Malformed request or validation failed"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Authentication required"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected error (INTERNAL_ERROR, with traceId)"
+          }
+        },
+        "summary" : "The owner's time commitments; sort by title, effectiveFrom (default) or createdAt",
+        "tags" : [ "Capacity commitments" ]
+      },
+      "post" : {
+        "operationId" : "createCapacityCommitment",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CapacityCommitmentCreateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CapacityCommitment"
+                }
+              }
+            },
+            "description" : "Created"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Malformed request or validation failed"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Authentication required"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflict with the current state"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Business rule violated"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected error (INTERNAL_ERROR, with traceId)"
+          }
+        },
+        "summary" : "Add a weekly or one-time time commitment",
+        "tags" : [ "Capacity commitments" ]
+      }
+    },
+    "/api/v1/capacity/commitments/{commitmentId}" : {
+      "delete" : {
+        "operationId" : "deleteCapacityCommitment",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "commitmentId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "If-Match",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Malformed request or validation failed"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Authentication required"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Resource not found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflict with the current state"
+          },
+          "412" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Stale If-Match (VERSION_CONFLICT); the current ETag is returned"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Business rule violated"
+          },
+          "428" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Missing If-Match (PRECONDITION_REQUIRED)"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected error (INTERNAL_ERROR, with traceId)"
+          }
+        },
+        "summary" : "Delete a time commitment",
+        "tags" : [ "Capacity commitments" ]
+      },
+      "get" : {
+        "operationId" : "getCapacityCommitment",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "commitmentId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CapacityCommitment"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Malformed request or validation failed"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Authentication required"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Resource not found"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected error (INTERNAL_ERROR, with traceId)"
+          }
+        },
+        "summary" : "A time commitment",
+        "tags" : [ "Capacity commitments" ]
+      },
+      "patch" : {
+        "operationId" : "patchCapacityCommitment",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "commitmentId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "If-Match",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CapacityCommitmentPatch"
+              }
+            },
+            "application/merge-patch+json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CapacityCommitmentPatch"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CapacityCommitment"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Malformed request or validation failed"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Authentication required"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Resource not found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflict with the current state"
+          },
+          "412" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Stale If-Match (VERSION_CONFLICT); the current ETag is returned"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Business rule violated"
+          },
+          "428" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Missing If-Match (PRECONDITION_REQUIRED)"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected error (INTERNAL_ERROR, with traceId)"
+          }
+        },
+        "summary" : "Edit a time commitment (merge patch)",
+        "tags" : [ "Capacity commitments" ]
+      }
+    },
+    "/api/v1/capacity/plans/{goalId}" : {
+      "get" : {
+        "operationId" : "getCapacityPlan",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "goalId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CapacityTimePlan"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Malformed request or validation failed"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Authentication required"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Resource not found"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected error (INTERNAL_ERROR, with traceId)"
+          }
+        },
+        "summary" : "The goal's time plan (version 0 and empty before the first write)",
+        "tags" : [ "Capacity plans" ]
+      },
+      "put" : {
+        "operationId" : "replaceCapacityPlan",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "goalId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "If-Match",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CapacityTimePlanRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CapacityTimePlan"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Malformed request or validation failed"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Authentication required"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Resource not found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflict with the current state"
+          },
+          "412" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Stale If-Match (VERSION_CONFLICT); the current ETag is returned"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Business rule violated"
+          },
+          "428" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Missing If-Match (PRECONDITION_REQUIRED)"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected error (INTERNAL_ERROR, with traceId)"
+          }
+        },
+        "summary" : "Replace all entries of the goal's time plan",
+        "tags" : [ "Capacity plans" ]
+      }
+    },
+    "/api/v1/capacity/summary" : {
+      "get" : {
+        "operationId" : "getCapacitySummary",
+        "parameters" : [ {
+          "description" : "First day of the week (the client's week start); default the Monday of the current ISO week (UTC)",
+          "in" : "query",
+          "name" : "weekOf",
+          "required" : false,
+          "schema" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CapacitySummary"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Malformed request or validation failed"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Authentication required"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected error (INTERNAL_ERROR, with traceId)"
+          }
+        },
+        "summary" : "Available, committed, free and planned time of a week, with conflicts",
+        "tags" : [ "Capacity summary" ]
+      }
+    },
     "/api/v1/connections" : {
       "get" : {
         "operationId" : "getConnections",
@@ -2110,6 +4631,1615 @@
         },
         "summary" : "The dashboard view model, computed per request",
         "tags" : [ "Dashboard" ]
+      }
+    },
+    "/api/v1/finance/baseline" : {
+      "get" : {
+        "operationId" : "getFinancialBaseline",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FinancialBaseline"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Malformed request or validation failed"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Authentication required"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected error (INTERNAL_ERROR, with traceId)"
+          }
+        },
+        "summary" : "The actual income, expenses and saving positions",
+        "tags" : [ "Finance" ]
+      },
+      "put" : {
+        "description" : "Requires If-Match with the baseline ETag (\"0\" before the first write).",
+        "operationId" : "replaceFinancialBaseline",
+        "parameters" : [ {
+          "in" : "header",
+          "name" : "If-Match",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FinancialBaselineRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FinancialBaseline"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Malformed request or validation failed"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Authentication required"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflict with the current state"
+          },
+          "412" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Stale If-Match (VERSION_CONFLICT); the current ETag is returned"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Business rule violated"
+          },
+          "428" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Missing If-Match (PRECONDITION_REQUIRED)"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected error (INTERNAL_ERROR, with traceId)"
+          }
+        },
+        "summary" : "Replace the actual baseline; items with an id are updated, items left out are removed",
+        "tags" : [ "Finance" ]
+      }
+    },
+    "/api/v1/finance/goal-impacts" : {
+      "get" : {
+        "operationId" : "listGoalImpacts",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "goalId",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "state",
+          "required" : false,
+          "schema" : {
+            "items" : {
+              "enum" : [ "PLANNED", "SCENARIO", "COMMITTED", "REALIZED" ],
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        }, {
+          "in" : "query",
+          "name" : "category",
+          "required" : false,
+          "schema" : {
+            "items" : {
+              "enum" : [ "INCOME", "EXPENSE", "SAVINGS", "ASSET", "LIABILITY", "DEBT_SERVICE", "ONE_TIME_COST" ],
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        }, {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "sort",
+          "required" : false,
+          "schema" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseGoalImpact"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Malformed request or validation failed"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Authentication required"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected error (INTERNAL_ERROR, with traceId)"
+          }
+        },
+        "summary" : "The owner's goal impacts",
+        "tags" : [ "Finance" ]
+      },
+      "post" : {
+        "description" : "Requires an Idempotency-Key. Never changes the actual baseline.",
+        "operationId" : "createGoalImpact",
+        "parameters" : [ {
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/GoalImpactCreateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GoalImpact"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Malformed request or validation failed"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Authentication required"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflict with the current state"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Business rule violated"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected error (INTERNAL_ERROR, with traceId)"
+          }
+        },
+        "summary" : "Add a planned financial impact to a goal",
+        "tags" : [ "Finance" ]
+      }
+    },
+    "/api/v1/finance/goal-impacts/{impactId}" : {
+      "delete" : {
+        "operationId" : "deleteGoalImpact",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "impactId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "If-Match",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Malformed request or validation failed"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Authentication required"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Resource not found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflict with the current state"
+          },
+          "412" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Stale If-Match (VERSION_CONFLICT); the current ETag is returned"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Business rule violated"
+          },
+          "428" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Missing If-Match (PRECONDITION_REQUIRED)"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected error (INTERNAL_ERROR, with traceId)"
+          }
+        },
+        "summary" : "Remove an impact; a realised impact's baseline item stays (only the link is cleared)",
+        "tags" : [ "Finance" ]
+      },
+      "get" : {
+        "operationId" : "getGoalImpact",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "impactId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GoalImpact"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Malformed request or validation failed"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Authentication required"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Resource not found"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected error (INTERNAL_ERROR, with traceId)"
+          }
+        },
+        "summary" : "A goal impact",
+        "tags" : [ "Finance" ]
+      },
+      "patch" : {
+        "operationId" : "patchGoalImpact",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "impactId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "If-Match",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/GoalImpactPatch"
+              }
+            },
+            "application/merge-patch+json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/GoalImpactPatch"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GoalImpact"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Malformed request or validation failed"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Authentication required"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Resource not found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflict with the current state"
+          },
+          "412" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Stale If-Match (VERSION_CONFLICT); the current ETag is returned"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Business rule violated"
+          },
+          "428" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Missing If-Match (PRECONDITION_REQUIRED)"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected error (INTERNAL_ERROR, with traceId)"
+          }
+        },
+        "summary" : "Partial update (merge patch) of a non-realised impact",
+        "tags" : [ "Finance" ]
+      }
+    },
+    "/api/v1/finance/goal-impacts/{impactId}/realize" : {
+      "post" : {
+        "description" : "Requires an Idempotency-Key and If-Match. Creates the matching baseline item (or links baselineItemId) with originImpactId, so the impact is never counted twice; one-time costs and liabilities have none. Changes the baseline's version.",
+        "operationId" : "realizeGoalImpact",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "impactId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "If-Match",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RealizeImpactRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GoalImpact"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Malformed request or validation failed"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Authentication required"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Resource not found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflict with the current state"
+          },
+          "412" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Stale If-Match (VERSION_CONFLICT); the current ETag is returned"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Business rule violated"
+          },
+          "428" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Missing If-Match (PRECONDITION_REQUIRED)"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected error (INTERNAL_ERROR, with traceId)"
+          }
+        },
+        "summary" : "Realise an impact into the actual baseline",
+        "tags" : [ "Finance" ]
+      }
+    },
+    "/api/v1/finance/projection-snapshots" : {
+      "get" : {
+        "operationId" : "listProjectionSnapshots",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "scenarioId",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseProjectionSnapshot"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Malformed request or validation failed"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Authentication required"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected error (INTERNAL_ERROR, with traceId)"
+          }
+        },
+        "summary" : "Stored projections, newest first (without results)",
+        "tags" : [ "Finance" ]
+      },
+      "post" : {
+        "description" : "The latest 12 snapshots per scenario (or without one) are kept; older ones are removed.",
+        "operationId" : "createProjectionSnapshot",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ProjectionSnapshotRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProjectionSnapshot"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Malformed request or validation failed"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Authentication required"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflict with the current state"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Business rule violated"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected error (INTERNAL_ERROR, with traceId)"
+          }
+        },
+        "summary" : "Calculate a projection and store it with its inputs and calculation version",
+        "tags" : [ "Finance" ]
+      }
+    },
+    "/api/v1/finance/projection-snapshots/{snapshotId}" : {
+      "delete" : {
+        "operationId" : "deleteProjectionSnapshot",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "snapshotId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Malformed request or validation failed"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Authentication required"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Resource not found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflict with the current state"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Business rule violated"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected error (INTERNAL_ERROR, with traceId)"
+          }
+        },
+        "summary" : "Delete a stored projection",
+        "tags" : [ "Finance" ]
+      },
+      "get" : {
+        "operationId" : "getProjectionSnapshot",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "snapshotId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProjectionSnapshot"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Malformed request or validation failed"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Authentication required"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Resource not found"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected error (INTERNAL_ERROR, with traceId)"
+          }
+        },
+        "summary" : "A stored projection with its inputs",
+        "tags" : [ "Finance" ]
+      }
+    },
+    "/api/v1/finance/projections" : {
+      "get" : {
+        "description" : "Baseline plus COMMITTED impacts, plus the scenario's selected impacts when scenarioId is given. Lists every input with its monthly amounts or exclusion reason, and the assumptions.",
+        "operationId" : "getProjection",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "scenarioId",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "description" : "First month, YYYY-MM (default: the current month)",
+          "example" : "2027-01",
+          "in" : "query",
+          "name" : "from",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "1 to 120, default 12",
+          "in" : "query",
+          "name" : "months",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Projection"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Malformed request or validation failed"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Authentication required"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected error (INTERNAL_ERROR, with traceId)"
+          }
+        },
+        "summary" : "Deterministic monthly cash-flow projection per currency",
+        "tags" : [ "Finance" ]
+      }
+    },
+    "/api/v1/finance/scenarios" : {
+      "get" : {
+        "operationId" : "listScenarios",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "sort",
+          "required" : false,
+          "schema" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseScenario"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Malformed request or validation failed"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Authentication required"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected error (INTERNAL_ERROR, with traceId)"
+          }
+        },
+        "summary" : "The owner's projection scenarios (default sort: name)",
+        "tags" : [ "Finance" ]
+      },
+      "post" : {
+        "operationId" : "createScenario",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ScenarioRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Scenario"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Malformed request or validation failed"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Authentication required"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflict with the current state"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Business rule violated"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected error (INTERNAL_ERROR, with traceId)"
+          }
+        },
+        "summary" : "Create a named selection of goal impacts",
+        "tags" : [ "Finance" ]
+      }
+    },
+    "/api/v1/finance/scenarios/{scenarioId}" : {
+      "delete" : {
+        "operationId" : "deleteScenario",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "scenarioId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "If-Match",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Malformed request or validation failed"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Authentication required"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Resource not found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflict with the current state"
+          },
+          "412" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Stale If-Match (VERSION_CONFLICT); the current ETag is returned"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Business rule violated"
+          },
+          "428" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Missing If-Match (PRECONDITION_REQUIRED)"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected error (INTERNAL_ERROR, with traceId)"
+          }
+        },
+        "summary" : "Delete a scenario; its impacts stay",
+        "tags" : [ "Finance" ]
+      },
+      "get" : {
+        "operationId" : "getScenario",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "scenarioId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Scenario"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Malformed request or validation failed"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Authentication required"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Resource not found"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected error (INTERNAL_ERROR, with traceId)"
+          }
+        },
+        "summary" : "A projection scenario",
+        "tags" : [ "Finance" ]
+      },
+      "put" : {
+        "operationId" : "replaceScenario",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "scenarioId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "If-Match",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ScenarioRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Scenario"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Malformed request or validation failed"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Authentication required"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Resource not found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflict with the current state"
+          },
+          "412" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Stale If-Match (VERSION_CONFLICT); the current ETag is returned"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Business rule violated"
+          },
+          "428" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Missing If-Match (PRECONDITION_REQUIRED)"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected error (INTERNAL_ERROR, with traceId)"
+          }
+        },
+        "summary" : "Replace name, assumption notes and selected impacts",
+        "tags" : [ "Finance" ]
       }
     },
     "/api/v1/goals" : {

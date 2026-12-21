@@ -6,14 +6,21 @@ import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
+import dev.myatlas.capacity.CapacityQueries;
+import dev.myatlas.capacity.CapacitySummary;
+import dev.myatlas.finance.FinanceQueries;
+import dev.myatlas.finance.GoalImpactSummary;
+import dev.myatlas.finance.MoneySnapshot;
 import dev.myatlas.goals.AvailabilityState;
 import dev.myatlas.goals.GoalQueries;
 import dev.myatlas.goals.GoalQueries.GoalSnapshot;
@@ -69,11 +76,28 @@ class DashboardTodayTest {
 				NodeStatus.NOT_STARTED, PlannedDate.day(due), AvailabilityState.AVAILABLE, null, null, null,
 				Instant.EPOCH);
 		return new GoalSnapshot(UUID.randomUUID(), "Degree", GoalStatus.ACTIVE, IkigaiAreaKey.CAREER, List.of(), null,
-				Instant.EPOCH, null, node, null, List.of(node));
+				Instant.EPOCH, null, node, null, List.of(node), null);
 	}
 
 	private static DashboardService service(String zone, Instant now, List<GoalSnapshot> goals) {
-		GoalQueries goalQueries = (owner, statuses) -> goals;
+		GoalQueries goalQueries = new GoalQueries() {
+
+			@Override
+			public List<GoalSnapshot> snapshots(OwnerId owner, Set<GoalStatus> statuses) {
+				return goals;
+			}
+
+			@Override
+			public Optional<GoalRef> goal(OwnerId owner, UUID goalId) {
+				return Optional.empty();
+			}
+
+			@Override
+			public boolean hasNode(OwnerId owner, UUID goalId, UUID nodeId) {
+				return false;
+			}
+
+		};
 		LifeDimensions lifeDimensions = new LifeDimensions() {
 
 			@Override
@@ -88,7 +112,22 @@ class DashboardTodayTest {
 		};
 		Preferences preferences = new Preferences("de-DE", zone, "EUR", DayOfWeek.MONDAY, MeasurementSystem.METRIC,
 				Theme.SYSTEM);
-		return new DashboardService(goalQueries, lifeDimensions, owner -> preferences,
+		FinanceQueries finance = new FinanceQueries() {
+
+			@Override
+			public MoneySnapshot monthSnapshot(OwnerId owner, YearMonth month) {
+				return null;
+			}
+
+			@Override
+			public List<GoalImpactSummary> goalImpacts(OwnerId owner) {
+				return List.of();
+			}
+
+		};
+		CapacityQueries capacity = (owner, weekStart) -> new CapacitySummary(weekStart, weekStart.plusDays(6), null,
+				null, 0, null, 0, List.of(), List.of(), List.of(), List.of());
+		return new DashboardService(goalQueries, lifeDimensions, owner -> preferences, finance, capacity,
 				Clock.fixed(now, ZoneOffset.UTC));
 	}
 

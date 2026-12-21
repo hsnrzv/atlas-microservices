@@ -31,9 +31,9 @@ import dev.myatlas.shared.idempotency.IdempotencyExecutor;
 
 /**
  * Security matrix of the API (BE-3.03, BE-3.81), driven by the published OpenAPI snapshot so that every documented
- * operation is covered: {@code 401} without or with an invalid token, {@code 404} for another owner's goal
- * resources, and owner isolation of the singleton and read-model endpoints. Health, info and the OpenAPI document
- * stay public.
+ * operation is covered: {@code 401} without or with an invalid token, {@code 404} for another owner's goal,
+ * capacity and finance resources, and owner isolation of the singleton and read-model endpoints. Health, info and
+ * the OpenAPI document stay public.
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class SecurityIT extends GoalApiTest {
@@ -73,8 +73,37 @@ class SecurityIT extends GoalApiTest {
 		getJson("/api/v1/ikigai/areas");
 		patch("/api/v1/ikigai/areas/{k}", "HEALTH").header(IF_MATCH, ifMatch(0)).body("{ \"label\": \"Owner A health\" }")
 			.exchange().expectStatus().isOk();
-		idsA = Map.of("goalId", goal, "nodeId", task, "dependencyId", dependency, "linkId", link, "noteId", note,
-				"otherGoalId", other, "prerequisiteId", milestone);
+		put("/api/v1/capacity/availability").header(IF_MATCH, ifMatch(0)).body("""
+				{ "entries": [ { "effectiveFrom": "2026-01-05", "mode": "WEEKLY_TOTAL", "totalMinutes": 600 } ] }""")
+			.exchange().expectStatus().isOk();
+		put("/api/v1/capacity/plans/{g}", goal).header(IF_MATCH, ifMatch(0)).body("""
+				{ "entries": [ { "nodeId": "%s", "minutesPerWeek": 180, "periodFrom": "2026-01-05" } ] }"""
+			.formatted(task)).exchange().expectStatus().isOk();
+		String commitment = read(post("/api/v1/capacity/commitments").body("""
+				{ "title": "Owner A work", "recurrence": "WEEKLY", "minutes": 2400, "effectiveFrom": "2026-01-05" }""")
+			.exchange().expectStatus().isCreated()).read("$.id");
+		String baselineItem = read(put("/api/v1/finance/baseline").header(IF_MATCH, ifMatch(0)).body("""
+				{ "incomeSources": [ { "name": "Owner A salary", "kind": "EMPLOYMENT",
+				    "money": { "amount": "3000", "currency": "EUR" }, "frequency": "MONTHLY", "basis": "NET",
+				    "effectiveFrom": "2026-01-01" } ], "expenses": [], "savingPositions": [] }""")
+			.exchange().expectStatus().isOk()).read("$.incomeSources[0].id");
+		String impact = read(post("/api/v1/finance/goal-impacts").header(IdempotencyExecutor.HEADER, randomId())
+			.body("""
+					{ "goalId": "%s", "title": "Owner A fees", "category": "ONE_TIME_COST",
+					  "money": { "amount": "1000", "currency": "EUR" }, "frequency": "ONE_TIME",
+					  "effectiveFrom": { "date": "2027-01-01", "precision": "MONTH" } }""".formatted(goal))
+			.exchange().expectStatus().isCreated()).read("$.id");
+		String scenario = read(post("/api/v1/finance/scenarios").body("""
+				{ "name": "Owner A scenario", "impactIds": ["%s"] }""".formatted(impact))
+			.exchange().expectStatus().isCreated()).read("$.id");
+		String snapshot = read(post("/api/v1/finance/projection-snapshots").body("""
+				{ "scenarioId": "%s", "label": "Owner A snapshot" }""".formatted(scenario))
+			.exchange().expectStatus().isCreated()).read("$.id");
+		idsA = Map.ofEntries(Map.entry("goalId", goal), Map.entry("nodeId", task),
+				Map.entry("dependencyId", dependency), Map.entry("linkId", link), Map.entry("noteId", note),
+				Map.entry("otherGoalId", other), Map.entry("prerequisiteId", milestone),
+				Map.entry("commitmentId", commitment), Map.entry("baselineItemId", baselineItem),
+				Map.entry("impactId", impact), Map.entry("scenarioId", scenario), Map.entry("snapshotId", snapshot));
 	}
 
 	static Stream<Arguments> operations() throws IOException {
@@ -87,6 +116,15 @@ class SecurityIT extends GoalApiTest {
 
 	static Stream<Arguments> goalScopedOperations() throws IOException {
 		return operations().filter(operation -> ((String) operation.get()[1]).contains("{goalId}"));
+	}
+
+	static Stream<Arguments> commitmentOperations() throws IOException {
+		return operations().filter(operation -> ((String) operation.get()[1]).contains("{commitmentId}"));
+	}
+
+	static Stream<Arguments> financeOperations() throws IOException {
+		return operations()
+			.filter(operation -> ((String) operation.get()[1]).matches(".*\\{(impactId|scenarioId|snapshotId)}.*"));
 	}
 
 	@ParameterizedTest(name = "{0} {1}")
@@ -149,6 +187,55 @@ class SecurityIT extends GoalApiTest {
 			.expectBody().jsonPath("$.code").isEqualTo("RESOURCE_NOT_FOUND");
 	}
 
+	@ParameterizedTest(name = "{0} {1}")
+	@MethodSource("commitmentOperations")
+	void anotherOwnersCommitmentsAreNotFound(String method, String path) {
+		long versionBefore = versionOfCommitmentA();
+		request(method, expand(path, idsA), path).exchange()
+			.expectStatus().isNotFound()
+			.expectBody().jsonPath("$.code").isEqualTo("RESOURCE_NOT_FOUND");
+		assertThat(versionOfCommitmentA()).isEqualTo(versionBefore);
+	}
+
+	@ParameterizedTest(name = "{0} {1}")
+	@MethodSource("financeOperations")
+	void anotherOwnersFinanceResourcesAreNotFound(String method, String path) {
+		String before = financeStateOfA();
+		request(method, expand(path, idsA), path).exchange()
+			.expectStatus().isNotFound()
+			.expectBody().jsonPath("$.code").isEqualTo("RESOURCE_NOT_FOUND");
+		assertThat(financeStateOfA()).isEqualTo(before);
+	}
+
+	@Test
+	void referencesToAnotherOwnersFinanceResourcesAreNotFound() {
+		String own = createGoal();
+		String ownImpact = read(post("/api/v1/finance/goal-impacts").header(IdempotencyExecutor.HEADER, randomId())
+			.body("""
+					{ "goalId": "%s", "title": "Own", "category": "INCOME",
+					  "money": { "amount": "10", "currency": "EUR" }, "frequency": "MONTHLY",
+					  "effectiveFrom": { "date": "2027-01-01", "precision": "MONTH" } }""".formatted(own))
+			.exchange().expectStatus().isCreated()).read("$.id");
+		post("/api/v1/finance/goal-impacts").header(IdempotencyExecutor.HEADER, randomId()).body("""
+				{ "goalId": "%s", "title": "Intruder", "category": "INCOME",
+				  "money": { "amount": "10", "currency": "EUR" }, "frequency": "MONTHLY",
+				  "effectiveFrom": { "date": "2027-01-01", "precision": "MONTH" } }""".formatted(idsA.get("goalId")))
+			.exchange().expectStatus().isNotFound();
+		post("/api/v1/finance/goal-impacts/{i}/realize", ownImpact).header(IdempotencyExecutor.HEADER, randomId())
+			.header(IF_MATCH, ifMatch(0))
+			.body("{ \"baselineItemId\": \"%s\" }".formatted(idsA.get("baselineItemId")))
+			.exchange().expectStatus().isNotFound();
+		post("/api/v1/finance/scenarios").body("""
+				{ "name": "Intruder", "impactIds": ["%s"] }""".formatted(idsA.get("impactId")))
+			.exchange().expectStatus().isNotFound();
+		get("/api/v1/finance/projections?scenarioId=" + idsA.get("scenarioId")).exchange()
+			.expectStatus().isNotFound();
+		post("/api/v1/finance/projection-snapshots").body("{ \"scenarioId\": \"%s\" }"
+			.formatted(idsA.get("scenarioId"))).exchange().expectStatus().isNotFound();
+		assertThat(getJson("/api/v1/finance/projection-snapshots?scenarioId=" + idsA.get("scenarioId"))
+			.<List<Object>>read("$.content")).isEmpty();
+	}
+
 	@Test
 	void referencesToAnotherOwnersResourcesAreNotFound() {
 		String own = createGoal();
@@ -176,6 +263,28 @@ class SecurityIT extends GoalApiTest {
 		assertThat(dashboard.<List<Object>>read("$.activeGoals")).isEmpty();
 		assertThat(dashboard.<List<Object>>read("$.upcomingDeadlines")).isEmpty();
 		assertThat(dashboard.read("$.focus", Object.class)).isNull();
+		DocumentContext availability = getJson("/api/v1/capacity/availability");
+		assertThat(availability.<List<Object>>read("$.entries")).isEmpty();
+		assertThat(availability.read("$.version", Integer.class)).isZero();
+		assertThat(getJson("/api/v1/capacity/commitments").<List<Object>>read("$.content")).isEmpty();
+		DocumentContext capacity = getJson("/api/v1/capacity/summary?weekOf=2026-01-05");
+		assertThat((Object) capacity.read("$.availableMinutes")).isNull();
+		assertThat(capacity.read("$.committedMinutes", Integer.class)).isZero();
+		assertThat(capacity.read("$.plannedMinutes", Integer.class)).isZero();
+		assertThat(capacity.<List<Object>>read("$.commitments")).isEmpty();
+		assertThat(capacity.<List<Object>>read("$.plans")).isEmpty();
+		assertThat(capacity.<List<Object>>read("$.unplannedEstimates")).isEmpty();
+		DocumentContext baseline = getJson("/api/v1/finance/baseline");
+		assertThat(baseline.<List<Object>>read("$.incomeSources")).isEmpty();
+		assertThat(baseline.read("$.version", Integer.class)).isZero();
+		assertThat(getJson("/api/v1/finance/goal-impacts").<List<Object>>read("$.content")).isEmpty();
+		assertThat(getJson("/api/v1/finance/scenarios").<List<Object>>read("$.content")).isEmpty();
+		assertThat(getJson("/api/v1/finance/projection-snapshots").<List<Object>>read("$.content")).isEmpty();
+		DocumentContext projection = getJson("/api/v1/finance/projections?from=2027-01");
+		assertThat(projection.<List<Object>>read("$.currencies")).isEmpty();
+		assertThat(projection.<List<Object>>read("$.inputs")).isEmpty();
+		assertThat(dashboard.read("$.moneySnapshot", Object.class)).isNull();
+		assertThat(dashboard.read("$.timeCapacity", Object.class)).isNull();
 	}
 
 	@Test
@@ -195,6 +304,23 @@ class SecurityIT extends GoalApiTest {
 			.exchange()
 			.expectStatus().isOk()
 			.expectBody(String.class).returnResult().getResponseBody()).read("$.version")).longValue();
+	}
+
+	private long versionOfCommitmentA() {
+		return ((Number) JsonPath.parse(http.get().uri("/api/v1/capacity/commitments/{c}", idsA.get("commitmentId"))
+			.headers(h -> h.setBearerAuth(tokenA))
+			.exchange()
+			.expectStatus().isOk()
+			.expectBody(String.class).returnResult().getResponseBody()).read("$.version")).longValue();
+	}
+
+	/** Owner A's impact, scenario and snapshot as stored, to show that a rejected request changed nothing. */
+	private String financeStateOfA() {
+		return jdbc.queryForObject("""
+				select (select version || ':' || state from atlas.finance_goal_impact where id = ?::uuid)
+				  || '|' || (select version from atlas.finance_scenario where id = ?::uuid)
+				  || '|' || (select count(*) from atlas.finance_projection_snapshot where id = ?::uuid)""",
+				String.class, idsA.get("impactId"), idsA.get("scenarioId"), idsA.get("snapshotId"));
 	}
 
 	private RestTestClient.RequestHeadersSpec<?> request(String method, String uri, String template) {
@@ -222,6 +348,8 @@ class SecurityIT extends GoalApiTest {
 			case "PUT /reward", "PUT /nodes/{nodeId}/reward" -> "{ \"description\": \"Intruder\" }";
 			case "PATCH /nodes/{nodeId}/unlock-condition" -> "{ \"unlockCondition\": \"ANY\" }";
 			case "POST /notes" -> "{ \"body\": \"Intruder\" }";
+			case "PUT /api/v1/capacity/plans/{goalId}" -> "{ \"entries\": [] }";
+			case "PUT /api/v1/finance/scenarios/{scenarioId}" -> "{ \"name\": \"Intruder\", \"impactIds\": [] }";
 			default -> "{}";
 		};
 	}

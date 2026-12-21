@@ -92,8 +92,8 @@ dependency fails `ModularityTests`.
 | `profile` | `shared` | everything else | Root of ownership; account deletion/export uses the `shared` SPIs, which every module implements (dependency inversion) |
 | `ikigai` | `shared` | `goals` and others | Area settings are independent; defaults are created lazily per owner |
 | `goals` | `shared`, `ikigai`, `profile` | `finance`, `capacity`, `dashboard` | Validates area keys; publishes events for others. `profile` was added in Phase 4 only to listen to `OwnerRegistered` for the demo goal (B-11); no cycle, because `profile` depends only on `shared` |
-| `finance` | `shared`, `goals` | `capacity`, `dashboard` | Validates goal references; reacts to `GoalArchived`/`GoalDeleted` |
-| `capacity` | `shared`, `goals` | `finance`, `dashboard` | Estimates per goal/node; reacts to goal events |
+| `finance` | `shared`, `goals` | `capacity`, `dashboard` | Validates goal references; reacts to `GoalDeleted`/`GoalNodesDeleted`. Publishes `FinanceQueries` (dashboard money tile, possible impacts) and `FinanceOnboarding` (onboarding step) |
+| `capacity` | `shared`, `goals` | `finance`, `dashboard` | Estimates per goal/node; reacts to `GoalDeleted`/`GoalNodesDeleted`. Publishes `CapacityQueries` (weekly summary) |
 | `onboarding` | `shared`, `profile`, `ikigai`, `finance` | `goals`, `dashboard` | Orchestrates baseline capture (§6.1: focus areas, preferences, personal context, financial baseline) by calling the owning modules' use cases. `ikigai` was added in the Phase 2 review for the `areas` step (FQ-17); it creates no cycle because `ikigai` depends only on `shared` |
 | `dashboard` | `shared`, `profile`, `ikigai`, `goals`, `finance`, `capacity` | (nothing depends on `dashboard`) | Read-only aggregation |
 | extensions | `shared`, `goals`, `finance`, `capacity` | each other, `dashboard`, `ai` | Attach to core concepts only |
@@ -156,14 +156,17 @@ note text.
 | `profile` | `OwnerRegistered`, `PreferencesChanged` (currency, timezone, week start) | `goals` demo-data seeding (B-11, only with `atlas.demo-data.enabled`); `dashboard` cache invalidation (if any) |
 | `onboarding` | `OnboardingCompleted`, `OnboardingReopened` | (frontend reads state; no backend consumer yet) |
 | `ikigai` | `IkigaiAreasChanged` | `dashboard` (if cached) |
-| `goals` | `GoalCreated`, `GoalUpdated`, `GoalArchived`, `GoalRestored`, `GoalDeleted`, `GoalNodeCompleted`, `GoalNodeReopened`, `GoalDependencyChanged` | `finance` and `capacity` (reference clean-up on archive/delete), `dashboard`, later `ai` audit |
+| `goals` | `GoalCreated`, `GoalUpdated`, `GoalArchived`, `GoalRestored`, `GoalDeleted`, `GoalNodesDeleted`, `GoalNodeCompleted`, `GoalNodeReopened`, `GoalDependencyChanged` | `finance` and `capacity` (reference clean-up on goal and node deletion), `dashboard`, later `ai` audit |
 | `finance` | `FinancialBaselineChanged`, `GoalFinancialImpactChanged` | `dashboard` |
 | `capacity` | `TimeCapacityChanged` | `dashboard` |
 
 Phase 3 status: the `profile` and `goals` events are published (`GoalRestored` was added for the archive/restore
 pair). `OnboardingCompleted`, `OnboardingReopened` and `IkigaiAreasChanged` are not published yet because nothing
 consumes them; they are added together with their first consumer. The dashboard is computed per request and needs
-no events.
+no events. Phase 6: `goals` adds `GoalNodesDeleted` (the deleted subtree's node IDs); `finance` and `capacity`
+listen synchronously to it and to `GoalDeleted`. Archiving keeps their data. `FinancialBaselineChanged`,
+`GoalFinancialImpactChanged` and `TimeCapacityChanged` are not published, because the dashboard reads
+`FinanceQueries` and `CapacityQueries` per request.
 
 Delivery rules:
 

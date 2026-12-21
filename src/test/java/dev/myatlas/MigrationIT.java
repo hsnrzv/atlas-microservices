@@ -96,6 +96,25 @@ class MigrationIT {
 				  sort_order, completed_at, created_at, updated_at)
 				values (?, ?, ?, 'TASK', 'Buy shoes', 'COMPLETED', 0.5, 1, now(), now(), now())""",
 				task, goal, milestone);
+		UUID impact = UUID.randomUUID();
+		UUID scenario = UUID.randomUUID();
+		jdbc.update("insert into atlas.finance_baseline (owner_id, created_at, updated_at) values (?, now(), now())",
+				owner);
+		jdbc.update("""
+				insert into atlas.finance_income_source (id, owner_id, sort_order, name, kind, amount, currency,
+				  frequency, basis, effective_from)
+				values (gen_random_uuid(), ?, 0, 'Salary', 'EMPLOYMENT', 3000, 'EUR', 'MONTHLY', 'NET',
+				  date '2026-01-01')""", owner);
+		jdbc.update("""
+				insert into atlas.finance_goal_impact (id, owner_id, goal_id, title, category, amount, currency,
+				  frequency, effective_from, effective_from_precision, state, created_at, updated_at)
+				values (?, ?, ?, 'Race fees', 'ONE_TIME_COST', 120, 'EUR', 'ONE_TIME', date '2027-04-01', 'MONTH',
+				  'COMMITTED', now(), now())""", impact, owner, goal);
+		jdbc.update("""
+				insert into atlas.finance_scenario (id, owner_id, name, created_at, updated_at)
+				values (?, ?, 'Race season', now(), now())""", scenario, owner);
+		jdbc.update("insert into atlas.finance_scenario_impact (scenario_id, impact_id, owner_id) values (?, ?, ?)",
+				scenario, impact, owner);
 
 		MigrateResult result = flyway(dataSource, latest).migrate();
 		assertThat(result.success).isTrue();
@@ -113,6 +132,13 @@ class MigrationIT {
 				String.class, goal)).containsExactly("Half marathon", "Buy shoes");
 		assertThat(jdbc.queryForObject("select timezone from atlas.profile_preferences where owner_id = ?",
 				String.class, owner)).isEqualTo("Europe/Berlin");
+		assertThat(jdbc.queryForObject("select name || ' ' || amount from atlas.finance_income_source where owner_id = ?",
+				String.class, owner)).isEqualTo("Salary 3000.0000");
+		assertThat(jdbc.queryForObject("""
+				select i.title || ' ' || i.state || ' ' || s.name from atlas.finance_goal_impact i
+				  join atlas.finance_scenario_impact si on si.impact_id = i.id
+				  join atlas.finance_scenario s on s.id = si.scenario_id
+				where i.goal_id = ?""", String.class, goal)).isEqualTo("Race fees COMMITTED Race season");
 
 		// Constraints of the upgraded schema are enforced against pre-existing data.
 		assertThatThrownBy(() -> jdbc.update("delete from atlas.profile_app_user where id = ?", owner))

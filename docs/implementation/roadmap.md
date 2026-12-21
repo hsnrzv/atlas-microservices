@@ -9,6 +9,9 @@
   **Phase 5 is complete and Gate 5 is met (2026-12-17):** BE-5.1 (`GET /api/v1/connections`, associations) was
   merged in PR #27, and BE-5.2 records that no other read model is needed. `atlas` reads Connections from the
   backend (`atlas` #45), and the test-stage e2e suite, with its `/connections` check (`atlas` #46), is green.
+  **Phase 6 (backend) is implemented (2026-12-18):** BE-6.00…BE-6.30 are done on `feat/phase-6-finance-capacity`
+  (one PR, one commit per item) and the Gate 6 backend criteria are covered by tests; the PR awaits review. The
+  finance and capacity screens are `atlas` work.
 - **Stages (2026-12-01):** to reduce cost there are three stages: **local** (developer machine, demo data and
   development identity), **test** and **prod** (separate Azure environments in `atlas-infra`, ADR-0011, 2026-11-30: test
   PostgreSQL B1ms, prod PostgreSQL B2s; the backend configuration is the same, only the `SPRING_DATASOURCE_*` values
@@ -138,13 +141,46 @@ loads on the test stage. **Met 2026-12-17:** `atlas` #45 typed the adapter and r
 possible impact is still added in e2e, FQ-15). `npm run e2e:test-stage` with the `/connections` check (`atlas` #46)
 passed on the owner's workstation against backend `main-f383042` and frontend `main-bae11f5`.
 
+### Phase 6 — Finance and time capacity
+
+Needs Gate 4 (met) and PLAN-DATABASE §6.3. Planned in detail 2026-12-18 against `project-instruction.md` §6.1,
+§7.2–§7.4, §12.4 and the Phase 6 exit criteria. Two new modules, `finance` and `capacity` (DOMAIN-MODULES §2),
+which read goals only through `GoalQueries`. Delivered as one PR with one commit per item.
+
+| ID | Item | Status |
+|---|---|---|
+| BE-6.00 | Prerequisites: `GoalQueries` goal and node lookups (plus the goal's weekly effort estimate), the `GoalNodesDeleted` event, and one shared JDBC idempotency store and purge for all modules | done: `GoalQueries` lookups, `GoalNodesDeleted`, shared idempotency store |
+| BE-6.01 | Financial baseline: income sources, recurring expenses and saving positions (V13); `GET`/`PUT /finance/baseline` (one versioned aggregate, `If-Match` on `PUT`) | done: V13, `BaselineIT` |
+| BE-6.02 | Goal financial impacts (V14): create (`Idempotency-Key` required), list (filters `goalId`, `state`, `category`), get, `PATCH`, `DELETE`; `CUSTOM` schedules; confidence range; goal/node references checked through `GoalQueries`; clean-up on goal and node deletion | done: V14, `ImpactsIT` |
+| BE-6.03 | `POST /finance/goal-impacts/{impactId}/realize`: creates or links the actual baseline item (`origin_impact_id`), so the impact is never counted twice | done: `RealizeIT` |
+| BE-6.04 | Scenarios (V15): named sets of selected impacts with assumption notes; list, create, get, `PUT`, `DELETE` | done: V15, `ScenariosIT` |
+| BE-6.05 | `GET /finance/projections`: deterministic monthly projection per currency (§7.3 formula), with every input, its per-month amounts and the exclusion reasons | done: `ProjectionCalculatorTest`, `ProjectionIT` (degree and move examples) |
+| BE-6.06 | Projection snapshots (V16): store a projection with its inputs and calculation version (§12.4); create, list, get, delete | done: V16, `SnapshotsIT`; the latest 12 per owner and scenario are kept |
+| BE-6.07 | Onboarding `financial-baseline` step (B-10) applies the baseline through `FinanceOnboarding` | done: `OnboardingIT`; error fields point into the step payload |
+| BE-6.10 | Weekly availability (V17): `GET`/`PUT /capacity/availability`, per weekday or weekly total, versioned by `effectiveFrom` | done: V17, `CapacityIT` |
+| BE-6.11 | Personal time commitments (V18): `/capacity/commitments[/{commitmentId}]` CRUD | done: V18, `CapacityIT` |
+| BE-6.12 | Time plans per goal and node (V19): `GET`/`PUT /capacity/plans/{goalId}`; clean-up on goal and node deletion | done: V19, `CapacityIT` |
+| BE-6.13 | `GET /capacity/summary?weekOf=`: available, committed, free and planned minutes with explainable conflicts; nothing is rescheduled | done: `CapacityIT`; published `CapacityQueries` |
+| BE-6.20 | Dashboard `moneySnapshot` (current month) and `timeCapacity` (current week) | done: published `FinanceQueries`; `DashboardIT`. `moneySnapshot` is `null` without figures in the month, `timeCapacity` without availability, commitments or plans. Filling the `type: null` placeholders is breaking for oasdiff; PR labelled `api-breaking-change` (API-CONTRACT §11.1) |
+| BE-6.21 | `GET /connections` `POSSIBLE_IMPACT` entries with `impact` details (FQ-15) | done: `ConnectionsIT`; one entry per impact on `FINANCE`, `verified` once `COMMITTED` or `REALIZED`; `impact` is the new `ConnectionImpact` schema (same label) |
+| BE-6.30 | Exit: owner isolation in `SecurityIT`, the Gate 6 examples as an IT, `MigrationIT`, docs | done: finance owner isolation in `SecurityIT`, Gate 6 baseline check in `ProjectionIT`, finance rows in the `MigrationIT` upgrade, docs |
+
+**Gate 6 (backend):** the degree example (EUR 1,000 over 2.5 years on a `CUSTOM` schedule) and a move/rental
+scenario are modelled through the API without changing the actual baseline; every projection figure is traceable
+to its listed inputs; capacity conflicts are explained; every new endpoint is in the snapshot with 401, owner
+isolation and precondition tests; `MigrationIT`, `ConstraintCoverageIT` and `ModularityTests` are green. The finance
+and capacity screens are `atlas` work. **Met for the backend 2026-12-18** (pending the PR): `ProjectionIT` models both
+examples and checks the baseline is unchanged; every projection input lists its per-month amounts or exclusion
+reason; `CapacityIT` covers the conflict messages; `SecurityIT` covers the new endpoints; the full `./mvnw verify`
+is green.
+
 ### Phases 6–11 — Outline
 
 IDs are assigned when a phase is planned in detail (one PR per item, as above).
 
 | Phase | Backend work | Depends on |
 |---|---|---|
-| 6 | `finance` (baseline, impacts, realise, scenarios, projection) and `capacity`; onboarding financial step (B-10); `POSSIBLE_IMPACT` entries in `GET /connections` (FQ-15, after BE-5.1) | Gate 4; PLAN-DATABASE §6.3 |
+| 6 | Planned in detail above (BE-6.00…BE-6.30, implemented 2026-12-18): `finance` (baseline, impacts, realise, scenarios, projection, snapshots) and `capacity`; onboarding financial step (B-10); dashboard tiles; `POSSIBLE_IMPACT` entries in `GET /connections` (FQ-15) | Gate 4; PLAN-DATABASE §6.3 |
 | 7 | Export data endpoints | Phases 5–6 |
 | 8 | Domain extension modules, one at a time | Phase 6 |
 | 9 | BFF login under `/api/auth/**`, `GET /api/v1/me`, logout and CSRF cookie (answers FQ-22); production Entra External ID; Spring Session JDBC tables; account export/deletion; migrate-only mode for the PreSync Job (infra ADR-0008); tracing/metrics export; threat model | Gate 4; infra Phase 9 |
@@ -164,6 +200,7 @@ IDs are assigned when a phase is planned in detail (one PR per item, as above).
 | BE-4.5 staging readiness | `atlas` Gate 9; infra Gate 4 |
 | BE-5.1 `GET /connections` | `atlas` wires `/connections` with generated types and drops the `stubConnections` e2e route (Gate 5) |
 | BE-4.8 release workflow | infra INF-4.4: a release requests the prod promotion PR (`repository_dispatch` `promote-prod`) |
+| Phase 6 finance, capacity, dashboard tiles and `POSSIBLE_IMPACT` entries | `atlas` finance and capacity screens, the onboarding financial step, the dashboard money and time tiles, `ConnectionImpact` from generated types (drops the e2e possible-impact stub) |
 | Phase 9 BFF (FQ-22) | `atlas` sets `auth: true` (the F4-5 client is ready and off by default) |
 
 **Critical path:** BE-2.2 / BE-2.1 → BE-3.0x → BE-3.3x → BE-3.82 → `atlas` F4-1 → F4-6 → staging e2e

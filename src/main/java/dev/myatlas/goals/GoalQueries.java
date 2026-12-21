@@ -3,6 +3,7 @@ package dev.myatlas.goals;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -22,10 +23,20 @@ public interface GoalQueries {
 	 */
 	List<GoalSnapshot> snapshots(OwnerId owner, Set<GoalStatus> statuses);
 
+	/** The owner's goal, or empty if it does not exist or belongs to someone else. */
+	Optional<GoalRef> goal(OwnerId owner, UUID goalId);
+
+	/** Whether the node exists in the owner's goal. */
+	boolean hasNode(OwnerId owner, UUID goalId, UUID nodeId);
+
+	/** A goal reference for modules that store goal ids (finance, capacity). */
+	record GoalRef(UUID id, String title, GoalStatus status, Integer expectedWeeklyEffortMinutes) {
+	}
+
 	/** A goal with its derived values. */
 	record GoalSnapshot(UUID id, String title, GoalStatus status, IkigaiAreaKey primaryAreaKey,
 			List<AreaShare> secondaryAreas, PlannedDate targetDate, Instant createdAt, Progress progress,
-			NodeSnapshot nextNode, GoalReward reward, List<NodeSnapshot> nodes) {
+			NodeSnapshot nextNode, GoalReward reward, List<NodeSnapshot> nodes, Integer expectedWeeklyEffortMinutes) {
 	}
 
 	/** A secondary Life Dimension assignment; {@code weight} {@code null} means 1. */

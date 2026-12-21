@@ -287,14 +287,34 @@ OpenAPI document is authoritative once generated.
                      "reward": { "description": "…", "status": "PLANNED" } } ],
   "upcomingDeadlines": [ { "goalId": "…", "nodeId": "…", "title": "…", "dueDate": { "date": "2026-12-01", "precision": "DAY" } } ],
   "inProgress": [ { "goalId": "…", "nodeId": "…", "title": "…", "nodeType": "TASK" } ],
-  "moneySnapshot": null,
-  "timeCapacity": null,
+  "moneySnapshot": { "month": "2026-11", "baselineVersion": 3,
+                     "currencies": [ { "currency": "EUR",
+                       "income": { "amount": "3000.00", "currency": "EUR" },
+                       "expenses": { "amount": "1100.00", "currency": "EUR" },
+                       "savings": { "amount": "250.00", "currency": "EUR" },
+                       "goalIncome": { "amount": "0.00", "currency": "EUR" },
+                       "goalCosts": { "amount": "50.00", "currency": "EUR" },
+                       "net": { "amount": "1850.00", "currency": "EUR" },
+                       "netAfterSavings": { "amount": "1600.00", "currency": "EUR" },
+                       "planned": { "goalIncome": { "amount": "0.00", "currency": "EUR" },
+                                    "goalCosts": { "amount": "400.00", "currency": "EUR" },
+                                    "savings": { "amount": "0.00", "currency": "EUR" } } } ] },
+  "timeCapacity": { "weekStart": "2026-11-09", "weekEnd": "2026-11-15", "availableMinutes": 600,
+                    "committedMinutes": 480, "plannedMinutes": 180, "freeMinutes": 120,
+                    "unplannedEstimateMinutes": 0,
+                    "conflicts": [ { "type": "OVER_CAPACITY", "minutes": 60, "message": "…" } ] },
   "recentAchievements": [ { "goalId": "…", "nodeId": "…", "title": "…", "nodeType": "TASK",
                             "completedAt": "2026-11-10T18:00:00Z" } ]
 }
 ```
 
-`moneySnapshot` and `timeCapacity` are `null` until Phase 6. `?horizonDays=30` sets the deadline horizon.
+`?horizonDays=30` sets the deadline horizon. Since Phase 6 (BE-6.20):
+
+- `moneySnapshot` is the current month (in the owner's time zone) per currency, as in the projection without a
+  scenario (§9.8): baseline income, expenses and savings plus `COMMITTED` impacts. `planned` lists the `PLANNED`
+  and `SCENARIO` impacts of the month separately; they are not part of `net`. `null` when the month has no figures.
+- `timeCapacity` is the current week (Monday to Sunday) from `GET /capacity/summary` (§9.9) with its conflicts;
+  `null` without availability, commitments, plans or goal effort estimates.
 
 Derivation rules (Phase 2 review, FQ-1…FQ-6):
 
@@ -345,7 +365,7 @@ Step keys (agreed in Phase 2, DB-2.2), in wizard order:
 | `areas` (FQ-17) | `{ "areaKeys": ["CAREER", "HEALTH"] }`: the owner's focus Life Dimensions (0–7 canonical keys; replaces the previous selection) | `ikigai` (`focused` flag) | Phase 3 |
 | `preferences` | profile preferences ([§9.2](#92-profile-phase-3-step-1)) | `profile` | Phase 3 |
 | `personal-context` | optional personal context | `profile` | Phase 3 |
-| `financial-baseline` | finance baseline | `finance` | Phase 6; optional and shown as "available later" before (B-10) |
+| `financial-baseline` | the `PUT /finance/baseline` body (`FinancialBaselineRequest`, §9.8); replaces the baseline without `If-Match`; error fields start with `payload.` | `finance` | Phase 6 (BE-6.07); optional |
 
 Overall status: `NOT_STARTED`, `IN_PROGRESS`, `COMPLETED`. Step status: `NOT_STARTED`, `COMPLETED`, `SKIPPED`.
 A `SKIPPED` step leaves the owning module's data unchanged.
@@ -521,21 +541,27 @@ The frontend's proposed `GoalConnection` model is the shape.
 - `ASSOCIATION` entries come from the goal's area assignments (`goal_ikigai_area`, B-3) and are always
   `verified`. `weight` is the secondary contribution weight (FQ-20; `null` counts as 1) and `null` for the
   primary one. `id` is opaque and stable (goal and area for an association).
-- `kind` is extensible (§10): `POSSIBLE_IMPACT` entries (unverified until the owner confirms them) and the
-  `impact` details arrive with the Phase 6 finance contract (§9.8); until then `impact` is always `null`. No
-  amount is returned without a confirmed source.
+- `kind` is extensible (§10). Since Phase 6 (BE-6.21) each goal's financial impacts (§9.8) follow its
+  associations as `POSSIBLE_IMPACT` entries on `FINANCE`, by effective date: `id` is `<goalId>:IMPACT:<impactId>`,
+  `primary` is `false`, `weight` is `null`, and `verified` is `true` once the impact is `COMMITTED` or `REALIZED`.
+  `impact` (schema `ConnectionImpact`) carries `impactId`, `goalId`, `title`, `category`, `state`, `money`,
+  `frequency`, `effectiveFrom`, `effectiveTo` and `notes`; it is `null` for associations. Amounts only come from
+  impacts the owner entered.
 
-### 9.8 Finance (Phase 6; reviewed in Phase 3 planning)
+### 9.8 Finance (Phase 6, implemented BE-6.01…BE-6.07)
 
 | Method | Path | Purpose |
 |---|---|---|
-| `GET`/`PUT` | `/api/v1/finance/baseline` | Actual baseline: income sources, recurring expenses, saving positions (each with money, frequency, effective dates, category) |
+| `GET`/`PUT` | `/api/v1/finance/baseline` | Actual baseline: income sources, recurring expenses, saving positions (each with money, frequency, effective dates, category); one versioned aggregate, `If-Match` on `PUT` (`"0"` before the first write) |
 | `POST` | `/api/v1/finance/goal-impacts` | Create planned impact (`Idempotency-Key` required) |
 | `GET` | `/api/v1/finance/goal-impacts` | List; filters `goalId`, `state`, `category` |
-| `PATCH`/`DELETE` | `/api/v1/finance/goal-impacts/{impactId}` | Edit/remove planned impact |
-| `POST` | `/api/v1/finance/goal-impacts/{impactId}/realize` | Confirm the impact became real: creates/links the actual baseline item and prevents double counting (`Idempotency-Key` required) |
+| `GET`/`PATCH`/`DELETE` | `/api/v1/finance/goal-impacts/{impactId}` | Read/edit/remove an impact (`If-Match` on `PATCH`/`DELETE`) |
+| `POST` | `/api/v1/finance/goal-impacts/{impactId}/realize` | Confirm the impact became real: creates/links the actual baseline item and prevents double counting (`Idempotency-Key` and `If-Match` required) |
 | `GET`/`POST` | `/api/v1/finance/scenarios` | Named scenarios (selected impacts + assumption notes) |
+| `GET`/`PUT`/`DELETE` | `/api/v1/finance/scenarios/{scenarioId}` | Read/replace/delete a scenario (`If-Match` on `PUT`/`DELETE`) |
 | `GET` | `/api/v1/finance/projections?scenarioId=…&from=2027-01&months=24` | Deterministic monthly projection with inputs, period and assumption set (§7.3) |
+| `GET`/`POST` | `/api/v1/finance/projection-snapshots` | Store a projection with its inputs and calculation version (§12.4); list newest first, filter `scenarioId` |
+| `GET`/`DELETE` | `/api/v1/finance/projection-snapshots/{snapshotId}` | Read (with the stored projection) or delete a snapshot |
 
 Impact sketch:
 
@@ -554,12 +580,26 @@ Impact sketch:
 `{ "low": Money, "high": Money }` in the same currency with `low ≤ amount ≤ high` (PLAN-DATABASE §6.3).
 Schedule items must use the impact's currency and are only allowed with `frequency = CUSTOM`.
 
-### 9.9 Capacity (Phase 6)
+Implementation notes (Phase 6):
+
+- **Realise** (`REALIZED` is only reachable through `/realize`): `INCOME`, `EXPENSE`, `DEBT_SERVICE`, `SAVINGS`
+  and `ASSET` impacts create a baseline item (or link the one in `baselineItemId`, same currency, not linked yet);
+  `LIABILITY` and `ONE_TIME_COST` need none, and `CUSTOM` schedules cannot become a recurring item (`422`).
+- **Projection:** `from` defaults to the current month, `months` to 12 (1–120). Without a scenario it uses the
+  baseline and `COMMITTED` impacts; a scenario adds its selected `PLANNED`/`SCENARIO` impacts. Per currency and
+  month: `net = income − expenses − goalCosts + goalIncome`, `netAfterSavings = net − savings`. Every input is
+  listed with its per-month amounts, or with `excludedReason` (`REALIZED`, `NOT_COMMITTED`, `NOT_IN_SCENARIO`,
+  `NOT_CASH_FLOW`, `OUTSIDE_PERIOD`). `calculationVersion` and `assumptions` describe the rules.
+- **Snapshots** are immutable. `POST` takes `scenarioId`, `from`, `months` and an optional `label`; the latest 12
+  per owner and scenario (or without one) are kept. Deleting the scenario keeps its snapshots with
+  `scenarioId: null` and the copied `scenarioName`. `DELETE` needs no `If-Match`.
+
+### 9.9 Capacity (Phase 6, implemented BE-6.10…BE-6.13)
 
 | Method | Path | Purpose |
 |---|---|---|
 | `GET`/`PUT` | `/api/v1/capacity/availability` | Available hours per weekday or weekly total |
-| `GET`/`POST`/`PATCH`/`DELETE` | `/api/v1/capacity/commitments[/{id}]` | Recurring/one-time personal commitments (optional) |
+| `GET`/`POST`/`PATCH`/`DELETE` | `/api/v1/capacity/commitments[/{commitmentId}]` | Recurring/one-time personal commitments (optional) |
 | `GET`/`PUT` | `/api/v1/capacity/plans/{goalId}` | Planned weekly hours for a goal/node and period |
 | `GET` | `/api/v1/capacity/summary?weekOf=2026-11-09` | Planned vs available hours and explainable conflicts; nothing is auto-rescheduled |
 
@@ -629,7 +669,8 @@ wire types in `atlas` (`core/data-access/http/api-types.ts`, `core/models`), whi
   created without an area. Since BE-4.7 (2026-12-13) `primaryAreaKey` is required and both are non-null, as the
   frontend types them. Nullable references render as `anyOf: [{ $ref }, { type: "null" }]` (OpenAPI 3.1).
 - `GET …/dependencies` and `GET …/links` return plain arrays; notes and goals are paged (§6).
-  `GET /connections` (Phase 5, BE-5.1) returns a plain array (§9.7b).
+  `GET /connections` (Phase 5, BE-5.1) returns a plain array (§9.7b). Phase 6 brought the snapshot to 49 paths
+  (finance and capacity, §9.8–§9.9).
 
 Differences from the draft in §9, decided during implementation:
 
@@ -645,7 +686,9 @@ Differences from the draft in §9, decided during implementation:
 | Notes | Creating, editing or deleting a note does not change the goal's version/`ETag`. |
 | Rewards | No `GET …/reward`; the reward state is embedded in `Goal`/`GoalNode` and in `GET /rewards`. `GET /rewards` excludes archived goals. |
 | Timeline | Without `goalId`, archived goals are excluded; with `goalId`, that goal is returned in any status and an unknown id gives an empty list. A `nodeType` filter removes goal items. A node's `date` is its `dueDate`. `from` after `to` → `400` (`to`, `InvalidRange`). |
-| Dashboard | `horizonDays` (1–365, default 30) bounds `upcomingDeadlines`, which lists open nodes of active goals and is not capped. `lifeBalance` omits hidden areas. `moneySnapshot` and `timeCapacity` are `null` until Phase 6. |
+| Dashboard | `horizonDays` (1–365, default 30) bounds `upcomingDeadlines`, which lists open nodes of active goals and is not capped. `lifeBalance` omits hidden areas. `moneySnapshot` and `timeCapacity` are filled since Phase 6 (§9.1). |
+| Phase 6 placeholders | Dashboard `moneySnapshot`/`timeCapacity` and Connections `impact` were published as `type: null` ("null until Phase 6"); BE-6.20/BE-6.21 changed them to `anyOf: [object, null]`. oasdiff reports this as breaking (a new `anyOf` subschema in a response), so the PR is labelled `api-breaking-change`. `v1` keeps it without `/api/v2`: the fields are still nullable, the contract announced them since Phase 3/5 (§9.1, §9.7b), the only client, `atlas` web, already treats them as optional objects, and no native client exists before Phase 10. |
+| Finance | Phase 6: see the implementation notes in §9.8. Another owner's impact, scenario or snapshot answers `404` (`SecurityIT`). |
 
 ### 11.2 Publishing and breaking-change check (Phase 4, BE-4.1)
 

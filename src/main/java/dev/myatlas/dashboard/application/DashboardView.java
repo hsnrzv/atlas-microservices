@@ -8,6 +8,8 @@ import java.util.UUID;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.media.Schema.RequiredMode;
 
+import dev.myatlas.capacity.CapacitySummary;
+import dev.myatlas.finance.MoneySnapshot;
 import dev.myatlas.goals.AvailabilityState;
 import dev.myatlas.goals.GoalReward;
 import dev.myatlas.goals.NodeStatus;
@@ -25,11 +27,29 @@ public record DashboardView(@Schema(requiredMode = RequiredMode.REQUIRED) LocalD
 		@Schema(requiredMode = RequiredMode.REQUIRED) List<ActiveGoal> activeGoals,
 		@Schema(requiredMode = RequiredMode.REQUIRED) List<Deadline> upcomingDeadlines,
 		@Schema(requiredMode = RequiredMode.REQUIRED) List<NodeRef> inProgress,
-		@Schema(requiredMode = RequiredMode.REQUIRED, nullable = true, types = "null",
-				description = "null until Phase 6") Object moneySnapshot,
-		@Schema(requiredMode = RequiredMode.REQUIRED, nullable = true, types = "null",
-				description = "null until Phase 6") Object timeCapacity,
+		@Schema(requiredMode = RequiredMode.REQUIRED, nullable = true,
+				description = "The current month; null without baseline items or impacts in it") MoneySnapshot moneySnapshot,
+		@Schema(requiredMode = RequiredMode.REQUIRED, nullable = true,
+				description = "The current week (Monday to Sunday); null without availability, commitments or plans") TimeCapacity timeCapacity,
 		@Schema(requiredMode = RequiredMode.REQUIRED) List<Achievement> recentAchievements) {
+
+	/**
+	 * Planned hours against the owner's available hours in the week (project-instruction §5 item 7, §7.4); conflicts
+	 * warn about overcommitment.
+	 */
+	@Schema(name = "DashboardTimeCapacity")
+	public record TimeCapacity(@Schema(requiredMode = RequiredMode.REQUIRED) LocalDate weekStart,
+			@Schema(requiredMode = RequiredMode.REQUIRED) LocalDate weekEnd,
+			@Schema(requiredMode = RequiredMode.REQUIRED, nullable = true,
+					description = "null without availability in effect") Integer availableMinutes,
+			@Schema(requiredMode = RequiredMode.REQUIRED) int committedMinutes,
+			@Schema(requiredMode = RequiredMode.REQUIRED) int plannedMinutes,
+			@Schema(requiredMode = RequiredMode.REQUIRED, nullable = true,
+					description = "availableMinutes − committedMinutes; may be negative") Integer freeMinutes,
+			@Schema(requiredMode = RequiredMode.REQUIRED,
+					description = "Expected weekly effort of active goals without a plan entry") int unplannedEstimateMinutes,
+			@Schema(requiredMode = RequiredMode.REQUIRED) List<CapacitySummary.Conflict> conflicts) {
+	}
 
 	@Schema(name = "DashboardFocus")
 	public record Focus(@Schema(requiredMode = RequiredMode.REQUIRED) UUID goalId,

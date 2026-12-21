@@ -653,7 +653,7 @@ with the coverage gates. Contract deviations found during implementation are lis
 | Phase | Backend work |
 |---|---|
 | 5 | Timeline/calendar/chart read models if the Phase 3 timeline endpoint is insufficient. Planned 2026-12-17 ([roadmap](../implementation/roadmap.md) Phase 5): BE-5.1 `GET /api/v1/connections` associations (FQ-15, first part); BE-5.2 no other read model is needed |
-| 6 | `finance` (baseline, impacts, realise without double counting, scenarios, projection) and `capacity` (availability, commitments, plans, conflicts); onboarding financial step (B-10) |
+| 6 | `finance` (baseline, impacts, realise without double counting, scenarios, projection, snapshots) and `capacity` (availability, commitments, plans, conflicts); onboarding financial step (B-10); dashboard money and time tiles; `POSSIBLE_IMPACT` connections. Implemented 2026-12-18 ([roadmap](../implementation/roadmap.md) Phase 6, BE-6.00…BE-6.30) |
 | 7 | Export data endpoints (rendering choice §21.8 is a frontend/infra topic) |
 | 8 | Domain extension modules, one at a time, attaching to goals/finance/capacity |
 | 9 | BFF, production IdP, account export/deletion, tracing/metrics export, threat model |

@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -20,6 +21,7 @@ import dev.myatlas.goals.NodeType;
 import dev.myatlas.goals.RewardStatus;
 import dev.myatlas.goals.domain.Goal;
 import dev.myatlas.goals.domain.GoalNode;
+import dev.myatlas.goals.domain.GoalNodeRepository;
 import dev.myatlas.goals.domain.GoalRepository;
 import dev.myatlas.goals.domain.GoalTree;
 import dev.myatlas.goals.domain.Reward;
@@ -46,16 +48,31 @@ public class GoalReadModels implements GoalQueries {
 
 	private final GoalRepository goals;
 
+	private final GoalNodeRepository nodes;
+
 	private final GoalStateLoader loader;
 
-	GoalReadModels(GoalRepository goals, GoalStateLoader loader) {
+	GoalReadModels(GoalRepository goals, GoalNodeRepository nodes, GoalStateLoader loader) {
 		this.goals = goals;
+		this.nodes = nodes;
 		this.loader = loader;
 	}
 
 	@Override
 	public List<GoalSnapshot> snapshots(OwnerId owner, Set<GoalStatus> statuses) {
 		return states(owner, statuses).stream().map(GoalReadModels::snapshot).toList();
+	}
+
+	@Override
+	public Optional<GoalRef> goal(OwnerId owner, UUID goalId) {
+		return goals.findByIdAndOwnerId(goalId, owner.value())
+			.map(goal -> new GoalRef(goal.getId(), goal.getTitle(), goal.getStatus(),
+					goal.getExpectedWeeklyEffortMinutes()));
+	}
+
+	@Override
+	public boolean hasNode(OwnerId owner, UUID goalId, UUID nodeId) {
+		return goals.findByIdAndOwnerId(goalId, owner.value()).isPresent() && nodes.existsByIdAndGoalId(nodeId, goalId);
 	}
 
 	/** {@code GET /api/v1/timeline}: {@code from}/{@code to} keep dated items whose period overlaps them. */
@@ -168,7 +185,7 @@ public class GoalReadModels implements GoalQueries {
 					.map(area -> new AreaShare(area.areaKey(), area.weight()))
 					.toList(),
 				goal.getTargetDate(), goal.getCreatedAt(), tree.goalProgress(), next,
-				state.goalReward().map(Reward::summary).orElse(null), nodes);
+				state.goalReward().map(Reward::summary).orElse(null), nodes, goal.getExpectedWeeklyEffortMinutes());
 	}
 
 	private static NodeSnapshot node(GoalState state, GoalNode node) {
