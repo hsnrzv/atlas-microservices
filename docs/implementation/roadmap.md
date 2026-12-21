@@ -161,8 +161,8 @@ which read goals only through `GoalQueries`. Delivered as one PR with one commit
 | BE-6.11 | Personal time commitments (V18): `/capacity/commitments[/{commitmentId}]` CRUD | done: V18, `CapacityIT` |
 | BE-6.12 | Time plans per goal and node (V19): `GET`/`PUT /capacity/plans/{goalId}`; clean-up on goal and node deletion | done: V19, `CapacityIT` |
 | BE-6.13 | `GET /capacity/summary?weekOf=`: available, committed, free and planned minutes with explainable conflicts; nothing is rescheduled | done: `CapacityIT`; published `CapacityQueries` |
-| BE-6.20 | Dashboard `moneySnapshot` (current month) and `timeCapacity` (current week) | done: published `FinanceQueries`; `DashboardIT`. `moneySnapshot` is `null` without figures in the month, `timeCapacity` without availability, commitments or plans |
-| BE-6.21 | `GET /connections` `POSSIBLE_IMPACT` entries with `impact` details (FQ-15) | done: `ConnectionsIT`; one entry per impact on `FINANCE`, `verified` once `COMMITTED` or `REALIZED`; `impact` is the new `ConnectionImpact` schema |
+| BE-6.20 | Dashboard `moneySnapshot` (current month) and `timeCapacity` (current week) | done: published `FinanceQueries`; `DashboardIT`. `moneySnapshot` is `null` without figures in the month, `timeCapacity` without availability, commitments or plans. Filling the `type: null` placeholders is breaking for oasdiff; PR labelled `api-breaking-change` (API-CONTRACT §11.1) |
+| BE-6.21 | `GET /connections` `POSSIBLE_IMPACT` entries with `impact` details (FQ-15) | done: `ConnectionsIT`; one entry per impact on `FINANCE`, `verified` once `COMMITTED` or `REALIZED`; `impact` is the new `ConnectionImpact` schema (same label) |
 | BE-6.30 | Exit: owner isolation in `SecurityIT`, the Gate 6 examples as an IT, `MigrationIT`, docs | done: finance owner isolation in `SecurityIT`, Gate 6 baseline check in `ProjectionIT`, finance rows in the `MigrationIT` upgrade, docs |
 
 **Gate 6 (backend):** the degree example (EUR 1,000 over 2.5 years on a `CUSTOM` schedule) and a move/rental

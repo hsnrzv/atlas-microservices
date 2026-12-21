@@ -687,6 +687,7 @@ Differences from the draft in §9, decided during implementation:
 | Rewards | No `GET …/reward`; the reward state is embedded in `Goal`/`GoalNode` and in `GET /rewards`. `GET /rewards` excludes archived goals. |
 | Timeline | Without `goalId`, archived goals are excluded; with `goalId`, that goal is returned in any status and an unknown id gives an empty list. A `nodeType` filter removes goal items. A node's `date` is its `dueDate`. `from` after `to` → `400` (`to`, `InvalidRange`). |
 | Dashboard | `horizonDays` (1–365, default 30) bounds `upcomingDeadlines`, which lists open nodes of active goals and is not capped. `lifeBalance` omits hidden areas. `moneySnapshot` and `timeCapacity` are filled since Phase 6 (§9.1). |
+| Phase 6 placeholders | Dashboard `moneySnapshot`/`timeCapacity` and Connections `impact` were published as `type: null` ("null until Phase 6"); BE-6.20/BE-6.21 changed them to `anyOf: [object, null]`. oasdiff reports this as breaking (a new `anyOf` subschema in a response), so the PR is labelled `api-breaking-change`. `v1` keeps it without `/api/v2`: the fields are still nullable, the contract announced them since Phase 3/5 (§9.1, §9.7b), the only client, `atlas` web, already treats them as optional objects, and no native client exists before Phase 10. |
 | Finance | Phase 6: see the implementation notes in §9.8. Another owner's impact, scenario or snapshot answers `404` (`SecurityIT`). |
 
 ### 11.2 Publishing and breaking-change check (Phase 4, BE-4.1)
