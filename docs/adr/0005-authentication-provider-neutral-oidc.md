@@ -93,8 +93,13 @@ test IdP, so that operating effort stays low.
 - Authority: `https://<tenant-subdomain>.ciamlogin.com/`. A custom sign-in domain needs Azure Front Door, which is
   out of MVP scope.
 - Authorization Code + PKCE for public native clients and confidential web clients are supported.
-- Self-service sign-up is disabled in the user flow (`isSignUpAllowed: false`); the owner account is created by an
-  admin (B-8).
+- ~~Self-service sign-up is disabled in the user flow (`isSignUpAllowed: false`); the owner account is created by an
+  admin (B-8).~~ **Amended 2026-12-23 (owner):** Atlas is published on the web, the App Store and Google Play, so
+  self-service sign-up is **enabled**. Sign-up, sign-in and password reset use Entra's Microsoft-hosted,
+  Atlas-branded user-flow pages. The web enters them through the BFF (`/api/auth/login`, `/api/auth/signup`) and the
+  native apps through the system browser. Email with password, no social login at launch. In-app account deletion
+  also deletes the Entra user (B-8 revised;
+  [phase-9/bff-session.md](../implementation/phase-9/bff-session.md) §2.9, decisions BFF-11…BFF-13).
 
 This decision does not change the provider-neutral design above. Issuer, client IDs, audience and secrets remain
 configuration. No Microsoft SDK is added to the backend.

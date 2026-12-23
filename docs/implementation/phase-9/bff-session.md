@@ -1,13 +1,17 @@
-# Phase 9, part 1 — web sign-in through the backend (BFF) (BE-9.00…BE-9.09)
+# Phase 9, part 1 — public accounts and web sign-in through the backend (BFF) (BE-9.00…BE-9.09)
 
-- Status: **Planned 2026-12-23**, awaiting owner approval of the decisions in §4. No code yet.
-- Scope: BFF login under `/api/auth/**`, `GET /api/v1/me`, logout, the CSRF cookie and the Spring Session JDBC
-  store. This answers FQ-22 (`phase-2-contract-review.md` §2) and implements ADR-0005 §3. Every other Phase 9 item
+- Status: **Planned 2026-12-23**, awaiting owner approval of the decisions in §4. No code yet. Revised the same day
+  for public sign-up (§2.9).
+- Product requirement (owner, 2026-12-23): Atlas is published on the web, the App Store and Google Play, so **anyone
+  can create an account**, then sign in and sign out. This replaces B-8 ("sign-up disabled, the owner account is
+  created by an admin"). Data stays private per owner, and there is still no sharing between users.
+- Scope: public sign-up, sign-in and sign-out for the web through the BFF under `/api/auth/**`, `GET /api/v1/me`,
+  the CSRF cookie and the Spring Session JDBC store. This answers FQ-22 (`phase-2-contract-review.md` §2) and implements ADR-0005 §3. Every other Phase 9 item
   (account export/deletion, migrate-only mode, tracing/metrics, threat model, prod promotion) is planned separately
   (§10).
 - Spec: `project-instruction.md` §13.1 (OIDC, BFF for the web, HttpOnly secure cookies with CSRF, no test identity in
-  production), §13.2 (no tokens or personal data in logs), §17.2 (security tests). Decisions: ADR-0005, PLAN-BACKEND
-  B-1, B-2 and B-8.
+  production), §13.2 (no tokens or personal data in logs; explicit data export and account deletion), §17.2
+  (security tests). Decisions: ADR-0005, PLAN-BACKEND B-1, B-2 and B-8 (revised, §2.9).
 - Inputs checked on 2026-12-23:
   - Boot 4.2.0 manages Spring Security 7.2.0, Spring Session 4.2.0 and Jackson 3.1.8. The starter is
     `spring-boot-starter-session-jdbc`.
@@ -28,6 +32,7 @@
 | `/api/**` | One stateless resource-server chain: JWT validated for issuer, audience, expiry and signature; CSRF off; no session |
 | Owner | `JustInTimeCurrentOwner` maps `(iss, sub)` of the JWT to `profile_app_user` and creates the owner on the first request |
 | `local` | `DevIdentityFilter` turns requests without `Authorization` into a fixed or `X-Atlas-Dev-User` subject; guards keep it out of `test`/`prod` |
+| Accounts | Planned with sign-up disabled (B-8): only accounts an admin creates in Entra could sign in |
 | test stage | Bearer tokens only (`atlas-e2e-test`, R-2); the frontend runs with `auth: false` |
 | Frontend | F4-5 is ready: bootstraps `GET /api/v1/me`, turns a `401` into a full-page `GET /api/auth/login`, and sends `X-XSRF-TOKEN` on same-origin writes |
 
@@ -65,26 +70,30 @@ key stayed `sub`, web and native sign-ins would create two owners.
 - Start-up fails if a BFF client is configured whose issuer differs from the resource server's issuer. Both
   channels must produce the same `iss`.
 
-### 2.3 Sign-in flow (Authorization Code + PKCE, confidential client)
+### 2.3 Sign-in and sign-up flow (Authorization Code + PKCE, confidential client)
 
-1. The SPA navigates to `GET /api/auth/login?returnTo=/goals/123`.
+1. The SPA navigates to `GET /api/auth/login?returnTo=/goals/123` ("Sign in") or `GET /api/auth/signup` ("Create
+   account", §2.9).
 2. The backend validates `returnTo` (§3.1). If the request is already authenticated (a session, or the development
    identity in `local`), it answers `302` to `returnTo`. Otherwise it creates a **pre-login session** (10 minutes
    idle), stores `returnTo` in it and answers `302 /api/auth/oauth2/authorization/oidc`.
 3. Spring Security stores the authorization request (`state`, `nonce`, PKCE `code_verifier`) in the session and
    answers `302` to the provider's `authorization_endpoint`. The request carries `response_type=code`,
-   `scope=openid profile`, an S256 `code_challenge` and `redirect_uri={baseUrl}/api/auth/login/oauth2/code/oidc`.
+   `scope=openid profile`, an S256 `code_challenge` and `redirect_uri={baseUrl}/api/auth/login/oauth2/code/oidc`;
+   a sign-up also carries `prompt=create`, so Entra opens the sign-up form instead of the sign-in form.
    PKCE is not automatic for confidential clients in Spring Security 7.2 (`DefaultOAuth2AuthorizationRequestResolver`
    applies it only to public clients or with `requireProofKey`), so the resolver adds it explicitly.
-4. Entra signs the user in (sign-up is disabled at the user flow, B-8) and sends the browser to the callback with
-   `?code&state` (`response_mode=query`; `form_post` would need a `SameSite=None` cookie).
+4. Entra's hosted pages sign the user in, or sign a new user up (email verified by a one-time code, password, display
+   name; §2.9), and send the browser to the callback with `?code&state` (`response_mode=query`; `form_post` would need
+   a `SameSite=None` cookie). A new account and a returning one look the same to the backend.
 5. The callback exchanges the code: client secret plus `code_verifier`, ID token validated (signature, `iss`, `aud`,
    `exp`, `nonce`). The session ID is rotated (session fixation), the idle timeout is restored to the normal value
    (§2.7) and the browser gets `302` to `returnTo` (default `/`).
 6. On any failure (`error=access_denied`, `state` mismatch, failed token exchange, missing subject claim) the
-   browser gets `302 /?authError=<code>`, **never** a `401` (§3.1), so the SPA cannot loop between the provider and
+   browser gets `302 /sign-in?authError=<code>`, **never** a `401` (§3.1), so the SPA cannot loop between the provider and
    the app.
-7. The owner is created just in time by the first API call (`/me`), as today.
+7. The owner is created just in time by the first API call (`/me`), as today. For a new account the SPA's
+   `startGuard` then opens onboarding (`/welcome`).
 
 The session holds the security context: an `OAuth2AuthenticationToken` with the `OidcUser`, which includes the ID
 token needed for logout. **No access or refresh token is kept** (BFF-2): authorized clients go to a no-op repository,
@@ -187,12 +196,69 @@ Start-up fails (`BffGuard`, next to `ResourceServerGuard`) in these cases:
 
 `test` runs without the client until the infra overlay sets it.
 
+### 2.9 Public sign-up and the account lifecycle (BFF-11…BFF-13)
+
+Atlas is a public app on the web, the App Store and Google Play: anyone can create an account. The data model has
+been owner-scoped from the start (PLAN-BACKEND B-8, ADR-0004), so only the provider setting and the entry points
+change. There is still no sharing between users (`project-instruction.md` §2.3 non-goals).
+
+- **Where the forms are (BFF-11).** Sign-up, sign-in, email verification and password reset are the
+  Microsoft-hosted pages of the Entra user flow. They carry the Atlas branding (logo, colours, links to the privacy
+  policy and terms of use), set up in `atlas-infra` runbook §2.1. Atlas never receives a password.
+  - The web reaches these pages through the BFF.
+  - The native apps (Phase 10) reach them through the system browser with PKCE (ADR-0005 §4).
+  - Both use the same user flow (several app registrations can share one), so one `oid` is one owner on every
+    device (BFF-1).
+- **Entry points.** The SPA's public page `/sign-in` has two buttons:
+  - "Create account" calls `GET /api/auth/signup`. It works like `/api/auth/login`, and the authorization request
+    also carries `prompt=create`, which opens the sign-up form directly. BE-9.00 checks that the external tenant
+    honours `prompt=create`. If it does not, the parameter is dropped and both buttons open the hosted sign-in page,
+    whose "No account? Create one" link starts sign-up.
+  - "Sign in" calls `GET /api/auth/login`.
+- **What sign-up collects.** The email address (the sign-in name, verified with a one-time code), a password and a
+  display name. The display name becomes the `name` claim, which `/me` returns. Nothing else is collected (no phone,
+  no birth date). The backend stores none of these values: the owner row holds only the issuer and the subject claim
+  (§2.2).
+- **First sign-in.** `/me` creates the owner just in time. The SPA's `startGuard` then opens onboarding, as it does
+  today.
+- **Sign-in methods at launch (BFF-12).** Email with password, with self-service password reset on the hosted page.
+  There is no social login. App Store guideline 4.8 requires an equivalent privacy-focused login service (in
+  practice Sign in with Apple) only when an app uses a third-party or social login. An app that uses only its own
+  account system is exempt. External ID supports Google, Facebook and Apple federation, so they can be added later;
+  Apple must come with the first social provider.
+- **Account deletion is a store requirement (BFF-13).**
+  - App Store guideline 5.1.1(v): an app that supports account creation must also offer account deletion within the
+    app.
+  - Google Play: the app must offer an in-app path to delete the account and its data, and a web link where users
+    can request deletion.
+
+  Account export and deletion (BE-9.10…9.19) therefore block the first store submission, not only the prod web
+  release. Deletion removes the owner's data and ends their sessions (`principal_name`, §2.4). It also deletes the
+  Entra user through Microsoft Graph (`DELETE /users/{oid}`). Otherwise the email address stays with the provider,
+  and the person could sign in again and get a new, empty owner. App-only deletion needs the Graph application
+  permission `User.ReadWrite.All` (the least-privileged option Microsoft lists for this call), so the credential is
+  isolated and planned with BE-9.1x. Entra keeps a deleted user restorable for 30 days.
+- **Abuse.** Open sign-up lets anyone create accounts and data.
+  - Entra verifies the email address at sign-up and has built-in brute-force protection.
+  - Atlas adds rate limits on `/api/auth/**` at the Ingress (infra hand-off, §7) and a weekly look at new sign-ups
+    (`auth.sign-in.succeeded` for new owners, §2.7). The per-owner list limits are reviewed in the threat model
+    (BE-9.4x).
+  - Paid fraud protection (the Arkose Labs and HUMAN integrations that Microsoft lists) is added only if abuse
+    appears.
+  - The first 50,000 monthly active users are free; above that, Entra bills per active user through the linked
+    subscription, which the existing budget alerts cover (`atlas-infra` ADR-0009).
+- **Test stage.** `test.myatlas.dev` stays allow-listed (NSG), so sign-up there works only from allowed addresses.
+  The flow is the same as on prod.
+- **Legal.** The privacy policy, terms of use and imprint must exist before the public prod release (`atlas`
+  production-readiness §1.8). They are linked from `/sign-in`, from the hosted Entra pages and from the store
+  listings. Whether each owner's accepted terms version is recorded is an owner (legal) question for BE-9.1x.
+
 ## 3. API contract (answers FQ-22)
 
 `/api/auth/**` are browser navigation and session endpoints: they are documented here and in API-CONTRACT, and left
 out of the OpenAPI snapshot (`springdoc.paths-to-exclude`, BFF-8). `GET /api/v1/me` is in the snapshot.
 
-### 3.1 `GET /api/auth/login[?returnTo=]`
+### 3.1 `GET /api/auth/login[?returnTo=]` and `GET /api/auth/signup[?returnTo=]`
 
 - `returnTo` is optional; the default is `/`.
 - It is accepted if it is a relative SPA path, which means all of the following hold:
@@ -206,13 +272,14 @@ out of the OpenAPI snapshot (`springdoc.paths-to-exclude`, BFF-8). `GET /api/v1/
 
 | Situation | Response |
 |---|---|
-| Not signed in, client configured | `302 /api/auth/oauth2/authorization/oidc` (pre-login session with `returnTo`) |
+| Not signed in, client configured | `302 /api/auth/oauth2/authorization/oidc` (pre-login session with `returnTo`; for `signup` also a flag that adds `prompt=create`) |
 | Already signed in, or development identity enabled | `302 <returnTo>` |
 | No client configured and no development identity | `404 RESOURCE_NOT_FOUND` |
 
 Callback outcomes (`/api/auth/login/oauth2/code/oidc`, called only by the provider): success gives
-`302 <returnTo>`. Failure gives `302 /?authError=access_denied` (the user cancelled) or `302 /?authError=sign_in_failed`
-(anything else). The `authError` codes are contract values.
+`302 <returnTo>`. Failure gives `302 /sign-in?authError=access_denied` (the user cancelled) or
+`302 /sign-in?authError=sign_in_failed` (anything else). The `authError` codes are contract values. Both endpoints
+behave the same; only the page Entra opens first differs.
 
 ### 3.2 `GET /api/v1/me`
 
@@ -244,10 +311,13 @@ or `{"logoutUrl": null}`. Without the header, or with a wrong one, it answers `4
 | BFF-4 | Attribute format | JSON (`jsonb`) through `SecurityJacksonModules`; unreadable means signed out | JDK serialization (`BYTEA`, DDL verbatim): no custom SQL, but deserializing database bytes widens a database compromise towards code execution and breaks more easily on upgrades |
 | BFF-5 | CSRF cookie and token source | `XSRF-TOKEN` (as FQ-22, no frontend change), header-only, bearer and the local dev header exempt | `__Host-XSRF-TOKEN`: closes cookie tossing at the cookie level too, but needs a frontend change and `Secure` cookies on `http://localhost`, which WebKit (in the local e2e matrix) may refuse |
 | BFF-6 | Logout response | `200 {logoutUrl}`; the SPA navigates | `302` to the provider: fails under `fetch` and `connect-src 'self'`; a form `POST` would need `form-action` to allow `ciamlogin.com` |
-| BFF-7 | Sign-in failure | `302 /?authError=access_denied\|sign_in_failed`; the SPA shows a message and a sign-in button instead of redirecting | `401` or a JSON error page: the SPA would loop, or the user would land on raw JSON |
+| BFF-7 | Sign-in failure | `302 /sign-in?authError=access_denied\|sign_in_failed`; the public sign-in page shows a message and its buttons instead of redirecting | `401` or a JSON error page: the SPA would loop, or the user would land on raw JSON |
 | BFF-8 | `/api/auth/**` in OpenAPI | Excluded; documented in API-CONTRACT; `/me` included | Include them: they are navigation endpoints with `302` responses and generate no useful client code |
 | BFF-9 | Pre-login sessions | 10 min idle | Store the authorization request in an encrypted cookie: no database row before sign-in, but more code and key management |
 | BFF-10 | When the client is required | `prod` must have it; `test` optional until the infra overlay sets it | Required on `test` too: blocks backend releases until INF-9.1 values are wired |
+| BFF-11 | Public sign-up and its forms (§2.9; revises B-8) | Self-service sign-up enabled in the Entra user flow; Microsoft-hosted, Atlas-branded sign-up, sign-in and password-reset pages; `GET /api/auth/signup` adds `prompt=create` | Own forms through Entra's native authentication API: in-app look, but Atlas code then handles passwords and one-time codes, browser apps need a verified custom URL domain behind Azure Front Door (a paid reverse proxy), and the BFF and native apps each need their own form flows. Sign-up stays disabled: every user created by hand, which rules out a public store app |
+| BFF-12 | Sign-in methods at launch | Email with password (plus password reset); no social login, so App Store guideline 4.8 does not apply | Email one-time code only (no password): simpler for users, but every sign-in waits for an email. Google or Apple login: fewer passwords, but Sign in with Apple becomes mandatory with any other social provider, and each provider is another app registration and secret to rotate |
+| BFF-13 | Account deletion scope | Store blocker: in-app deletion plus a web deletion link; deletes Atlas data, sessions and the Entra user (Graph, isolated credential), planned in BE-9.1x | Delete only Atlas data and leave the Entra user: no Graph permission, but the email stays at the provider and signing in again creates an empty account |
 
 ## 5. Items
 
@@ -255,16 +325,16 @@ One PR (`feat/phase-9-bff-session`), one commit per item, as in Phases 6 and 7. 
 
 | ID | Item | Done when |
 |---|---|---|
-| BE-9.00 | This plan; local framework check (at most half a day, folded into BE-9.02 if green): `SecurityJacksonModules` round-trips an `OAuth2AuthenticationToken` with `DefaultOidcUser` and an `OAuth2AuthorizationRequest` through `jsonb`; Spring Session JDBC runs on Flyway-created tables; the stub OIDC provider (§6) drives a full login in MockMvc; Entra docs confirm that `end_session_endpoint` accepts `id_token_hint` and `post_logout_redirect_uri` | Plan approved (§4); findings recorded here (§4a) |
+| BE-9.00 | This plan; local framework check (at most half a day, folded into BE-9.02 if green): `SecurityJacksonModules` round-trips an `OAuth2AuthenticationToken` with `DefaultOidcUser` and an `OAuth2AuthorizationRequest` through `jsonb`; Spring Session JDBC runs on Flyway-created tables; the stub OIDC provider (§6) drives a full login in MockMvc; Entra docs confirm that `end_session_endpoint` accepts `id_token_hint` and `post_logout_redirect_uri`; in the test tenant (after the infra user flow exists), an authorize URL with `prompt=create` opens the sign-up form and a new account's ID token carries `name` and `oid` | Plan approved (§4); findings recorded here (§4a) |
 | BE-9.01 | Owner key claim (§2.2): `atlas.security.subject-claim`; `AuthenticatedSubject` for JWT and OIDC users; the development identity writes the claim | Unit tests for both principal types and the missing claim (`401`); IT: a bearer token and a session with the same `oid` but different `sub` resolve to one owner |
 | BE-9.02 | Session store (§2.4): starter, V120, JSON conversion and SQL, unreadable-means-absent, session cookie, `initialize-schema: never` | `SessionStoreIT`: a JSON row round-trips, a corrupted row gives `401` (not `500`), the row has no access or refresh token, and expired rows are cleaned up. `SessionStoreConstraintsIT` covers `ux_`/`fk_` (`ConstraintCoverageIT`); `MigrationIT` green; THIRD-PARTY-NOTICES |
 | BE-9.03 | Two chains and CSRF (§2.1, §2.5): routing by `Authorization`, header-only handler, exemptions, `CSRF_REJECTED` | `SecurityIT` CSRF matrix (§6); bearer tests unchanged and green; local check with `atlas` `npm start` (writes carry `X-XSRF-TOKEN`) |
-| BE-9.04 | Sign-in (§2.3, §3.1): `GET /api/auth/login`, `returnTo` validation, PKCE S256, callback, ID rotation, `authError` redirects, no-op authorized-client repository, `BffGuard`, `server.forward-headers-strategy: native` | `BffLoginIT` against the stub provider: full flow, PKCE and `nonce` checked by the stub, open-redirect cases, failure codes, `https` `redirect_uri` behind `X-Forwarded-Proto`; `BffGuardTest` |
+| BE-9.04 | Sign-in and sign-up (§2.3, §2.9, §3.1): `GET /api/auth/login` and `GET /api/auth/signup` (`prompt=create`), `returnTo` validation, PKCE S256, callback, ID rotation, `authError` redirects, no-op authorized-client repository, `BffGuard`, `server.forward-headers-strategy: native` | `BffLoginIT` against the stub provider: full flow for both entry points (the stub records `prompt=create` only for sign-up), PKCE and `nonce` checked by the stub, open-redirect cases, failure codes, `https` `redirect_uri` behind `X-Forwarded-Proto`; `BffGuardTest` |
 | BE-9.05 | `GET /api/v1/me` (§3.2) in `profile` | `MeIT` (session, bearer, development identity, `401`, just-in-time owner); snapshot updated (additive); `SecurityIT` covers it through the snapshot |
 | BE-9.06 | Logout (§2.6, §3.3): JSON success handler built on Spring's OIDC client-initiated logout URL builder | `LogoutIT`: row deleted, cookies expired, `logoutUrl` with `id_token_hint` and `post_logout_redirect_uri`, `null` without an IdP session, `403` without the header, idempotent |
 | BE-9.07 | Lifetime and limits (§2.7): idle and absolute timeouts, pre-login 10 min, security event logs | `SessionLifetimeIT` with a fixed `Clock`; a log assertion that no token or code is logged |
-| BE-9.08 | Configuration and rollout: README "Configuration" and "Sign-in (BFF)"; infra hand-off values (§7); the owner verifies on test after the infra overlay change | On `test.myatlas.dev`: sign in as the owner; `/me` shows the display name; a write succeeds with XSRF; logout ends the Entra session; `npm run e2e:test-stage` (bearer) still green; app-only `oid` equals `sub`, or the e2e owner is recreated (§2.2) |
-| BE-9.09 | Exit: docs and gate | ADR-0005 amendment (BFF-1…BFF-9); API-CONTRACT §1, §4 (`CSRF_REJECTED`), new §9.0 "Session and identity", §12–§13; PLAN-BACKEND §4.5 and §10 (replicas now share sessions); PLAN-DATABASE (V120, framework tables); DOMAIN-MODULES (`/me` in `profile`); roadmap |
+| BE-9.08 | Configuration and rollout: README "Configuration" and "Sign-in (BFF)"; infra hand-off values (§7); the owner verifies on test after the infra overlay change | On `test.myatlas.dev`: a new account signs up from `/sign-in` (email code, password, display name) and lands in onboarding; sign out, then sign in again with the same account and get the same data; password reset works; `/me` shows the display name; a write succeeds with XSRF; logout ends the Entra session; `npm run e2e:test-stage` (bearer) still green; app-only `oid` equals `sub`, or the e2e owner is recreated (§2.2) |
+| BE-9.09 | Exit: docs and gate | ADR-0005 amendment (BFF-1…BFF-13); API-CONTRACT §1, §4 (`CSRF_REJECTED`), new §9.0 "Session and identity", §12–§13; PLAN-BACKEND §4.5, §10 (replicas now share sessions) and B-8; PLAN-DATABASE (V120, framework tables); DOMAIN-MODULES (`/me` in `profile`); roadmap |
 
 ## 6. Tests
 
@@ -287,8 +357,8 @@ One PR (`feat/phase-9-bff-session`), one commit per item, as in Phases 6 and 7. 
 
 | To | What | When |
 |---|---|---|
-| `atlas-infra` (test, then prod in its own tenant) | Overlay: client ID, provider issuer (= resource-server issuer), `ATLAS_SECURITY_SUBJECT_CLAIM=oid`; ExternalSecret for `atlas-web-client-secret`. Optional: drop `offline_access` and `access_as_user` from `atlas-web-test` (BFF-2). The callback and post-logout URIs in runbook §2.1 already match. Backend egress to `*.ciamlogin.com` exists for JWKS; the token endpoint is on the same host | After BE-9.04 merges; the prod tenant with INF-9.1 (prod) |
-| `atlas` | `auth: true` for test and prod builds. Sign-out: `POST /api/auth/logout`, then `location.assign(logoutUrl ?? '/')`, after which the SPA shows "signed out" instead of an automatic sign-in. On `?authError=` show a message and a sign-in button (no auto-redirect). Optionally pass `returnTo` with the current path. Handle `403 CSRF_REJECTED` (reload, then retry once). Generate the `Me` type from the snapshot. Local e2e needs no change | After BE-9.06 merges |
+| `atlas-infra` (test, then prod in its own tenant) | User flow with **sign-up enabled** (email with password, display name collected) and Atlas company branding with privacy and terms links, replacing the sign-up-disabled flow in runbook §2.1; no admin-created accounts. Rate limits on `/api/auth/**` at the Ingress. Later, with BE-9.1x: an app registration with Graph `User.ReadWrite.All` for account deletion. Overlay: client ID, provider issuer (= resource-server issuer), `ATLAS_SECURITY_SUBJECT_CLAIM=oid`; ExternalSecret for `atlas-web-client-secret`. Optional: drop `offline_access` and `access_as_user` from `atlas-web-test` (BFF-2). The callback and post-logout URIs in runbook §2.1 already match. Backend egress to `*.ciamlogin.com` exists for JWKS; the token endpoint is on the same host | After BE-9.04 merges; the prod tenant with INF-9.1 (prod) |
+| `atlas` | `auth: true` for test and prod builds. A public page `/sign-in` with "Create account" (`/api/auth/signup`) and "Sign in" (`/api/auth/login`), links to the privacy policy and terms; a visitor without a session lands there instead of being redirected to Entra. A sign-out button (profile menu): `POST /api/auth/logout`, then `location.assign(logoutUrl ?? '/sign-in')`; Entra returns to `/`, which shows `/sign-in` again. On `/sign-in?authError=` show a message next to the buttons. A session that expires during use still sends the user to `/api/auth/login?returnTo=<current path>`. Later, with BE-9.1x: "Delete account" in the profile page and a public deletion-request page for Google Play. Optionally pass `returnTo` with the current path. Handle `403 CSRF_REJECTED` (reload, then retry once). Generate the `Me` type from the snapshot. Local e2e needs no change | After BE-9.06 merges |
 
 ## 8. Risks
 
@@ -297,14 +367,18 @@ One PR (`feat/phase-9-bff-session`), one commit per item, as in Phases 6 and 7. 
 | Two owners for one person (pairwise `sub`) | BFF-1 (`oid`), the issuer-equality guard, and the IT with the same `oid` but different `sub` |
 | Login loop between SPA and provider | The callback never answers `401` (BFF-7); the frontend does not auto-redirect on `authError` or after sign-out |
 | Client secret expires (180 days) and sign-in breaks | Logged `auth.sign-in.failed` with the provider code; rotation runbook (INF-9.7); the bearer path keeps working |
-| Session rows from unauthenticated `/api/auth/login` calls | 10-minute pre-login idle timeout and per-minute clean-up; edge rate limiting goes to the threat model (BE-9.4x/INF-9.8) |
+| Session rows from unauthenticated `/api/auth/login` and `/api/auth/signup` calls | 10-minute pre-login idle timeout and per-minute clean-up; Ingress rate limits on `/api/auth/**` (§7) |
+| Bot or spam sign-ups (open sign-up) | Email verification and brute-force protection at Entra; Ingress rate limits; sign-up count monitored; paid fraud protection only if needed (§2.9) |
+| Store rejection: no in-app account deletion | BFF-13: BE-9.1x blocks the first store submission |
+| `prompt=create` not honoured by the tenant | Checked in BE-9.00; the fallback is the hosted page's "Create one" link (§2.9) |
 | Session format changes on upgrade | Unreadable means signed out (`401`), never `500`; tested with a corrupted row |
 | Same-site test subdomain | `__Host-` session cookie and header-only CSRF token (BFF-5) |
 | Cookie-authenticated writes from a forged page | `SameSite=Lax` session cookie plus the CSRF header; JSON-only endpoints |
 
-## 9. Gate 9.1 (web sign-in)
+## 9. Gate 9.1 (public web sign-up, sign-in and sign-out)
 
-On the test stage, the owner signs in through Entra with sign-up disabled. The browser holds only
+On the test stage, a new user creates an account from `/sign-in` on Entra's branded pages without any admin step,
+lands in onboarding, signs out, and signs in again to the same data. The browser holds only
 `__Host-atlas-session` and `XSRF-TOKEN`, no token is in browser storage, and the session row holds only the ID token (no access or refresh token). `/me` returns the
 display name. Writes without the CSRF header get `403`. Logout ends both the backend session and the Entra session.
 The bearer path (e2e) is unchanged. Sessions survive a backend restart. `atlas` runs with `auth: true` against test.
@@ -314,7 +388,7 @@ Every item in §5 is done with green CI. ADR-0005 and API-CONTRACT describe the 
 
 | IDs | Item | Depends on |
 |---|---|---|
-| BE-9.10…9.19 | Account export and deletion (`/api/v1/account`, every table that exists then; deletion also ends sessions by `principal_name`); decision §4.1 on the Phase 7/8 modules | This part |
+| BE-9.10…9.19 | Account export and deletion (`/api/v1/account`, every table that exists then; deletion also ends sessions by `principal_name` and deletes the Entra user, BFF-13). **Blocks the first App Store and Google Play submission** (§2.9); decision §4.1 on the Phase 7/8 modules | This part |
 | BE-9.20…9.29 | Migrate-only mode for the PreSync Job and the two database roles (ADR-0008, INF-9.5, B-7, D-4) | — |
 | BE-9.30…9.39 | Tracing and metrics export (W3C `traceparent`, `traceId` on `5xx`, FQ-21) | — |
 | BE-9.40…9.49 | Threat model (with INF-9.8), production Entra configuration and the first prod release (INF-9.9) | All of the above |
@@ -328,6 +402,13 @@ Every item in §5 is done with green CI. ADR-0005 and API-CONTRACT describe the 
   <https://docs.spring.io/spring-security/reference/servlet/exploits/csrf.html> (accessed 2026-12-23).
 - Spring Session JDBC reference, JSON attributes and the clean-up job:
   <https://docs.spring.io/spring-session/reference/configuration/jdbc.html> (accessed 2026-12-23).
+- Microsoft Entra External ID, sign-up and sign-in user flows (email with password or one-time code; Google, Facebook,
+  Apple federation): <https://learn.microsoft.com/en-us/entra/external-id/customers/how-to-user-flow-sign-up-sign-in-customers>;
+  Microsoft Graph, delete user (permissions): <https://learn.microsoft.com/en-us/graph/api/user-delete>; External ID
+  FAQ (50,000 free MAU) and security guidance (fraud protection integrations) (accessed 2026-12-23).
+- App Store Review Guidelines 4.8 (login services) and 5.1.1(v) (account deletion):
+  <https://developer.apple.com/app-store/review/guidelines/>; Google Play account deletion requirements:
+  <https://support.google.com/googleplay/android-developer/answer/13327111> (accessed 2026-12-23).
 - Microsoft identity platform, ID token and access token claims (`sub` pairwise, `oid` stable):
   <https://learn.microsoft.com/en-us/entra/identity-platform/id-token-claims-reference>,
   <https://learn.microsoft.com/en-us/entra/identity-platform/access-token-claims-reference> (accessed 2026-12-23).
