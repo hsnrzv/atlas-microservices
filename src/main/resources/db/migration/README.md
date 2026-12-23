@@ -78,6 +78,13 @@ into the next free range above the highest version on `main` (`V80`+), because F
 
 ### freelance (V40–V49)
 
+| Version | Purpose |
+|---|---|
+| `V40__freelance_create_profile.sql` | `freelance_profile`: one per owner (`ux_freelance_profile_owner`), target monthly side income and date, desired project count (1–100) and types, logical goal/node link, notes. |
+| `V41__freelance_create_project.sql` | `freelance_project`: pipeline stage (`LEAD`…`LOST`), `closed_on` exactly for `COMPLETED`/`LOST`, free-text client label and kind, information-only estimated value, expected dates (`end >= start`), logical goal/node link; `uq_freelance_project_owner_id_id` is the target of the composite FKs of V42/V43. |
+| `V42__freelance_create_time_entry.sql` | `freelance_time_entry`: minutes (1–1440) on a day for one project of the same owner (`fk_freelance_time_entry_project` on (`owner_id`, `project_id`), `ON DELETE CASCADE`), optional note. |
+| `V43__freelance_create_project_income.sql` | `freelance_project_income`: links a project to the finance `INCOME` goal impacts it earns (`impact_id` is a logical reference, no FK across modules); PK (`project_id`, `impact_id`), cascades with the project, `ux_freelance_project_income_impact` (one project per impact). |
+
 ### property (V50–V59)
 
 ### relationship (V60–V69)

@@ -722,10 +722,41 @@ Rules:
   `sessionCount ≥ targetSessionsPerWeek` (`null` without a target); `capacityConflicts` are the week's conflicts of
   `GET /capacity/summary`.
 
-### 9.13 Freelance (Phase 8, extension 4, planned BE-8.31…BE-8.36)
+### 9.13 Freelance (Phase 8, extension 4, implemented BE-8.31…BE-8.36)
 
-`/api/v1/freelance`, tag `Freelance`: profile, projects (with finance income links), time entries,
-`GET /freelance/summary`. See [the plan](../implementation/phase-8/freelance.md) §3.
+| Method | Path | Purpose |
+|---|---|---|
+| `GET`/`PUT` | `/api/v1/freelance/profile` | Target monthly side income and date, desired project count (1–100) and types, the side-business goal/node (`goalId`, `nodeId`) and notes; one versioned singleton, `If-Match` on `PUT` (`"0"` before the first write) |
+| `GET`/`POST` | `/api/v1/freelance/projects` | Projects (name, client label, kind, stage, closing date, estimated value, expected dates, goal/node link, notes, `incomeImpactIds`); filters `stage` (repeatable), `goalId`; default sort `stage` in pipeline order, then `name` |
+| `GET`/`PUT`/`DELETE` | `/api/v1/freelance/projects/{freelanceProjectId}` | Read/replace/delete a project (`If-Match` on `PUT`/`DELETE`); `DELETE` removes its time entries and income links |
+| `GET`/`POST` | `/api/v1/freelance/projects/{freelanceProjectId}/time-entries` | Time logged on a project (`occurredOn`, `durationMinutes` 1–1440, note); filters `from`, `to`; default sort `occurredOn` descending |
+| `GET`/`PUT`/`DELETE` | `/api/v1/freelance/projects/{freelanceProjectId}/time-entries/{timeEntryId}` | Read/replace/delete a time entry (`If-Match` on `PUT`/`DELETE`) |
+| `GET` | `/api/v1/freelance/summary?from=&to=` | Read model for a period (default: the current calendar month): target, projects per stage, active vs desired count, minutes per project, expected and realised income per project, unassigned income, monthly totals per currency |
+
+Rules:
+
+- **Money that counts stays in finance** ([phase-8](../implementation/phase-8/README.md) O-5). Current side income
+  is the finance baseline income with `kind = FREELANCE`; a project's expected income is a finance `INCOME` goal
+  impact (`PLANNED`, `SCENARIO`, `COMMITTED`) and actual income is that impact after `/realize` (`REALIZED`).
+  Freelance stores only the links (`incomeImpactIds`) and never writes finance. `estimatedValue` is the owner's
+  estimate for reference only and is never summed.
+- Goal references follow §9.10: unknown or another owner's goal/node → `404`; `nodeId` without `goalId` → `400`;
+  a new link to an archived goal → `422`. Deleting a goal clears `goalId`/`nodeId` of the profile and projects;
+  deleting nodes clears `nodeId`; their version increases.
+- `stage` defaults to `LEAD` (`LEAD`, `PROPOSED`, `ACTIVE`, `PAUSED`, `COMPLETED`, `LOST`). `closedOn` is required
+  for `COMPLETED` and `LOST`, must be `null` otherwise and not be in the future (`400`); `expectedEnd` not before
+  `expectedStart` (`400`).
+- `incomeImpactIds` (full replacement, `null` = none, at most 50, no duplicates → `400`): every id must be one of
+  the owner's finance goal impacts (`404`), of category `INCOME` (`422`) and not linked to another project (`422`).
+  Finance publishes no deletion event: a link whose impact was deleted is left out of `incomeImpactIds` and dropped
+  on the project's next write.
+- Projects derive `minutesLogged` (all time) and `lastWorkedOn`. Time entries are refused on `LOST` projects
+  (`422`) and for future days (`400`); `from` after `to` → `400`.
+- Summary: `projects` are the open ones plus closed ones with time or income in the period, in pipeline order;
+  each project lists its linked `INCOME` impacts as finance returns them, split into `expected` and `realised`;
+  `unassignedIncome` are `INCOME` impacts of the profile's goal that no project links. Each impact appears once.
+  `expectedMonthly`/`realisedMonthly` sum, per currency, the `MONTHLY` impacts that apply to a day of the period;
+  other frequencies are listed only. Amounts are never converted between currencies.
 
 ### 9.14 Property (Phase 8, extension 5, planned BE-8.41…BE-8.44)
 
@@ -830,7 +861,7 @@ Differences from the draft in §9, decided during implementation:
 | Career | Phase 8: see the rules in §9.10. Another owner's skill, assessment or learning item, and references to another owner's goal or skill, answer `404` (`CareerSecurityIT`). |
 | Hobbies | Phase 8, planned: §9.11. Owner isolation in `HobbiesSecurityIT`. |
 | Fitness | Phase 8, planned: §9.12. Owner isolation in `FitnessSecurityIT`. |
-| Freelance | Phase 8, planned: §9.13. Owner isolation in `FreelanceSecurityIT`. |
+| Freelance | Phase 8: see the rules in §9.13. Another owner's project or time entry, and references to another owner's goal or finance impact, answer `404`; the summary only reads the owner's data (`FreelanceSecurityIT`). |
 | Property | Phase 8, planned: §9.14. Owner isolation in `PropertySecurityIT`. |
 | Relationship | Phase 8, planned: §9.15. Owner isolation in `RelationshipSecurityIT`. |
 | Trading learning | Phase 8, planned: §9.16. Owner isolation in `TradingLearningSecurityIT`. |
