@@ -5,7 +5,8 @@
 - Spec: `project-instruction.md` §6.8 (hobbies and skills), §12.2 (future `hobby`, `hobby_level_assessment`,
   `hobby_practice_session`), §13. Shared rules: [README](README.md) §2–§4 (read first).
 - Package `dev.myatlas.hobbies`, table prefix `hobby_`, path prefix `/api/v1/hobbies`, OpenAPI tag `Hobbies`,
-  Flyway **V23–V29** (uses V23–V25). Merges first.
+  Flyway **V80–V82**: planned as V23–V29, renumbered because fitness (V30–V34) and freelance (V40–V43) merged
+  first and Flyway runs without `outOfOrder` (README §3).
 - Allowed dependencies: `shared`, `goals` (`GoalQueries`, `GoalDeleted`, `GoalNodesDeleted`), `capacity`
   (`CapacityQueries.weekSummary`).
 
@@ -26,7 +27,7 @@ Out of scope: recommendations, social features, practice reminders, any change t
 All tables: `id uuid pk`, `owner_id uuid not null`, `created_at`, `updated_at`; versioned tables have
 `version bigint not null default 0`. Indexes on `owner_id` and every FK.
 
-**V23 `hobby`** — `name varchar(120) not null`, `priority smallint not null` (1–5), `status varchar(16) not null`
+**V80 `hobby`** — `name varchar(120) not null`, `priority smallint not null` (1–5), `status varchar(16) not null`
 (`ACTIVE`, `PAUSED`, `STOPPED`), `desired_outcome varchar(500)`, `target_level smallint` (1–5, null = none),
 `target_sessions_per_week smallint` (1–14, null = none), `time_windows varchar(500)` (free text: "weekday evenings"),
 `goal_id uuid`, `node_id uuid`, `notes varchar(4000)`, `version`.
@@ -35,12 +36,12 @@ Constraints: `ck_hobby_priority`, `ck_hobby_status`, `ck_hobby_target_level`, `c
 `ux_hobby_owner_name` (unique `owner_id, lower(name)`), `uq_hobby_owner_id_id` (`owner_id, id`; FK target only →
 `@NotViolable`).
 
-**V24 `hobby_level_assessment`** — `hobby_id uuid not null`, `assessed_on date not null`, `level smallint not null`
+**V81 `hobby_level_assessment`** — `hobby_id uuid not null`, `assessed_on date not null`, `level smallint not null`
 (1–5), `note varchar(1000)`; no version (create/delete only). FK `fk_hobby_level_assessment_hobby`
 (`owner_id, hobby_id`) → `hobby (owner_id, id)` `on delete cascade`; `ck_hobby_level_assessment_level`.
 Max 200 assessments per hobby (`422`).
 
-**V25 `hobby_practice_session`** — `hobby_id uuid not null`, `occurred_on date not null`,
+**V82 `hobby_practice_session`** — `hobby_id uuid not null`, `occurred_on date not null`,
 `duration_minutes integer not null` (1–1440), `note varchar(1000)`, `version`.
 FK `fk_hobby_practice_session_hobby` (`owner_id, hobby_id`) → `hobby` `on delete cascade`;
 `ck_hobby_practice_session_duration`; index (`hobby_id, occurred_on desc`).
@@ -96,9 +97,9 @@ Path variables: `{hobbyId}`, `{hobbyAssessmentId}`, `{practiceSessionId}`.
 | ID | Item |
 |---|---|
 | BE-8.10 | Plan (this file, README, shared-doc sections) — done |
-| BE-8.11 | V23 `hobby`; CRUD `/hobbies`, filters, sort; goal links through `GoalQueries` (404/400/422) — done |
-| BE-8.12 | V24 assessments; `POST`/`DELETE` assessments; derived `currentLevel`, `levelGap`; limit 200 — done |
-| BE-8.13 | V25 practice sessions; CRUD; date and duration rules — done |
+| BE-8.11 | V80 `hobby`; CRUD `/hobbies`, filters, sort; goal links through `GoalQueries` (404/400/422) — done |
+| BE-8.12 | V81 assessments; `POST`/`DELETE` assessments; derived `currentLevel`, `levelGap`; limit 200 — done |
+| BE-8.13 | V82 practice sessions; CRUD; date and duration rules — done |
 | BE-8.14 | `GoalCleanup` listeners (`GoalDeleted`, `GoalNodesDeleted`) — done |
 | BE-8.15 | `GET /hobbies/week` read model with `CapacityQueries` — done |
 | BE-8.19 | Exit: `HobbiesIT`, `HobbiesConstraintsIT`, `HobbiesSecurityIT`, snapshot, docs ("implemented") — done |

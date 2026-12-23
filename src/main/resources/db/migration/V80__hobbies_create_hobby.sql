@@ -1,4 +1,4 @@
--- V23 hobbies: hobbies the owner practises and wants to improve (project-instruction §6.8, BE-8.11), with priority,
+-- V80 hobbies: hobbies the owner practises and wants to improve (project-instruction §6.8, BE-8.11), with priority,
 -- status, desired outcome, an optional target level (1-5) and cadence target (sessions per week, a count, not time).
 -- goal_id and node_id are logical references into the goals module; GoalDeleted / GoalNodesDeleted clear them in the
 -- deleting transaction. Planned weekly time is a capacity time plan on the goal; money is finance (no money here).

@@ -11,7 +11,7 @@ import dev.myatlas.AbstractConstraintsIT;
 import dev.myatlas.NotViolable;
 
 /**
- * Negative tests for every check, unique and foreign-key constraint of the hobby tables (V23–V25), plus the owner
+ * Negative tests for every check, unique and foreign-key constraint of the hobby tables (V80–V82), plus the owner
  * {@code RESTRICT} and aggregate {@code CASCADE} behaviour (PLAN-DATABASE §10).
  */
 @NotViolable(value = "uq_hobby_owner_id_id", reason = "superset of the primary key; exists as the target of composite FKs")
@@ -36,7 +36,7 @@ class HobbiesConstraintsIT extends AbstractConstraintsIT {
 		owner = insertOwner();
 	}
 
-	// V23 hobby
+	// V80 hobby
 
 	@Test
 	void hobbyNeedsAnExistingOwner() {
@@ -72,7 +72,7 @@ class HobbiesConstraintsIT extends AbstractConstraintsIT {
 		insertHobby(insertOwner(), "Guitar");
 	}
 
-	// V24 assessments, V25 sessions
+	// V81 assessments, V82 sessions
 
 	@Test
 	void assessmentNeedsTheOwnersHobbyAndALevelOfOneToFive() {

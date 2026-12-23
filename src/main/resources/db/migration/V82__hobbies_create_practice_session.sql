@@ -1,4 +1,4 @@
--- V25 hobbies: the log of practice sessions (BE-8.13): actual time spent on a hobby on a day (1-1440 minutes).
+-- V82 hobbies: the log of practice sessions (BE-8.13): actual time spent on a hobby on a day (1-1440 minutes).
 -- Planned time is a capacity time plan on the hobby's goal; this log never feeds capacity. Removed with the hobby;
 -- the composite FK keeps the session's owner equal to the hobby's owner.
 

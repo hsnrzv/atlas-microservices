@@ -64,17 +64,34 @@ Each extension owns one version range and adds its rows under its own heading on
 (`docs/implementation/phase-8/README.md`). Ranges merge in this order; a PR that merges out of order renumbers
 into the next free range above the highest version on `main` (`V80`+), because Flyway runs without `outOfOrder`.
 
-### hobbies (V23–V29)
+### hobbies (V23–V29, renumbered to V80–V82)
 
-| File | Content |
+Merged after fitness and freelance, so the migrations moved into the next free range above them.
+
+| Version | Purpose |
 |---|---|
-| `V23__hobbies_create_hobby.sql` | `hobby`: name unique per owner ignoring case, priority, status, desired outcome, target level 1–5, sessions per week, time windows, logical goal/node link, notes. |
-| `V24__hobbies_create_level_assessment.sql` | `hobby_level_assessment`: dated self-assessed levels 1–5 (owner-checked composite FK, CASCADE with the hobby). |
-| `V25__hobbies_create_practice_session.sql` | `hobby_practice_session`: practice date, minutes 1–1440 and note (owner-checked composite FK, CASCADE with the hobby). |
+| `V80__hobbies_create_hobby.sql` | `hobby`: name unique per owner ignoring case, priority, status, desired outcome, target level 1–5, sessions per week, time windows, logical goal/node link, notes. |
+| `V81__hobbies_create_level_assessment.sql` | `hobby_level_assessment`: dated self-assessed levels 1–5 (owner-checked composite FK, CASCADE with the hobby). |
+| `V82__hobbies_create_practice_session.sql` | `hobby_practice_session`: practice date, minutes 1–1440 and note (owner-checked composite FK, CASCADE with the hobby). |
 
 ### fitness (V30–V39)
 
+| Version | Purpose |
+|---|---|
+| `V30__fitness_create_profile.sql` | `fitness_profile`: one per owner, sessions per week today and as target, self-assessed strength, rest days, logical goal/node link, notes. |
+| `V31__fitness_create_metric.sql` | `fitness_metric`: tracked metrics (name unique per owner ignoring case, kind, fitness-local unit, direction, optional target, logical goal/node link). |
+| `V32__fitness_create_metric_entry.sql` | `fitness_metric_entry`: dated values of a metric (immutable, owner-checked composite FK, CASCADE with the metric). |
+| `V33__fitness_create_training_session.sql` | `fitness_training_session`: logged sessions (date, kind, title, 1–1440 minutes, perceived effort 1–10). |
+| `V34__fitness_create_product_note.sql` | `fitness_product_note`: supplement, equipment and nutrition notes with status and an information-only cost with frequency. |
+
 ### freelance (V40–V49)
+
+| Version | Purpose |
+|---|---|
+| `V40__freelance_create_profile.sql` | `freelance_profile`: one per owner (`ux_freelance_profile_owner`), target monthly side income and date, desired project count (1–100) and types, logical goal/node link, notes. |
+| `V41__freelance_create_project.sql` | `freelance_project`: pipeline stage (`LEAD`…`LOST`), `closed_on` exactly for `COMPLETED`/`LOST`, free-text client label and kind, information-only estimated value, expected dates (`end >= start`), logical goal/node link; `uq_freelance_project_owner_id_id` is the target of the composite FKs of V42/V43. |
+| `V42__freelance_create_time_entry.sql` | `freelance_time_entry`: minutes (1–1440) on a day for one project of the same owner (`fk_freelance_time_entry_project` on (`owner_id`, `project_id`), `ON DELETE CASCADE`), optional note. |
+| `V43__freelance_create_project_income.sql` | `freelance_project_income`: links a project to the finance `INCOME` goal impacts it earns (`impact_id` is a logical reference, no FK across modules); PK (`project_id`, `impact_id`), cascades with the project, `ux_freelance_project_income_impact` (one project per impact). |
 
 ### property (V50–V59)
 
