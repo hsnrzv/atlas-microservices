@@ -88,6 +88,7 @@ FKs except `owner_id` → `profile_app_user`.**
 | `goals` | `goal`, `goal_` | `goal`, `goal_ikigai_area`, `goal_node`, `goal_node_dependency`, `goal_lock_override`, `goal_note`, `goal_reward`, `goal_link`, `goal_change_log`, `goal_idempotency_key` | 3 |
 | `finance` | `finance_` | `finance_income_source`, `finance_expense`, `finance_saving_position`, `finance_goal_impact`, `finance_goal_impact_schedule_item`, `finance_scenario`, `finance_scenario_impact`, `finance_projection_snapshot`, `finance_idempotency_key` | 6 |
 | `capacity` | `capacity_` | `capacity_weekly_availability`, `capacity_time_commitment`, `capacity_time_plan` | 6 |
+| `career` | `career_` | `career_profile`, `career_skill`, `career_skill_assessment`, `career_learning_item`, `career_learning_item_skill` | 8 |
 | `dashboard` | `dashboard_` | none (computed per request, PLAN-BACKEND B-13) | — |
 | framework | — | `flyway_schema_history` (Phase 1); `spring_session*` (Phase 9 BFF) and the Spring Modulith event publication table (PLAN-BACKEND B-5), both created by Flyway migrations, not by framework auto-initialisers | 1 / later |
 
@@ -96,7 +97,10 @@ Mapping from §12.2 conceptual names: `app_user` → `profile_app_user`; `user_p
 `financial_*` → `finance_*`; `financial_impact` → `finance_goal_impact`; `weekly_capacity` →
 `capacity_weekly_availability`; `time_commitment` → `capacity_time_commitment`; `goal_time_estimate` is
 split into `goal_node.effort_estimate_minutes` (total effort, owned by goals, §12.2 "effort estimate"
-on `goal_node`) and `capacity_time_plan` (planned hours per week, owned by capacity).
+on `goal_node`) and `capacity_time_plan` (planned hours per week, owned by capacity). Career (§12.2 future
+tables): `skill` → `career_skill`, `skill_assessment` → `career_skill_assessment`; `learning_resource`,
+`course_plan`, `certification_plan` and `practice_project` are one table `career_learning_item` with a `kind`
+(their dates, status and cost are the same shape; the plan itself is a goal with nodes, never a career table).
 
 Logical cross-module references (no FK, indexed):
 
@@ -104,6 +108,7 @@ Logical cross-module references (no FK, indexed):
 |---|---|---|
 | `finance_goal_impact.goal_id`, `.node_id` | `goal`, `goal_node` | Validated via goals' published API on write; synchronous listener on `GoalDeleted` removes/blocks impacts (rule decided in Phase 6: delete planned impacts, keep realised baseline items and clear the link) |
 | `capacity_time_plan.goal_id`, `.node_id` | `goal`, `goal_node` | Same; plans of deleted goals/nodes are removed |
+| `career_profile.goal_id`, `career_skill.goal_id`/`.node_id`, `career_learning_item.goal_id`/`.node_id` | `goal`, `goal_node` | Validated via `GoalQueries` on write; synchronous listeners on `GoalDeleted`/`GoalNodesDeleted` clear the reference (the career record stays) |
 | `goal_ikigai_area.area_key` | canonical Life Dimension keys | Fixed key list (`CHECK`); `ikigai` owns only per-owner display settings |
 
 ## 6. Data model
@@ -198,6 +203,16 @@ also stores `label` and `scenario_name` (kept when the scenario is deleted; `sce
 | `capacity_weekly_availability` | FK owner, `effective_from DATE`, `mode` (`PER_WEEKDAY`/`WEEKLY_TOTAL`), `total_minutes NULL`, per-weekday minutes columns (0–1,440); `uq (owner_id, effective_from)` |
 | `capacity_time_commitment` | FK owner, `title`, `recurrence` (`WEEKLY`/`ONE_TIME`), `day_of_week NULL`, `minutes`, `effective_from`/`effective_to` |
 | `capacity_time_plan` | FK owner, `goal_id`/`node_id` (logical), `planned_minutes_per_week` (> 0), `period_from DATE`, `period_to NULL`; `ix (owner_id, goal_id)` |
+
+### 6.3a Phase 8 tables: career (V20–V22)
+
+| Table | Key columns and rules |
+|---|---|
+| `career_profile` | PK = FK owner (one per owner, created on the first `PUT`), `current_role_title`/`target_role_title` (≤ 200, not blank), `goal_id` (logical), `notes` (≤ 2,000), `version` |
+| `career_skill` | FK owner, `name` (≤ 100; `ux (owner_id, lower(name))`), `category NULL`, `target_level SMALLINT NULL` (1–5), `goal_id`/`node_id` (logical; node needs goal), `notes`; `uq (owner_id, id)` for the item-skill FK |
+| `career_skill_assessment` | FK `skill_id` CASCADE, `level SMALLINT` (1–5), `assessed_on DATE`, `notes`, `created_at`; immutable; the latest one is the current level (derived, not stored) |
+| `career_learning_item` | FK owner, `kind` (`BOOK`, `COURSE`, `ARTICLE`, `VIDEO`, `CERTIFICATION`, `PRACTICE_PROJECT`, `OTHER`), `title`, `provider`, `url` (`http(s)`, user-supplied), `status` (`PLANNED`, `IN_PROGRESS`, `COMPLETED`, `DROPPED`), `completed_on` iff `COMPLETED`, `target_date` + precision (normalised), `cost_amount`/`cost_currency` (both or neither, ≥ 0; information only), `prerequisites`, `notes`, `goal_id`/`node_id` (logical); `uq (owner_id, id)` |
+| `career_learning_item_skill` | PK (`item_id`, `skill_id`), `owner_id`; composite FKs `(owner_id, item_id)` and `(owner_id, skill_id)` CASCADE, so an item can only reference its owner's skills |
 
 ### 6.4 Validated DDL sketch (goals)
 
@@ -469,7 +484,8 @@ Planned Phase 3 migration files (numbers indicative):
 | `V10__goals_create_link_change_log.sql` | `goal_link`, `goal_change_log` |
 | `V11__goals_create_idempotency_key.sql` | `goal_idempotency_key` |
 
-Phase 6 added `V13`–`V16` (`finance_*`) and `V17`–`V19` (`capacity_*`); Phase 9 adds the Spring Session JDBC tables if the
+Phase 6 added `V13`–`V16` (`finance_*`) and `V17`–`V19` (`capacity_*`); Phase 8 adds `V20`–`V22` (`career_*`; if a
+parallel Phase 7 PR merges first with its own migrations, this PR renumbers before merge); Phase 9 adds the Spring Session JDBC tables if the
 BFF is accepted (DDL taken from the Spring Session jar for the managed version, reviewed like any other
 migration).
 

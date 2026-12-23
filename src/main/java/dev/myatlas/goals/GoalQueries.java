@@ -36,7 +36,7 @@ public interface GoalQueries {
 	 */
 	List<NoteSnapshot> notes(OwnerId owner, Collection<UUID> goalIds);
 
-	/** A goal reference for modules that store goal ids (finance, capacity). */
+	/** A goal reference for modules that store goal ids (finance, capacity, career). */
 	record GoalRef(UUID id, String title, GoalStatus status, Integer expectedWeeklyEffortMinutes) {
 	}
 

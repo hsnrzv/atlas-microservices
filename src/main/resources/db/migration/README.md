@@ -54,3 +54,6 @@ All schema changes for the `atlas` PostgreSQL schema live here. Hibernate only *
 | `V17__capacity_create_availability.sql` | `capacity_availability` (per-owner root, version) and `capacity_weekly_availability` (weekly total or per-weekday minutes from `effective_from`). |
 | `V18__capacity_create_time_commitment.sql` | `capacity_time_commitment`: weekly (optionally on one weekday) or one-time commitments that use up available time. |
 | `V19__capacity_create_time_plan.sql` | `capacity_goal_plan` (per-goal root, version; logical `goal_id`) and `capacity_time_plan` (planned minutes per week for the goal or a node over a period). |
+| `V20__career_create_profile.sql` | `career_profile`: one per owner, current and target role, the transition goal (logical `goal_id`) and notes. |
+| `V21__career_create_skill.sql` | `career_skill` (name unique per owner ignoring case, target level 1–5, logical goal/node link) and `career_skill_assessment` (dated self-assessments, CASCADE with the skill). |
+| `V22__career_create_learning_item.sql` | `career_learning_item` (books, courses, certifications, practice projects…: status, link, target date, cost estimate, logical goal/node link) and `career_learning_item_skill` (owner-checked composite FKs to the item and the skill). |
