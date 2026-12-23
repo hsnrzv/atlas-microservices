@@ -70,6 +70,10 @@ into the next free range above the highest version on `main` (`V80`+), because F
 
 ### freelance (V40–V49)
 
+| Version | Purpose |
+|---|---|
+| `V40__freelance_create_profile.sql` | `freelance_profile`: one per owner (`ux_freelance_profile_owner`), target monthly side income and date, desired project count (1–100) and types, logical goal/node link, notes. |
+
 ### property (V50–V59)
 
 ### relationship (V60–V69)
