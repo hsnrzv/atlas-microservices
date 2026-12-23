@@ -300,6 +300,38 @@ class FreelanceIT extends GoalApiTest {
 			.expectStatus().isCreated()));
 	}
 
+	// BE-8.35 goal cleanup
+
+	@Test
+	void deletingGoalsAndNodesClearsFreelanceLinks() {
+		String goal = createGoal();
+		String milestone = createNode(goal, null, "MILESTONE", "First client");
+		String other = createNode(goal, null, "MILESTONE", "Second client");
+		put(PROFILE).header(IF_MATCH, ifMatch(0))
+			.body("{ \"goalId\": \"%s\", \"nodeId\": \"%s\" }".formatted(goal, milestone)).exchange()
+			.expectStatus().isOk();
+		String project = createProject("{ \"name\": \"P\", \"goalId\": \"%s\", \"nodeId\": \"%s\" }"
+			.formatted(goal, milestone));
+		String untouched = createProject("{ \"name\": \"Q\", \"goalId\": \"%s\", \"nodeId\": \"%s\" }"
+			.formatted(goal, other));
+
+		delete("/api/v1/goals/{g}/nodes/{n}", goal, milestone).header(IF_MATCH, ifMatch(nodeVersion(goal, milestone)))
+			.exchange()
+			.expectStatus().isNoContent();
+		get(PROFILE).exchange().expectBody().json("{ \"goalId\": \"%s\", \"nodeId\": null, \"version\": 2 }"
+			.formatted(goal));
+		get(PROJECT, project).exchange()
+			.expectBody().json("{ \"goalId\": \"%s\", \"nodeId\": null, \"version\": 1 }".formatted(goal));
+		get(PROJECT, untouched).exchange().expectBody().json("{ \"nodeId\": \"%s\", \"version\": 0 }"
+			.formatted(other));
+
+		delete("/api/v1/goals/{g}", goal).header(IF_MATCH, ifMatch(goalVersion(goal))).exchange()
+			.expectStatus().isNoContent();
+		get(PROFILE).exchange().expectBody().json("{ \"goalId\": null, \"nodeId\": null, \"version\": 3 }");
+		get(PROJECT, project).exchange().expectBody().json("{ \"goalId\": null, \"nodeId\": null, \"version\": 2 }");
+		get(PROJECT, untouched).exchange().expectBody().json("{ \"goalId\": null, \"nodeId\": null, \"version\": 1 }");
+	}
+
 	protected String createProject(String body) {
 		return id(read(post(PROJECTS).body(body).exchange().expectStatus().isCreated()));
 	}
