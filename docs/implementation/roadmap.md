@@ -13,9 +13,12 @@
   PR #29 on 2026-12-21, and the Gate 6 backend criteria are covered by tests. `atlas` builds its Money and Time
   screens on these endpoints (`atlas` #48), and the test-stage e2e suite, with its Money and Time checks
   (`atlas` #49), is green.
-  **Phase 8 has started (2026-12-24)** in parallel with Phase 7: the first domain extension, `career`
-  (BE-8.00…BE-8.09), is merged (PR #34). **Extensions 2–7 are planned together (BE-8.10…BE-8.60, 2026-12-24)
-  and built in parallel**, one worktree, branch and PR each ([phase-8/README](phase-8/README.md)).
+  **Phase 7 is complete for the backend (2026-12-23):** BE-7.00…BE-7.10 (export data endpoints) were merged in
+  PR #33, and Gate 7 (backend) is met. **Phase 8 is complete for the backend (2026-12-23):** all seven domain
+  extensions are merged: `career` (PR #34), then extensions 2–7, which were planned together and built in parallel
+  ([phase-8/README](phase-8/README.md)): fitness #36, freelance #37, hobbies #38, property #39, relationship #40
+  and trading learning #41. Gates 8.1…8.7 are met for the backend. The cross-repository Gates 7 and 8 also need
+  the `atlas` export screens and renderers and the extension screens, which have not been started.
 - **Stages (2026-12-01):** to reduce cost there are three stages: **local** (developer machine, demo data and
   development identity), **test** and **prod** (separate Azure environments in `atlas-infra`, ADR-0011, 2026-11-30: test
   PostgreSQL B1ms, prod PostgreSQL B2s; the backend configuration is the same, only the `SPRING_DATASOURCE_*` values
@@ -38,7 +41,7 @@
   migrations). Each PR names its backlog ID and meets the Definition of Done (`project-instruction.md` §19).
 - Every PR runs `./mvnw -B verify` green with JDK 25 and Docker available (Testcontainers ITs must run, not skip).
 - A phase starts only after the owner approves the previous gate. Phases overlap only where marked.
-- **Exception, Phase 8 (2026-12-24):** domain extensions 2–7 are no longer built one at a time. They were planned
+- **Exception, Phase 8 (2026-12-23):** domain extensions 2–7 are no longer built one at a time. They were planned
   together (BE-8.10…BE-8.60) and are implemented in parallel, each in its own worktree, branch and PR. Each
   extension's gate (8.2…8.7) is approved by the owner on its own PR, without waiting for another extension's gate;
   PRs merge in Flyway-range order (hobbies → fitness → freelance → property → relationship → trading learning) or
@@ -188,7 +191,7 @@ workstation against backend `main-ca1e197` and frontend `main-781aee7`.
 
 ### Phase 7 — Export data endpoints
 
-Needs Phases 5–6 (both met). Planned in detail 2026-12-24 against `project-instruction.md` §14 and the Phase 7 exit
+Needs Phases 5–6 (both met). Planned in detail 2026-12-23 against `project-instruction.md` §14 and the Phase 7 exit
 criteria. One new read-only module, `export` (DOMAIN-MODULES §2), which reads `goals`, `ikigai`, `profile` and
 `finance` only through their published queries. The backend serves filtered, presentation-ready data; rendering
 to PNG, PDF or SVG stays in the client (§14.3). No migration is needed. Account export (data portability) is a
@@ -205,17 +208,20 @@ separate Phase 9 feature. Delivered as one PR with one commit per item.
 unless other node types are asked for); private notes, rewards and financial details are left out (`null`)
 unless explicitly selected; selection, detail level and date range behave as documented; every new endpoint is in
 the snapshot with 401 and owner-isolation tests; `ModularityTests` is green. The export screens and renderers are
-`atlas` work.
+`atlas` work. **Met for the backend 2026-12-23**, merged in PR #33 with green CI: `ExportsIT` covers the
+key-deadline calendar, the private-detail opt-ins, selection, detail level and the date-range defaults and limits;
+`SecurityIT` covers 401 and owner isolation for both endpoints. The `atlas` export screens and renderers are not
+started yet, so the cross-repository Gate 7 is still open.
 
 ### Phase 8 — Domain extension modules (career first, then 2–7 in parallel)
 
-Needs Gate 6 (met). Planned 2026-12-24 against `project-instruction.md` §2.2, §6.2, §12.2 and §18 Phase 8, which
+Needs Gate 6 (met). Planned 2026-12-23 against `project-instruction.md` §2.2, §6.2, §12.2 and §18 Phase 8, which
 set the order: 1 professional development (`career`), 2 hobbies, 3 fitness, 4 freelance, 5 property,
 6 relationship, 7 trading learning. Each extension is its own module with the prefix from DOMAIN-MODULES §1,
 depends only on `shared` and the published APIs of `goals` (and, where needed, `finance`/`capacity`), and must
 not become a second goal system: plans and milestones are goals and nodes, money is finance goal impacts, time is
 capacity plans. Each module is one PR with its own exit gate. `career` was planned when it started; extensions
-2–7 were planned together on 2026-12-24 to catch overlaps early and are built in parallel (§1 exception). Ran in
+2–7 were planned together on 2026-12-23 to catch overlaps early and are built in parallel (§1 exception). Ran in
 parallel with Phase 7 (export), which needed no migration, so `career` keeps V20–V22. The Phase 7 exports cover
 goals and nodes only; extension data is not exported.
 
@@ -234,27 +240,31 @@ goals and nodes only; extension data is not exported.
 items link to it without duplicating goals, money or time; deleting the goal or nodes keeps the career records and
 clears the links; every new endpoint is in the snapshot with 401, owner isolation and precondition tests;
 `ConstraintCoverageIT`, `ModularityTests` and `LayeringTests` are green. The career screens are `atlas` work.
-**Met for the backend 2026-12-24** (full `./mvnw verify` green); merged in PR #34.
+**Met for the backend 2026-12-23** (full `./mvnw verify` green); merged in PR #34.
 
-**Extensions 2–7 (parallel, planned 2026-12-24):** shared rules, conflict avoidance and the cross-module overlap
+**Extensions 2–7 (parallel, planned 2026-12-23):** shared rules, conflict avoidance and the cross-module overlap
 decisions O-1…O-11 are in [phase-8/README](phase-8/README.md); each module's items, tables and API are in its plan
 file. Status here is updated by the integration session (main checkout) after each merge, not by the module
 sessions.
 
 | ID | Item | Status |
 |---|---|---|
-| BE-8.0P | Parallel prep: `AbstractOwnerIsolationIT` and `@NotViolable` test infrastructure (career moved to `CareerSecurityIT` and annotations on `CareerConstraintsIT`), pre-written rows and sections per extension in the shared docs, worktrees | done 2026-12-24 |
-| BE-8.10…8.19 | Extension 2 `hobbies` — [plan](phase-8/hobbies.md); V23–V29; worktree `feat/phase-8-hobbies` | BE-8.10 done; rest to do |
-| BE-8.20…8.29 | Extension 3 `fitness` — [plan](phase-8/fitness.md); V30–V39; `feat/phase-8-fitness` | BE-8.20 done; rest to do |
-| BE-8.30…8.39 | Extension 4 `freelance` — [plan](phase-8/freelance.md); V40–V49; `feat/phase-8-freelance` | BE-8.30 done; rest to do |
-| BE-8.40…8.49 | Extension 5 `property` — [plan](phase-8/property.md); V50–V59; `feat/phase-8-property` | BE-8.40 done; rest to do |
-| BE-8.50…8.59 | Extension 6 `relationship` — [plan](phase-8/relationship.md); V60–V69; `feat/phase-8-relationship` | BE-8.50 done; rest to do |
-| BE-8.60…8.69 | Extension 7 `tradinglearning` — [plan](phase-8/trading-learning.md); V70–V79; `feat/phase-8-trading-learning` | BE-8.60 done; rest to do |
+| BE-8.0P | Parallel prep: `AbstractOwnerIsolationIT` and `@NotViolable` test infrastructure (career moved to `CareerSecurityIT` and annotations on `CareerConstraintsIT`), pre-written rows and sections per extension in the shared docs, worktrees | done 2026-12-23 |
+| BE-8.10…8.19 | Extension 2 `hobbies` — [plan](phase-8/hobbies.md); V80–V82 (renumbered from V23–V29) | done 2026-12-23 (PR #38); Gate 8.2 met |
+| BE-8.20…8.29 | Extension 3 `fitness` — [plan](phase-8/fitness.md); V30–V34 | done 2026-12-23 (PR #36); Gate 8.3 met |
+| BE-8.30…8.39 | Extension 4 `freelance` — [plan](phase-8/freelance.md); V40–V43 | done 2026-12-23 (PR #37); Gate 8.4 met |
+| BE-8.40…8.49 | Extension 5 `property` — [plan](phase-8/property.md); V90–V92 (renumbered from V50–V59) | done 2026-12-23 (PR #39); Gate 8.5 met |
+| BE-8.50…8.59 | Extension 6 `relationship` — [plan](phase-8/relationship.md); V100–V101 (renumbered from V60–V69) | done 2026-12-23 (PR #40); Gate 8.6 met |
+| BE-8.60…8.69 | Extension 7 `tradinglearning` — [plan](phase-8/trading-learning.md); V110–V113 (renumbered from V70–V79) | done 2026-12-23 (PR #41); Gate 8.7 met |
 
 **Gates 8.2…8.7:** one per extension, as written at the end of each plan file (§6). Common to all: the extension
 links to goals without duplicating goals, money or time; deleting the goal or nodes keeps its records and clears the
 links; every new endpoint is in the snapshot with 401, owner isolation and precondition tests;
 `ConstraintCoverageIT`, `ModularityTests` and `LayeringTests` are green. Each gate is approved on its own PR.
+**Met for the backend 2026-12-23:** each extension merged with green CI in the Flyway order (fitness, freelance,
+hobbies, property, relationship, trading learning), and `backend-ci` on `main` after the last merge
+(`d8dfb30`) runs every module's `…IT`, `…ConstraintsIT` and `…SecurityIT` together with `ConstraintCoverageIT`,
+`MigrationIT`, `ModularityTests` and `LayeringTests`. The extension screens are `atlas` work.
 
 ### Phases 6–11 — Outline
 
@@ -263,8 +273,8 @@ IDs are assigned when a phase is planned in detail (one PR per item, as above).
 | Phase | Backend work | Depends on |
 |---|---|---|
 | 6 | Done 2026-12-23 (BE-6.00…BE-6.30 above, PR #29; Gate 6 met): `finance` (baseline, impacts, realise, scenarios, projection, snapshots) and `capacity`; onboarding financial step (B-10); dashboard tiles; `POSSIBLE_IMPACT` entries in `GET /connections` (FQ-15) | Gate 4; PLAN-DATABASE §6.3 |
-| 7 | BE-7.00…BE-7.10 above: `export` module, `GET /exports/roadmap` and `GET /exports/calendar` | Phases 5–6 |
-| 8 | Domain extension modules (above): `career` done (BE-8.00…BE-8.09, PR #34); hobbies, fitness, freelance, property, relationship and trading learning planned together and built in parallel (BE-8.10…BE-8.69, [phase-8](phase-8/README.md)) | Phase 6 |
+| 7 | Done for the backend 2026-12-23 (BE-7.00…BE-7.10 above, PR #33; Gate 7 backend met): `export` module, `GET /exports/roadmap` and `GET /exports/calendar` | Phases 5–6 |
+| 8 | Done for the backend 2026-12-23 (Gates 8.1…8.7 met): `career` (BE-8.00…BE-8.09, PR #34); hobbies, fitness, freelance, property, relationship and trading learning planned together and built in parallel (BE-8.10…BE-8.69, PRs #36–#41, [phase-8](phase-8/README.md)) | Phase 6 |
 | 9 | BFF login under `/api/auth/**`, `GET /api/v1/me`, logout and CSRF cookie (answers FQ-22); production Entra External ID; Spring Session JDBC tables; account export/deletion; migrate-only mode for the PreSync Job (infra ADR-0008); tracing/metrics export; threat model | Gate 4; infra Phase 9 |
 | 10 | Native auth support (CORS/bearer) for Capacitor builds | Phase 9 |
 | 11 | `ai` module (dry-run suggestions, audit, apply through use cases) | Phase 9 |

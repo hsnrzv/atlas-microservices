@@ -58,7 +58,7 @@ All schema changes for the `atlas` PostgreSQL schema live here. Hibernate only *
 | `V21__career_create_skill.sql` | `career_skill` (name unique per owner ignoring case, target level 1–5, logical goal/node link) and `career_skill_assessment` (dated self-assessments, CASCADE with the skill). |
 | `V22__career_create_learning_item.sql` | `career_learning_item` (books, courses, certifications, practice projects…: status, link, target date, cost estimate, logical goal/node link) and `career_learning_item_skill` (owner-checked composite FKs to the item and the skill). |
 
-## Phase 8 extensions 2–7 (planned, built in parallel)
+## Phase 8 extensions 2–7 (implemented, built in parallel)
 
 Each extension owns one version range and adds its rows under its own heading only
 (`docs/implementation/phase-8/README.md`). Ranges merge in this order; a PR that merges out of order renumbers

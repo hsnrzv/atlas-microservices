@@ -1,7 +1,9 @@
 # Phase 8 — parallel domain extensions (BE-8.10…BE-8.69)
 
-- Status: **planned 2026-12-24** (BE-8.10, 8.20, 8.30, 8.40, 8.50 and 8.60 are this plan). Extension 1, `career`
-  (BE-8.00…BE-8.09), is merged (PR #34) and is the reference implementation.
+- Status: **planned 2026-12-23** (BE-8.10, 8.20, 8.30, 8.40, 8.50 and 8.60 are this plan); **all six extensions
+  merged 2026-12-23** (fitness #36, freelance #37, hobbies #38, property #39, relationship #40, trading learning
+  #41), Gates 8.2…8.7 met for the backend. Extension 1, `career` (BE-8.00…BE-8.09), is merged (PR #34) and is the
+  reference implementation.
 - Purpose: build extensions 2–7 at the same time, each in its own git worktree, branch and Copilot session,
   without merge conflicts and without the extensions overlapping each other or the core modules.
 - Source: `project-instruction.md` §2.2, §6.3–§6.8, §12.2, §13 and §18 Phase 8; [roadmap](../roadmap.md) §1 and
@@ -94,7 +96,7 @@ document and the module file), `x1…x8` are the items, `x9` is the exit item.
 - After each merge, the integration session updates the roadmap (status of the items and gate) in a small
   `docs(roadmap)` PR or together with the next extension's merge.
 
-## 4. Cross-module overlaps (decided 2026-12-24)
+## 4. Cross-module overlaps (decided 2026-12-23)
 
 Planning the six together showed where they would otherwise duplicate each other or the core modules. These
 decisions bind every extension.

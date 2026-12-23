@@ -1,7 +1,6 @@
 # Extension 6 — `relationship` (BE-8.50…BE-8.59)
 
-- Status: **implemented 2026-12-23** (BE-8.50…BE-8.59) on branch `feat/phase-8-relationship`, Gate 8.6 met; waits
-  for the property merge (Flyway order).
+- Status: **implemented and merged 2026-12-23** (BE-8.50…BE-8.59, PR #40); Gate 8.6 met for the backend.
 - Spec: `project-instruction.md` §6.4 (relationship and living arrangement: private and optional, no other person
   as a user, no intimate details; practical requirements; money as separate finance line items with assumptions and
   activation dates, not one opaque "savings" number), §12.2, §13. Shared rules: [README](README.md) §2–§4, especially O-6 (read first).

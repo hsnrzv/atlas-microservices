@@ -3,8 +3,8 @@
 - Status: **Phase 3 implemented (2026-11-28).** The endpoints of §9.1–§9.7a exist; the binding contract is the
   committed OpenAPI snapshot [`docs/api/openapi.json`](../api/openapi.json) ([§11](#11-openapi-generation-implemented-phase-3)).
   Where the implementation differs from this draft, [§11.1](#111-published-snapshot-phase-3) lists it. §9.7b–§9.9
-  carry their own status; §9.10 (Career) is implemented in Phase 8; §9.11–§9.15 (extensions 2–6) are planned (2026-12-24) and are
-  marked implemented by each extension's exit item; §9.16 (Trading learning) is implemented; §9.17 is still planned.
+  carry their own status; §9.10 (Career) is implemented in Phase 8; §9.11–§9.16 (extensions 2–7) are implemented
+  (2026-12-23); §9.17 is still planned.
 - Decision record: [ADR-0006](../adr/0006-rest-api-openapi-problem-details.md) (REST + OpenAPI + Problem
   Details). Authentication: [ADR-0005](../adr/0005-authentication-provider-neutral-oidc.md).
 - Source: `project-instruction.md` §3, §5, §7, §11.5–§11.6, §12.4, §13.4.
@@ -667,7 +667,7 @@ Rules:
 - Every write is a full replacement (`PUT`); creates need neither `If-Match` nor `Idempotency-Key`. Levels and
   costs are the owner's own judgement; nothing is suggested or looked up.
 
-### 9.11–9.16 Domain extensions 2–7 (Phase 8, planned 2026-12-24, built in parallel)
+### 9.11–9.16 Domain extensions 2–7 (Phase 8, planned 2026-12-23, built in parallel)
 
 Common rules for all six (details in [phase-8](../implementation/phase-8/README.md) §2): the §9.10 goal-reference rules and
 conventions apply unchanged; paths, tags and OpenAPI schema names are prefixed per module; path-variable names are

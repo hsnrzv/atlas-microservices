@@ -1,6 +1,6 @@
 # Extension 5 — `property` (BE-8.40…BE-8.49)
 
-- Status: **BE-8.40 plan done 2026-12-24**; **BE-8.41…8.49 done** in worktree `feat/phase-8-property` (roadmap is updated on merge).
+- Status: **implemented and merged 2026-12-23** (BE-8.40…BE-8.49, PR #39); Gate 8.5 met for the backend.
 - Spec: `project-instruction.md` §6.3 (property and investment projects: candidates, purchase price, fees,
   renovation, rent, vacancy, maintenance reserve, financing; assumptions separate from results; gross/net labels and
   the estimate date; no financial advice, no tax or legal calculations), §12.2.
