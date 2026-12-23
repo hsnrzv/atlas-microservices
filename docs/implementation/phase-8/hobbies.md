@@ -1,6 +1,7 @@
 # Extension 2 — `hobbies` (BE-8.10…BE-8.19)
 
-- Status: **BE-8.10 plan done 2026-12-24**; BE-8.11…8.19 to do in worktree `feat/phase-8-hobbies`.
+- Status: **implemented 2026-12-23** (BE-8.10…BE-8.19) on branch `feat/phase-8-hobbies`; API in
+  API-CONTRACT §9.11, tables in PLAN-DATABASE §6.3b.
 - Spec: `project-instruction.md` §6.8 (hobbies and skills), §12.2 (future `hobby`, `hobby_level_assessment`,
   `hobby_practice_session`), §13. Shared rules: [README](README.md) §2–§4 (read first).
 - Package `dev.myatlas.hobbies`, table prefix `hobby_`, path prefix `/api/v1/hobbies`, OpenAPI tag `Hobbies`,
@@ -81,17 +82,26 @@ Path variables: `{hobbyId}`, `{hobbyAssessmentId}`, `{practiceSessionId}`.
 - Status `STOPPED` keeps the history; sessions can still be logged only for `ACTIVE`/`PAUSED` hobbies (`422`).
 - Goal link rules as README §2.3; `GoalDeleted`/`GoalNodesDeleted` clear `goal_id`/`node_id` on hobbies.
 
+## 4a. Decisions taken during implementation
+
+- `priority` is required; `status` defaults to `ACTIVE`.
+- `levelGap` is `targetLevel − currentLevel` and may be negative (career's `gap` is clamped at 0).
+- "Not in the future" means after today in UTC+14 (the module cannot read the owner's timezone).
+- A `STOPPED` hobby takes no new sessions, but existing sessions can be corrected or deleted.
+- `GET /hobbies/{hobbyId}/sessions/{practiceSessionId}` exists so that the `Location` of a new session resolves.
+- `plannedMinutes` sums goal- and node-level plans of the hobby's goal; `0` if that goal has no plan this week.
+
 ## 5. Items
 
 | ID | Item |
 |---|---|
 | BE-8.10 | Plan (this file, README, shared-doc sections) — done |
-| BE-8.11 | V23 `hobby`; CRUD `/hobbies`, filters, sort; goal links through `GoalQueries` (404/400/422) |
-| BE-8.12 | V24 assessments; `POST`/`DELETE` assessments; derived `currentLevel`, `levelGap`; limit 200 |
-| BE-8.13 | V25 practice sessions; CRUD; date and duration rules |
-| BE-8.14 | `GoalCleanup` listeners (`GoalDeleted`, `GoalNodesDeleted`) |
-| BE-8.15 | `GET /hobbies/week` read model with `CapacityQueries` |
-| BE-8.19 | Exit: `HobbiesIT`, `HobbiesConstraintsIT`, `HobbiesSecurityIT`, snapshot, docs ("implemented") |
+| BE-8.11 | V23 `hobby`; CRUD `/hobbies`, filters, sort; goal links through `GoalQueries` (404/400/422) — done |
+| BE-8.12 | V24 assessments; `POST`/`DELETE` assessments; derived `currentLevel`, `levelGap`; limit 200 — done |
+| BE-8.13 | V25 practice sessions; CRUD; date and duration rules — done |
+| BE-8.14 | `GoalCleanup` listeners (`GoalDeleted`, `GoalNodesDeleted`) — done |
+| BE-8.15 | `GET /hobbies/week` read model with `CapacityQueries` — done |
+| BE-8.19 | Exit: `HobbiesIT`, `HobbiesConstraintsIT`, `HobbiesSecurityIT`, snapshot, docs ("implemented") — done |
 
 ## 6. Gate 8.2
 

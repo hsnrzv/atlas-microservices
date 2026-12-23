@@ -674,10 +674,37 @@ conventions apply unchanged; paths, tags and OpenAPI schema names are prefixed p
 unique across the API and never `{goalId}`; extension money fields are information only. Each section is owned by
 its extension's PR and filled in from its plan when it is implemented.
 
-### 9.11 Hobbies (Phase 8, extension 2, planned BE-8.11…BE-8.15)
+### 9.11 Hobbies (Phase 8, extension 2, implemented BE-8.11…BE-8.15)
 
-`/api/v1/hobbies`, tag `Hobbies`: hobby CRUD, `…/assessments`, `…/sessions`, `GET /hobbies/week`. See
-[the plan](../implementation/phase-8/hobbies.md) §3.
+Tag `Hobbies`; [plan](../implementation/phase-8/hobbies.md).
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET`/`POST` | `/api/v1/hobbies` | Hobbies (name unique per owner ignoring case, priority 1–5, status `ACTIVE`/`PAUSED`/`STOPPED`, desired outcome, target level 1–5, target sessions per week 1–14, time windows, goal/node link, notes); filters `status` (repeatable) and `goalId`; default sort `priority`, then `name` (also `createdAt`, `updatedAt`) |
+| `GET`/`PUT`/`DELETE` | `/api/v1/hobbies/{hobbyId}` | Read/replace/delete a hobby (`If-Match` on `PUT`/`DELETE`); `PUT` keeps assessments and sessions; `DELETE` removes them |
+| `POST` | `/api/v1/hobbies/{hobbyId}/assessments` | Record a dated self-assessment (level 1–5); answers `200` with the hobby and its new `ETag` |
+| `DELETE` | `/api/v1/hobbies/{hobbyId}/assessments/{hobbyAssessmentId}` | Remove an assessment (the hobby's `If-Match`) |
+| `GET`/`POST` | `/api/v1/hobbies/{hobbyId}/sessions` | Practice sessions (date, minutes 1–1440, note); filters `from`/`to`; default sort `occurredOn` desc, then `createdAt` desc (also `durationMinutes`) |
+| `GET`/`PUT`/`DELETE` | `/api/v1/hobbies/{hobbyId}/sessions/{practiceSessionId}` | Read/replace/delete a session (the session's own `If-Match`) |
+| `GET` | `/api/v1/hobbies/week?weekOf=2026-03-04` | `HobbyWeek`: per `ACTIVE` hobby the sessions and minutes of the ISO week vs. its cadence and the capacity plan of its goal; read-only |
+
+Rules:
+
+- Goal references, archived goals and clean-up on `GoalDeleted`/`GoalNodesDeleted` exactly as §9.10; the hobby,
+  its assessments and sessions stay. Planned weekly time is a capacity plan on the linked goal; equipment and
+  course costs are finance impacts — the module stores no money and no planned minutes.
+- `status` defaults to `ACTIVE`. New sessions only for `ACTIVE`/`PAUSED` hobbies (`422`); sessions of a `STOPPED`
+  hobby can still be corrected or deleted.
+- `currentLevel`/`lastAssessedOn` come from the latest assessment (by `assessedOn`, then entry order);
+  `levelGap` = `targetLevel − currentLevel` (negative above the target), `null` unless both are known. At most 200
+  assessments per hobby (`422`).
+- `assessedOn` and `occurredOn` must not be in the future (`400`, code `PastOrPresent`). The module does not know
+  the owner's timezone, so "today" is the latest calendar day anywhere (UTC+14). `from` after `to` is `400`
+  (`InvalidRange` on `to`).
+- Week: Monday–Sunday containing `weekOf` (default today, UTC); hobbies ordered by priority, then name.
+  `plannedMinutes` is the sum of the week's capacity plans (goal and node level) of the hobby's goal, `0` if that
+  goal has no plan this week and `null` without a goal; `capacityConflicts` are the week's conflict types from
+  `GET /capacity/summary`. Nothing is written.
 
 ### 9.12 Fitness (Phase 8, extension 3, planned BE-8.21…BE-8.26)
 
@@ -790,7 +817,7 @@ Differences from the draft in §9, decided during implementation:
 | Phase 6 placeholders | Dashboard `moneySnapshot`/`timeCapacity` and Connections `impact` were published as `type: null` ("null until Phase 6"); BE-6.20/BE-6.21 changed them to `anyOf: [object, null]`. oasdiff reports this as breaking (a new `anyOf` subschema in a response), so the PR is labelled `api-breaking-change`. `v1` keeps it without `/api/v2`: the fields are still nullable, the contract announced them since Phase 3/5 (§9.1, §9.7b), the only client, `atlas` web, already treats them as optional objects, and no native client exists before Phase 10. |
 | Finance | Phase 6: see the implementation notes in §9.8. Another owner's impact, scenario or snapshot answers `404` (`SecurityIT`). |
 | Career | Phase 8: see the rules in §9.10. Another owner's skill, assessment or learning item, and references to another owner's goal or skill, answer `404` (`CareerSecurityIT`). |
-| Hobbies | Phase 8, planned: §9.11. Owner isolation in `HobbiesSecurityIT`. |
+| Hobbies | Phase 8, implemented: §9.11. Owner isolation in `HobbiesSecurityIT`. |
 | Fitness | Phase 8, planned: §9.12. Owner isolation in `FitnessSecurityIT`. |
 | Freelance | Phase 8, planned: §9.13. Owner isolation in `FreelanceSecurityIT`. |
 | Property | Phase 8, planned: §9.14. Owner isolation in `PropertySecurityIT`. |

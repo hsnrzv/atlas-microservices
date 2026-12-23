@@ -66,6 +66,12 @@ into the next free range above the highest version on `main` (`V80`+), because F
 
 ### hobbies (V23–V29)
 
+| File | Content |
+|---|---|
+| `V23__hobbies_create_hobby.sql` | `hobby`: name unique per owner ignoring case, priority, status, desired outcome, target level 1–5, sessions per week, time windows, logical goal/node link, notes. |
+| `V24__hobbies_create_level_assessment.sql` | `hobby_level_assessment`: dated self-assessed levels 1–5 (owner-checked composite FK, CASCADE with the hobby). |
+| `V25__hobbies_create_practice_session.sql` | `hobby_practice_session`: practice date, minutes 1–1440 and note (owner-checked composite FK, CASCADE with the hobby). |
+
 ### fitness (V30–V39)
 
 ### freelance (V40–V49)
