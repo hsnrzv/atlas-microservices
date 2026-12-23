@@ -1,5 +1,6 @@
 package dev.myatlas.goals.domain;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -14,6 +15,8 @@ public interface NoteRepository extends JpaRepository<Note, UUID> {
 	Page<Note> findByGoalId(UUID goalId, Pageable pageable);
 
 	Page<Note> findByGoalIdAndNodeId(UUID goalId, UUID nodeId, Pageable pageable);
+
+	List<Note> findByGoalIdInOrderByCreatedAtAscIdAsc(Collection<UUID> goalIds);
 
 	Optional<Note> findByIdAndGoalId(UUID id, UUID goalId);
 

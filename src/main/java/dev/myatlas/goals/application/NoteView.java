@@ -6,8 +6,8 @@ import java.util.UUID;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.media.Schema.RequiredMode;
 
+import dev.myatlas.goals.NoteFormat;
 import dev.myatlas.goals.domain.Note;
-import dev.myatlas.goals.domain.NoteFormat;
 
 /** A note on a goal ({@code nodeId: null}) or node (FQ-9). */
 @Schema(name = "GoalNote")

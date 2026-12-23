@@ -47,6 +47,110 @@
         "required" : [ "id", "type" ],
         "type" : "object"
       },
+      "CalendarExport" : {
+        "properties" : {
+          "context" : {
+            "$ref" : "#/components/schemas/ExportContext"
+          },
+          "from" : {
+            "description" : "The included date range",
+            "format" : "date",
+            "type" : "string"
+          },
+          "includeRewards" : {
+            "type" : "boolean"
+          },
+          "months" : {
+            "description" : "Every month of the range in order, also months without deadlines (one page each)",
+            "items" : {
+              "$ref" : "#/components/schemas/CalendarExportMonth"
+            },
+            "type" : "array"
+          },
+          "nodeTypes" : {
+            "items" : {
+              "enum" : [ "MILESTONE", "CHECKPOINT", "TASK" ],
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "to" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        },
+        "required" : [ "context", "from", "includeRewards", "months", "nodeTypes", "to" ],
+        "type" : "object"
+      },
+      "CalendarExportEntry" : {
+        "properties" : {
+          "areaKey" : {
+            "description" : "The goal's primary Life Dimension",
+            "enum" : [ "CAREER", "FINANCE", "HEALTH", "LOVE", "PASSION", "FRIENDSHIP", "FAMILY" ],
+            "type" : "string"
+          },
+          "date" : {
+            "$ref" : "#/components/schemas/PlannedDate"
+          },
+          "day" : {
+            "description" : "Day of the month for DAY and APPROXIMATE dates; null for month-level entries",
+            "example" : 14,
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          },
+          "goalId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "goalTitle" : {
+            "type" : "string"
+          },
+          "nodeId" : {
+            "format" : "uuid",
+            "type" : [ "string", "null" ]
+          },
+          "nodeType" : {
+            "enum" : [ "MILESTONE", "CHECKPOINT", "TASK" ],
+            "type" : [ "string", "null" ]
+          },
+          "reward" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/GoalReward"
+            }, {
+              "type" : "null"
+            } ],
+            "description" : "null unless includeRewards, or without a reward"
+          },
+          "status" : {
+            "description" : "GoalStatus for goal targets, NodeStatus for nodes",
+            "enum" : [ "DRAFT", "ACTIVE", "PAUSED", "COMPLETED", "ARCHIVED", "NOT_STARTED", "IN_PROGRESS" ],
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "areaKey", "date", "day", "goalId", "goalTitle", "nodeId", "nodeType", "reward", "status", "title" ],
+        "type" : "object"
+      },
+      "CalendarExportMonth" : {
+        "properties" : {
+          "entries" : {
+            "description" : "Day entries by day, then month-level entries; in plan and tree order",
+            "items" : {
+              "$ref" : "#/components/schemas/CalendarExportEntry"
+            },
+            "type" : "array"
+          },
+          "month" : {
+            "example" : "2027-03",
+            "pattern" : "^\\d{4}-\\d{2}$",
+            "type" : "string"
+          }
+        },
+        "required" : [ "entries", "month" ],
+        "type" : "object"
+      },
       "CapacityAvailability" : {
         "properties" : {
           "entries" : {
@@ -993,6 +1097,77 @@
           }
         },
         "required" : [ "category", "effectiveFrom", "frequency", "money" ],
+        "type" : "object"
+      },
+      "ExportArea" : {
+        "properties" : {
+          "colorToken" : {
+            "example" : "area-career",
+            "type" : "string"
+          },
+          "key" : {
+            "enum" : [ "CAREER", "FINANCE", "HEALTH", "LOVE", "PASSION", "FRIENDSHIP", "FAMILY" ],
+            "type" : "string"
+          },
+          "label" : {
+            "example" : "Career / Profession",
+            "type" : "string"
+          }
+        },
+        "required" : [ "colorToken", "key", "label" ],
+        "type" : "object"
+      },
+      "ExportContext" : {
+        "properties" : {
+          "areas" : {
+            "description" : "The Life Dimensions of the exported goals in the owner's display order, for the legend",
+            "items" : {
+              "$ref" : "#/components/schemas/ExportArea"
+            },
+            "type" : "array"
+          },
+          "generatedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "locale" : {
+            "example" : "de-DE",
+            "type" : "string"
+          },
+          "theme" : {
+            "description" : "The owner's theme, the default export theme",
+            "enum" : [ "SYSTEM", "LIGHT", "DARK" ],
+            "type" : "string"
+          },
+          "timezone" : {
+            "example" : "Europe/Berlin",
+            "type" : "string"
+          },
+          "today" : {
+            "description" : "Today in the owner's timezone",
+            "format" : "date",
+            "type" : "string"
+          },
+          "weekStart" : {
+            "enum" : [ "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "areas", "generatedAt", "locale", "theme", "timezone", "today", "weekStart" ],
+        "type" : "object"
+      },
+      "ExportDateSpan" : {
+        "properties" : {
+          "from" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "to" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        },
+        "required" : [ "from", "to" ],
         "type" : "object"
       },
       "FinancialBaseline" : {
@@ -3579,6 +3754,207 @@
           }
         },
         "required" : [ "description", "earnedAt", "redeemedAt", "status" ],
+        "type" : "object"
+      },
+      "RoadmapExport" : {
+        "properties" : {
+          "context" : {
+            "$ref" : "#/components/schemas/ExportContext"
+          },
+          "dateSpan" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/ExportDateSpan"
+            }, {
+              "type" : "null"
+            } ],
+            "description" : "The earliest and latest day of the exported goal and node dates, for the time axis; null if nothing is dated"
+          },
+          "detailLevel" : {
+            "description" : "OVERVIEW: goals only; KEY_MILESTONES: goals and Waypoints (MILESTONE, CHECKPOINT); DETAILED: every node",
+            "enum" : [ "OVERVIEW", "KEY_MILESTONES", "DETAILED" ],
+            "type" : "string"
+          },
+          "from" : {
+            "description" : "As requested",
+            "format" : "date",
+            "type" : [ "string", "null" ]
+          },
+          "goals" : {
+            "items" : {
+              "$ref" : "#/components/schemas/RoadmapExportGoal"
+            },
+            "type" : "array"
+          },
+          "includeFinancialImpacts" : {
+            "type" : "boolean"
+          },
+          "includeNotes" : {
+            "type" : "boolean"
+          },
+          "includeRewards" : {
+            "type" : "boolean"
+          },
+          "to" : {
+            "description" : "As requested",
+            "format" : "date",
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "context", "dateSpan", "detailLevel", "from", "goals", "includeFinancialImpacts", "includeNotes", "includeRewards", "to" ],
+        "type" : "object"
+      },
+      "RoadmapExportGoal" : {
+        "properties" : {
+          "financialImpacts" : {
+            "description" : "null unless includeFinancialImpacts; by effective date. Their notes are null unless includeNotes",
+            "items" : {
+              "$ref" : "#/components/schemas/ConnectionImpact"
+            },
+            "type" : [ "array", "null" ]
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "nodes" : {
+            "description" : "In tree order",
+            "items" : {
+              "$ref" : "#/components/schemas/RoadmapExportNode"
+            },
+            "type" : "array"
+          },
+          "notes" : {
+            "description" : "null unless includeNotes; notes on the goal and its exported nodes, oldest first",
+            "items" : {
+              "$ref" : "#/components/schemas/RoadmapExportNote"
+            },
+            "type" : [ "array", "null" ]
+          },
+          "omittedNodeCount" : {
+            "description" : "Nodes left out by the detail level, the date range or because they are CANCELLED or SKIPPED; for page-fit hints",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "primaryAreaKey" : {
+            "enum" : [ "CAREER", "FINANCE", "HEALTH", "LOVE", "PASSION", "FRIENDSHIP", "FAMILY" ],
+            "type" : "string"
+          },
+          "progress" : {
+            "$ref" : "#/components/schemas/Progress"
+          },
+          "reward" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/GoalReward"
+            }, {
+              "type" : "null"
+            } ],
+            "description" : "null unless includeRewards, or without a reward"
+          },
+          "secondaryAreaKeys" : {
+            "items" : {
+              "enum" : [ "CAREER", "FINANCE", "HEALTH", "LOVE", "PASSION", "FRIENDSHIP", "FAMILY" ],
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "status" : {
+            "enum" : [ "DRAFT", "ACTIVE", "PAUSED", "COMPLETED", "ARCHIVED" ],
+            "type" : "string"
+          },
+          "targetDate" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/PlannedDate"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "financialImpacts", "id", "nodes", "notes", "omittedNodeCount", "primaryAreaKey", "progress", "reward", "secondaryAreaKeys", "status", "targetDate", "title" ],
+        "type" : "object"
+      },
+      "RoadmapExportNode" : {
+        "properties" : {
+          "availability" : {
+            "enum" : [ "AVAILABLE", "LOCKED", "OVERRIDDEN" ],
+            "type" : "string"
+          },
+          "completedAt" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "depth" : {
+            "description" : "1 at the top",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "dueDate" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/PlannedDate"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "nodeType" : {
+            "enum" : [ "MILESTONE", "CHECKPOINT", "TASK" ],
+            "type" : "string"
+          },
+          "parentId" : {
+            "description" : "The nearest exported ancestor; null at the top",
+            "format" : "uuid",
+            "type" : [ "string", "null" ]
+          },
+          "progress" : {
+            "$ref" : "#/components/schemas/Progress"
+          },
+          "reward" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/GoalReward"
+            }, {
+              "type" : "null"
+            } ],
+            "description" : "null unless includeRewards, or without a reward"
+          },
+          "status" : {
+            "enum" : [ "NOT_STARTED", "IN_PROGRESS", "COMPLETED", "SKIPPED", "CANCELLED" ],
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "availability", "completedAt", "depth", "dueDate", "id", "nodeType", "parentId", "progress", "reward", "status", "title" ],
+        "type" : "object"
+      },
+      "RoadmapExportNote" : {
+        "properties" : {
+          "body" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "format" : {
+            "enum" : [ "PLAIN", "MARKDOWN" ],
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "nodeId" : {
+            "format" : "uuid",
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "body", "createdAt", "format", "id", "nodeId" ],
         "type" : "object"
       },
       "SavingPosition" : {
@@ -6340,6 +6716,241 @@
         },
         "summary" : "The dashboard view model, computed per request",
         "tags" : [ "Dashboard" ]
+      }
+    },
+    "/api/v1/exports/calendar" : {
+      "get" : {
+        "operationId" : "getCalendarExport",
+        "parameters" : [ {
+          "description" : "Selected goals, repeatable; also archived ones. Default: every non-archived goal",
+          "in" : "query",
+          "name" : "goalId",
+          "required" : false,
+          "schema" : {
+            "items" : {
+              "format" : "uuid",
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        }, {
+          "description" : "Selected Life Dimensions (primary or secondary), repeatable",
+          "in" : "query",
+          "name" : "areaKey",
+          "required" : false,
+          "schema" : {
+            "items" : {
+              "enum" : [ "CAREER", "FINANCE", "HEALTH", "LOVE", "PASSION", "FRIENDSHIP", "FAMILY" ],
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        }, {
+          "in" : "query",
+          "name" : "from",
+          "required" : false,
+          "schema" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "to",
+          "required" : false,
+          "schema" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        }, {
+          "description" : "Node types besides goal target dates, repeatable. Default: MILESTONE and CHECKPOINT",
+          "in" : "query",
+          "name" : "nodeType",
+          "required" : false,
+          "schema" : {
+            "items" : {
+              "enum" : [ "MILESTONE", "CHECKPOINT", "TASK" ],
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        }, {
+          "in" : "query",
+          "name" : "includeRewards",
+          "required" : false,
+          "schema" : {
+            "default" : false,
+            "type" : "boolean"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CalendarExport"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Malformed request or validation failed"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Authentication required"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected error (INTERNAL_ERROR, with traceId)"
+          }
+        },
+        "summary" : "Key deadlines per month for the calendar PDF (§14.2); 12 months from the current month by default, at most 60",
+        "tags" : [ "Exports" ]
+      }
+    },
+    "/api/v1/exports/roadmap" : {
+      "get" : {
+        "operationId" : "getRoadmapExport",
+        "parameters" : [ {
+          "description" : "Selected goals, repeatable; also archived ones. Default: every non-archived goal",
+          "in" : "query",
+          "name" : "goalId",
+          "required" : false,
+          "schema" : {
+            "items" : {
+              "format" : "uuid",
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        }, {
+          "description" : "Selected Life Dimensions (primary or secondary), repeatable",
+          "in" : "query",
+          "name" : "areaKey",
+          "required" : false,
+          "schema" : {
+            "items" : {
+              "enum" : [ "CAREER", "FINANCE", "HEALTH", "LOVE", "PASSION", "FRIENDSHIP", "FAMILY" ],
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        }, {
+          "in" : "query",
+          "name" : "from",
+          "required" : false,
+          "schema" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "to",
+          "required" : false,
+          "schema" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        }, {
+          "description" : "Default KEY_MILESTONES",
+          "in" : "query",
+          "name" : "detailLevel",
+          "required" : false,
+          "schema" : {
+            "description" : "OVERVIEW: goals only; KEY_MILESTONES: goals and Waypoints (MILESTONE, CHECKPOINT); DETAILED: every node",
+            "enum" : [ "OVERVIEW", "KEY_MILESTONES", "DETAILED" ],
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "includeRewards",
+          "required" : false,
+          "schema" : {
+            "default" : false,
+            "type" : "boolean"
+          }
+        }, {
+          "description" : "Private notes on the goals, their exported nodes and financial impacts",
+          "in" : "query",
+          "name" : "includeNotes",
+          "required" : false,
+          "schema" : {
+            "default" : false,
+            "type" : "boolean"
+          }
+        }, {
+          "in" : "query",
+          "name" : "includeFinancialImpacts",
+          "required" : false,
+          "schema" : {
+            "default" : false,
+            "type" : "boolean"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RoadmapExport"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Malformed request or validation failed"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Authentication required"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected error (INTERNAL_ERROR, with traceId)"
+          }
+        },
+        "summary" : "Presentation-ready roadmap data for the wallpaper and printable roadmap (§14.1); notes, financial impacts and rewards only on request",
+        "tags" : [ "Exports" ]
       }
     },
     "/api/v1/finance/baseline" : {

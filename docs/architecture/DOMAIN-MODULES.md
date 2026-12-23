@@ -21,6 +21,7 @@ packages). Phase numbers refer to `project-instruction.md` §18.
 | `finance` | `dev.myatlas.finance` | Financial baseline (income, expenses, saving positions), goal financial impacts (planned/scenario/committed/realized), scenarios, monthly projection | CRUD baseline, define impact, realize impact, calculate projection | `finance_` | 6 (API draft in 3) |
 | `capacity` | `dev.myatlas.capacity` | Weekly availability, time commitments, effort estimates per goal/node, over-capacity detection | Read/update capacity, capacity summary with conflicts | `capacity_` | 6 |
 | `dashboard` | `dev.myatlas.dashboard` | **No own business data.** Read-only aggregation of published module read models | Get dashboard view model; Connections read model (goal ↔ Life Dimension associations, Phase 5; possible finance impacts, Phase 6) | none (or `dashboard_` for a persisted read model, only if needed) | 3 (step 7), 5 |
+| `export` | `dev.myatlas.export` | **No own business data.** Read-only, filtered export data for the client-side renderers (§14): roadmap and calendar | Get roadmap export, get calendar export | none | 7 |
 | `career` | `dev.myatlas.career` | Professional development (Phase 8, first extension): current/target role, skills with dated self-assessments (current level and gap derived), learning items (books, courses, certifications, practice projects) with user-supplied links and cost estimates. Links to goals/nodes; no own goal system | Profile get/replace, skill CRUD + assessments, learning-item CRUD with filters | `career_` | 8 |
 | Domain extensions | `career`, `hobbies`, `fitness`, `freelance`, `property`, `relationship`, `tradinglearning` | Typed details attached to goals/nodes and domain tracking records. **Never a second goal system** | Domain use cases and read models | `career_`, `hobby_`, `fitness_`, `freelance_`, `property_`, `relationship_`, `trading_` | 8 |
 | `ai` | `dev.myatlas.ai` | `AiPlanningPort`, provider adapters, versioned suggestion schemas, data-scope selection, suggestion audit and approval | Generate suggestion (dry-run), review, apply via normal use cases | `ai_` | 11 |
@@ -97,6 +98,7 @@ dependency fails `ModularityTests`.
 | `capacity` | `shared`, `goals` | `finance`, `dashboard` | Estimates per goal/node; reacts to `GoalDeleted`/`GoalNodesDeleted`. Publishes `CapacityQueries` (weekly summary) |
 | `onboarding` | `shared`, `profile`, `ikigai`, `finance` | `goals`, `dashboard` | Orchestrates baseline capture (§6.1: focus areas, preferences, personal context, financial baseline) by calling the owning modules' use cases. `ikigai` was added in the Phase 2 review for the `areas` step (FQ-17); it creates no cycle because `ikigai` depends only on `shared` |
 | `dashboard` | `shared`, `profile`, `ikigai`, `goals`, `finance`, `capacity` | (nothing depends on `dashboard`) | Read-only aggregation |
+| `export` | `shared`, `goals`, `ikigai`, `profile`, `finance` | (nothing depends on `export`) | Read-only; reads goals, notes and impacts only through `GoalQueries` and `FinanceQueries`, and private data only when asked for |
 | `career` (Phase 8) | `shared`, `goals` | other extensions, `finance`, `capacity`, `dashboard` | First extension: profile, skills, learning items. Validates goal/node references through `GoalQueries`; reacts to `GoalDeleted`/`GoalNodesDeleted`. Study time and money are planned in `capacity` and `finance` for the same goal, so `career` needs neither |
 | extensions | `shared`, `goals`, `finance`, `capacity` | each other, `dashboard`, `ai` | Attach to core concepts only |
 | `ai` (later) | `shared` + published APIs of the modules it reads/applies | anything internal | Applies approved suggestions only through normal use cases (§8.1) |
@@ -111,6 +113,7 @@ flowchart TD
         capacity["capacity"]
         onboarding["onboarding"]
         dashboard["dashboard<br/>(read-only)"]
+        export["export<br/>(read-only)"]
     end
     subgraph later["Later phases"]
         ext["domain extensions<br/>(career, hobbies, fitness, freelance,<br/>property, relationship, tradinglearning)"]
@@ -130,6 +133,10 @@ flowchart TD
     dashboard --> goals
     dashboard --> finance
     dashboard --> capacity
+    export --> profile
+    export --> ikigai
+    export --> goals
+    export --> finance
     ext --> goals
     ext --> finance
     ext --> capacity
@@ -145,6 +152,7 @@ flowchart TD
     capacity --> shared
     onboarding --> shared
     dashboard --> shared
+    export --> shared
 ```
 
 ## 4. Events

@@ -4,7 +4,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
-import dev.myatlas.goals.domain.NoteFormat;
+import dev.myatlas.goals.NoteFormat;
 import dev.myatlas.shared.web.MergePatch;
 
 /** {@code PATCH /goals/{goalId}/notes/{noteId}} (merge patch). */

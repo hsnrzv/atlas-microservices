@@ -11,6 +11,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 
+import dev.myatlas.goals.NoteFormat;
 import dev.myatlas.shared.Ids;
 
 /** A free-text note on a goal ({@code nodeId} {@code null}) or a node; never written to the change log. */

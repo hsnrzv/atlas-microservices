@@ -179,6 +179,27 @@ is green. **Met 2026-12-23:** `atlas` reads Money and Time from these endpoints 
 in #50), and `npm run e2e:test-stage` with the Money and Time checks (`atlas` #49) passed on the owner's
 workstation against backend `main-ca1e197` and frontend `main-781aee7`.
 
+### Phase 7 — Export data endpoints
+
+Needs Phases 5–6 (both met). Planned in detail 2026-12-24 against `project-instruction.md` §14 and the Phase 7 exit
+criteria. One new read-only module, `export` (DOMAIN-MODULES §2), which reads `goals`, `ikigai`, `profile` and
+`finance` only through their published queries. The backend serves filtered, presentation-ready data; rendering
+to PNG, PDF or SVG stays in the client (§14.3). No migration is needed. Account export (data portability) is a
+separate Phase 9 feature. Delivered as one PR with one commit per item.
+
+| ID | Item | Status |
+|---|---|---|
+| BE-7.00 | Prerequisites: `GoalQueries.notes` (notes of the owner's goals and nodes), `NoteFormat` published, the `export` module | done: `GoalReadModels.notes`, `ModularityTests` |
+| BE-7.01 | `GET /api/v1/exports/roadmap`: selection by `goalId` and `areaKey`, `from`/`to` range, `detailLevel` (`OVERVIEW`, `KEY_MILESTONES`, `DETAILED`), and the opt-in flags `includeRewards`, `includeNotes` and `includeFinancialImpacts`. The `context` carries locale, timezone, week start, theme and the labels and colour tokens of the areas used | done: `ExportsIT`. Cancelled and skipped nodes are never exported; hidden nodes are counted in `omittedNodeCount`, and nodes are re-parented to their nearest exported ancestor |
+| BE-7.02 | `GET /api/v1/exports/calendar`: goal deadlines and the chosen node types (default `MILESTONE`, `CHECKPOINT`) grouped by month; default range is the current month plus 12 months, at most 60 months | done: `ExportsIT`. An entry lies in the month of its latest possible day; `day` is set only for day and approximate precision |
+| BE-7.10 | Exit: owner isolation in `SecurityIT`, snapshot, docs | done: `SecurityIT`, snapshot updated (additive), API-CONTRACT §9.9a |
+
+**Gate 7 (backend):** the calendar export contains only key deadlines (goal targets, milestones and checkpoints
+unless other node types are asked for); private notes, rewards and financial details are left out (`null`)
+unless explicitly selected; selection, detail level and date range behave as documented; every new endpoint is in
+the snapshot with 401 and owner-isolation tests; `ModularityTests` is green. The export screens and renderers are
+`atlas` work.
+
 ### Phase 8 — Domain extension modules (one at a time)
 
 Needs Gate 6 (met). Planned 2026-12-24 against `project-instruction.md` §2.2, §6.2, §12.2 and §18 Phase 8, which
@@ -186,9 +207,9 @@ set the order: 1 professional development (`career`), 2 hobbies, 3 fitness, 4 fr
 6 relationship, 7 trading learning. Each extension is its own module with the prefix from DOMAIN-MODULES §1,
 depends only on `shared` and the published APIs of `goals` (and, where needed, `finance`/`capacity`), and must
 not become a second goal system: plans and milestones are goals and nodes, money is finance goal impacts, time is
-capacity plans. Each module is one PR with its own exit gate; it is planned in detail when it starts. Runs in
-parallel with Phase 7 (export); whichever PR merges second renumbers its migrations (PLAN-DATABASE §9) and adds
-its module to the export once the export SPI exists.
+capacity plans. Each module is one PR with its own exit gate; it is planned in detail when it starts. Ran in
+parallel with Phase 7 (export), which needed no migration, so `career` keeps V20–V22. The Phase 7 exports cover
+goals and nodes only; extension data is not exported.
 
 **Extension 1 — `career` (professional development):**
 
@@ -216,7 +237,7 @@ IDs are assigned when a phase is planned in detail (one PR per item, as above).
 | Phase | Backend work | Depends on |
 |---|---|---|
 | 6 | Done 2026-12-23 (BE-6.00…BE-6.30 above, PR #29; Gate 6 met): `finance` (baseline, impacts, realise, scenarios, projection, snapshots) and `capacity`; onboarding financial step (B-10); dashboard tiles; `POSSIBLE_IMPACT` entries in `GET /connections` (FQ-15) | Gate 4; PLAN-DATABASE §6.3 |
-| 7 | Export data endpoints | Phases 5–6 |
+| 7 | BE-7.00…BE-7.10 above: `export` module, `GET /exports/roadmap` and `GET /exports/calendar` | Phases 5–6 |
 | 8 | Domain extension modules, one at a time (above): `career` done (BE-8.00…BE-8.09, in review); then hobbies, fitness, freelance, property, relationship, trading learning | Phase 6 |
 | 9 | BFF login under `/api/auth/**`, `GET /api/v1/me`, logout and CSRF cookie (answers FQ-22); production Entra External ID; Spring Session JDBC tables; account export/deletion; migrate-only mode for the PreSync Job (infra ADR-0008); tracing/metrics export; threat model | Gate 4; infra Phase 9 |
 | 10 | Native auth support (CORS/bearer) for Capacitor builds | Phase 9 |
@@ -236,6 +257,7 @@ IDs are assigned when a phase is planned in detail (one PR per item, as above).
 | BE-5.1 `GET /connections` | `atlas` wires `/connections` with generated types and drops the `stubConnections` e2e route (Gate 5) |
 | BE-4.8 release workflow | infra INF-4.4: a release requests the prod promotion PR (`repository_dispatch` `promote-prod`) |
 | Phase 6 finance, capacity, dashboard tiles and `POSSIBLE_IMPACT` entries | `atlas` finance and capacity screens, the onboarding financial step, the dashboard money and time tiles, `ConnectionImpact` from generated types (drops the e2e possible-impact stub) |
+| Phase 7 `GET /exports/roadmap` and `/exports/calendar` | `atlas` export screens and client-side renderers (PNG, PDF, SVG) on generated types |
 | Phase 8 `career` endpoints (API-CONTRACT §9.10) | `atlas` professional-development screens (profile, skills with levels, learning items) from generated types |
 | Phase 9 BFF (FQ-22) | `atlas` sets `auth: true` (the F4-5 client is ready and off by default) |
 

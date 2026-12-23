@@ -603,6 +603,38 @@ Implementation notes (Phase 6):
 | `GET`/`PUT` | `/api/v1/capacity/plans/{goalId}` | Planned weekly hours for a goal/node and period |
 | `GET` | `/api/v1/capacity/summary?weekOf=2026-11-09` | Planned vs available hours and explainable conflicts; nothing is auto-rescheduled |
 
+### 9.9a Exports (Phase 7, implemented BE-7.00…BE-7.02)
+
+Read-only data for the client-side renderers (`project-instruction.md` §14). The backend selects, filters and
+labels; it does not render PNG, PDF or SVG.
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/api/v1/exports/roadmap` | `RoadmapExport`: the selected goals with their nodes at the chosen detail level |
+| `GET` | `/api/v1/exports/calendar` | `CalendarExport`: key deadlines grouped by month |
+
+- **Context.** Both responses carry `context`: `generatedAt`, `today` (in the owner's timezone), `locale`,
+  `timezone`, `weekStart`, `theme` and the `areas` used (key, label, colour token), in display order.
+- **Selection.** `goalId` and `areaKey` are repeatable; values of one parameter combine with OR, different
+  parameters with AND. Without `goalId`, every non-archived goal is selected; a listed `goalId` is exported in any
+  status. `areaKey` matches the primary or a secondary area. Unknown or other owners' IDs are ignored.
+  Cancelled and skipped nodes are never exported.
+- **Range.** `from` and `to` are optional dates; `from` after `to` is `400` (`InvalidRange` on `to`). A dated node is
+  kept if its period overlaps the range, an undated one always. A goal is kept if its target overlaps the range,
+  it has no target, or one of its dated nodes overlaps.
+- **Roadmap detail level.** `detailLevel` = `OVERVIEW` (goals only), `KEY_MILESTONES` (default; milestones and
+  checkpoints) or `DETAILED` (every node). `parentId` points to the nearest exported ancestor and `depth` is
+  recomputed; `omittedNodeCount` counts the nodes left out. `dateSpan` covers the exported dates.
+- **Privacy (opt-in).** `reward`, `notes` and `financialImpacts` are `null` unless `includeRewards`,
+  `includeNotes` or `includeFinancialImpacts` is `true` (all default to `false`). Notes of a financial impact are
+  included only with `includeNotes`.
+- **Calendar.** Entries are goal target dates and the nodes of the `nodeType` values asked for (default
+  `MILESTONE`, `CHECKPOINT`). The default range is the current month plus the next 12; with only `from` or only `to`
+  the range runs 12 months from it; more than 60 months is `400` (`InvalidRange`). Every month in the range is
+  listed, also when it is empty. An entry lies in the month of its latest possible day (a `QUARTER` target is due at
+  the end of the quarter); `day` is set only for `DAY` and `APPROXIMATE` precision. `reward` needs
+  `includeRewards`.
+
 ### 9.10 Career (Phase 8, first domain extension, implemented BE-8.01…BE-8.04)
 
 | Method | Path | Purpose |
@@ -636,9 +668,8 @@ Rules:
 
 ### 9.11 Later families (not planned in detail yet)
 
-`/api/v1/exports` (Phase 7), further domain extensions (Phase 8: hobbies, fitness, freelance, property,
-relationship, trading learning, one at a time), `/api/v1/account`
-(export/delete, Phase 9), `/api/v1/ai/suggestions` (Phase 11; dry-run, review, apply through normal use
+Further domain extensions (Phase 8: hobbies, fitness, freelance, property, relationship, trading learning, one
+at a time), `/api/v1/account` (export/delete, Phase 9), `/api/v1/ai/suggestions` (Phase 11; dry-run, review, apply through normal use
 cases).
 
 ## 10. Versioning and compatibility

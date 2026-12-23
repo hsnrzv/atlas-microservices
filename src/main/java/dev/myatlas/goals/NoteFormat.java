@@ -1,4 +1,4 @@
-package dev.myatlas.goals.domain;
+package dev.myatlas.goals;
 
 /** Stored note format; Markdown is stored raw and sanitised when rendered. */
 public enum NoteFormat {
