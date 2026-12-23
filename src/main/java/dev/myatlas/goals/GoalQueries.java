@@ -29,7 +29,7 @@ public interface GoalQueries {
 	/** Whether the node exists in the owner's goal. */
 	boolean hasNode(OwnerId owner, UUID goalId, UUID nodeId);
 
-	/** A goal reference for modules that store goal ids (finance, capacity). */
+	/** A goal reference for modules that store goal ids (finance, capacity, career). */
 	record GoalRef(UUID id, String title, GoalStatus status, Integer expectedWeeklyEffortMinutes) {
 	}
 

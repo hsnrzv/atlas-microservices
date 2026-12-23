@@ -13,6 +13,8 @@
   PR #29 on 2026-12-21, and the Gate 6 backend criteria are covered by tests. `atlas` builds its Money and Time
   screens on these endpoints (`atlas` #48), and the test-stage e2e suite, with its Money and Time checks
   (`atlas` #49), is green.
+  **Phase 8 has started (2026-12-24)** in parallel with Phase 7: the first domain extension, `career`
+  (BE-8.00…BE-8.09), is implemented and in review; the other extensions follow one at a time.
 - **Stages (2026-12-01):** to reduce cost there are three stages: **local** (developer machine, demo data and
   development identity), **test** and **prod** (separate Azure environments in `atlas-infra`, ADR-0011, 2026-11-30: test
   PostgreSQL B1ms, prod PostgreSQL B2s; the backend configuration is the same, only the `SPRING_DATASOURCE_*` values
@@ -177,6 +179,36 @@ is green. **Met 2026-12-23:** `atlas` reads Money and Time from these endpoints 
 in #50), and `npm run e2e:test-stage` with the Money and Time checks (`atlas` #49) passed on the owner's
 workstation against backend `main-ca1e197` and frontend `main-781aee7`.
 
+### Phase 8 — Domain extension modules (one at a time)
+
+Needs Gate 6 (met). Planned 2026-12-24 against `project-instruction.md` §2.2, §6.2, §12.2 and §18 Phase 8, which
+set the order: 1 professional development (`career`), 2 hobbies, 3 fitness, 4 freelance, 5 property,
+6 relationship, 7 trading learning. Each extension is its own module with the prefix from DOMAIN-MODULES §1,
+depends only on `shared` and the published APIs of `goals` (and, where needed, `finance`/`capacity`), and must
+not become a second goal system: plans and milestones are goals and nodes, money is finance goal impacts, time is
+capacity plans. Each module is one PR with its own exit gate; it is planned in detail when it starts. Runs in
+parallel with Phase 7 (export); whichever PR merges second renumbers its migrations (PLAN-DATABASE §9) and adds
+its module to the export once the export SPI exists.
+
+**Extension 1 — `career` (professional development):**
+
+| ID | Item | Status |
+|---|---|---|
+| BE-8.00 | Plan: bounded context, tables (§12.2 future career tables folded into five), API and goal/finance/capacity links in DOMAIN-MODULES, API-CONTRACT §9.10 and PLAN-DATABASE §6.3a | done |
+| BE-8.01 | Career profile (V20): `GET`/`PUT /career/profile` (current and target role, transition goal, notes; `If-Match`, `"0"` before the first write) | done: V20, `CareerIT` |
+| BE-8.02 | Skills and self-assessments (V21): `/career/skills[/{skillId}]` CRUD, `POST …/assessments`, `DELETE …/assessments/{assessmentId}`; current level and gap derived from the latest assessment | done: V21, `CareerIT` |
+| BE-8.03 | Learning items (V22): books, courses, articles, videos, certifications, practice projects with user-supplied link, status, target date, cost estimate (information only) and the skills they build; filters `goalId`, `kind`, `status`, `skillId` | done: V22, `CareerIT` |
+| BE-8.04 | Goal links: references checked through `GoalQueries` (unknown → `404`, new link to an archived goal → `422`); `GoalDeleted`/`GoalNodesDeleted` clear them in the deleting transaction | done: `CareerIT` |
+| BE-8.09 | Exit: owner isolation in `SecurityIT`, `CareerConstraintsIT`, snapshot, docs | done: `SecurityIT` (career operations and references), `CareerConstraintsIT`, `ConstraintCoverageIT`, snapshot |
+
+**Gate 8.1 (career):** a career transition is modelled as a goal with nodes, and the profile, skills and learning
+items link to it without duplicating goals, money or time; deleting the goal or nodes keeps the career records and
+clears the links; every new endpoint is in the snapshot with 401, owner isolation and precondition tests;
+`ConstraintCoverageIT`, `ModularityTests` and `LayeringTests` are green. The career screens are `atlas` work.
+**Met for the backend 2026-12-24** (full `./mvnw verify` green); pending review and merge.
+
+Next: extension 2 (`hobbies`) after the `career` PR is merged and the owner approves Gate 8.1.
+
 ### Phases 6–11 — Outline
 
 IDs are assigned when a phase is planned in detail (one PR per item, as above).
@@ -185,7 +217,7 @@ IDs are assigned when a phase is planned in detail (one PR per item, as above).
 |---|---|---|
 | 6 | Done 2026-12-23 (BE-6.00…BE-6.30 above, PR #29; Gate 6 met): `finance` (baseline, impacts, realise, scenarios, projection, snapshots) and `capacity`; onboarding financial step (B-10); dashboard tiles; `POSSIBLE_IMPACT` entries in `GET /connections` (FQ-15) | Gate 4; PLAN-DATABASE §6.3 |
 | 7 | Export data endpoints | Phases 5–6 |
-| 8 | Domain extension modules, one at a time | Phase 6 |
+| 8 | Domain extension modules, one at a time (above): `career` done (BE-8.00…BE-8.09, in review); then hobbies, fitness, freelance, property, relationship, trading learning | Phase 6 |
 | 9 | BFF login under `/api/auth/**`, `GET /api/v1/me`, logout and CSRF cookie (answers FQ-22); production Entra External ID; Spring Session JDBC tables; account export/deletion; migrate-only mode for the PreSync Job (infra ADR-0008); tracing/metrics export; threat model | Gate 4; infra Phase 9 |
 | 10 | Native auth support (CORS/bearer) for Capacitor builds | Phase 9 |
 | 11 | `ai` module (dry-run suggestions, audit, apply through use cases) | Phase 9 |
@@ -204,6 +236,7 @@ IDs are assigned when a phase is planned in detail (one PR per item, as above).
 | BE-5.1 `GET /connections` | `atlas` wires `/connections` with generated types and drops the `stubConnections` e2e route (Gate 5) |
 | BE-4.8 release workflow | infra INF-4.4: a release requests the prod promotion PR (`repository_dispatch` `promote-prod`) |
 | Phase 6 finance, capacity, dashboard tiles and `POSSIBLE_IMPACT` entries | `atlas` finance and capacity screens, the onboarding financial step, the dashboard money and time tiles, `ConnectionImpact` from generated types (drops the e2e possible-impact stub) |
+| Phase 8 `career` endpoints (API-CONTRACT §9.10) | `atlas` professional-development screens (profile, skills with levels, learning items) from generated types |
 | Phase 9 BFF (FQ-22) | `atlas` sets `auth: true` (the F4-5 client is ready and off by default) |
 
 **Critical path:** BE-2.2 / BE-2.1 → BE-3.0x → BE-3.3x → BE-3.82 → `atlas` F4-1 → F4-6 → staging e2e

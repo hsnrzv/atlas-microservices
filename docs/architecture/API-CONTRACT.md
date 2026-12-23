@@ -2,8 +2,8 @@
 
 - Status: **Phase 3 implemented (2026-11-28).** The endpoints of §9.1–§9.7a exist; the binding contract is the
   committed OpenAPI snapshot [`docs/api/openapi.json`](../api/openapi.json) ([§11](#11-openapi-generation-implemented-phase-3)).
-  Where the implementation differs from this draft, [§11.1](#111-published-snapshot-phase-3) lists it. §9.7b–§9.10
-  are still planned.
+  Where the implementation differs from this draft, [§11.1](#111-published-snapshot-phase-3) lists it. §9.7b–§9.9
+  carry their own status; §9.10 (Career) is implemented in Phase 8; §9.11 is still planned.
 - Decision record: [ADR-0006](../adr/0006-rest-api-openapi-problem-details.md) (REST + OpenAPI + Problem
   Details). Authentication: [ADR-0005](../adr/0005-authentication-provider-neutral-oidc.md).
 - Source: `project-instruction.md` §3, §5, §7, §11.5–§11.6, §12.4, §13.4.
@@ -603,9 +603,41 @@ Implementation notes (Phase 6):
 | `GET`/`PUT` | `/api/v1/capacity/plans/{goalId}` | Planned weekly hours for a goal/node and period |
 | `GET` | `/api/v1/capacity/summary?weekOf=2026-11-09` | Planned vs available hours and explainable conflicts; nothing is auto-rescheduled |
 
-### 9.10 Later families (not planned in detail yet)
+### 9.10 Career (Phase 8, first domain extension, implemented BE-8.01…BE-8.04)
 
-`/api/v1/exports` (Phase 7), domain extensions such as `/api/v1/career/...` (Phase 8), `/api/v1/account`
+| Method | Path | Purpose |
+|---|---|---|
+| `GET`/`PUT` | `/api/v1/career/profile` | Current role, target role, the goal that plans the transition (`goalId`) and notes; one versioned singleton, `If-Match` on `PUT` (`"0"` before the first write) |
+| `GET`/`POST` | `/api/v1/career/skills` | Skills (name unique per owner ignoring case, optional category, target level 1–5, goal/node link); list filter `goalId`, default sort `name` |
+| `GET`/`PUT`/`DELETE` | `/api/v1/career/skills/{skillId}` | Read/replace/delete a skill (`If-Match` on `PUT`/`DELETE`); `PUT` keeps the assessments; `DELETE` removes them and the skill's links from learning items |
+| `POST` | `/api/v1/career/skills/{skillId}/assessments` | Record a dated self-assessment (level 1–5); answers `200` with the skill and its new `ETag` |
+| `DELETE` | `/api/v1/career/skills/{skillId}/assessments/{assessmentId}` | Remove an assessment (the skill's `If-Match`) |
+| `GET`/`POST` | `/api/v1/career/learning-items` | Books, courses, articles, videos, certifications, practice projects; filters `goalId`, `kind`, `status`, `skillId` |
+| `GET`/`PUT`/`DELETE` | `/api/v1/career/learning-items/{itemId}` | Read/replace/delete a learning item (`If-Match` on `PUT`/`DELETE`) |
+
+Rules:
+
+- **Not a second goal system** (project-instruction §6.2/§18). The transition plan and learning milestones are a
+  goal and its nodes; profile, skills and learning items only *link* to them (`goalId`, `nodeId`). Study hours per
+  week are planned with `PUT /capacity/plans/{goalId}` (§9.9) and costs that should count are finance goal impacts
+  (§9.8) on the same goal/node. A learning item's `cost` is the owner's estimate for reference only and is never
+  part of a projection.
+- Goal references are checked like finance: unknown or another owner's goal/node → `404`; `nodeId` without
+  `goalId` → `400`; a *new* link to an archived goal → `422` (an unchanged existing link stays valid).
+  Deleting a goal clears `goalId`/`nodeId`; deleting nodes clears `nodeId`. The career records stay and their
+  version increases.
+- `currentLevel` is the level of the latest assessment (by `assessedOn`, then entry order); `gap` is
+  `max(0, targetLevel − currentLevel)` and `null` unless both are known. At most 200 assessments per skill (`422`).
+- `status` defaults to `PLANNED`; `completedOn` is required for `COMPLETED` and must be `null` otherwise (`400`).
+  `url` is a user-supplied `http(s)` link (max 2000) and is never fetched or generated. `skillIds` must be the
+  owner's skills (`404`), without duplicates (`400`), at most 50.
+- Every write is a full replacement (`PUT`); creates need neither `If-Match` nor `Idempotency-Key`. Levels and
+  costs are the owner's own judgement; nothing is suggested or looked up.
+
+### 9.11 Later families (not planned in detail yet)
+
+`/api/v1/exports` (Phase 7), further domain extensions (Phase 8: hobbies, fitness, freelance, property,
+relationship, trading learning, one at a time), `/api/v1/account`
 (export/delete, Phase 9), `/api/v1/ai/suggestions` (Phase 11; dry-run, review, apply through normal use
 cases).
 
@@ -689,6 +721,7 @@ Differences from the draft in §9, decided during implementation:
 | Dashboard | `horizonDays` (1–365, default 30) bounds `upcomingDeadlines`, which lists open nodes of active goals and is not capped. `lifeBalance` omits hidden areas. `moneySnapshot` and `timeCapacity` are filled since Phase 6 (§9.1). |
 | Phase 6 placeholders | Dashboard `moneySnapshot`/`timeCapacity` and Connections `impact` were published as `type: null` ("null until Phase 6"); BE-6.20/BE-6.21 changed them to `anyOf: [object, null]`. oasdiff reports this as breaking (a new `anyOf` subschema in a response), so the PR is labelled `api-breaking-change`. `v1` keeps it without `/api/v2`: the fields are still nullable, the contract announced them since Phase 3/5 (§9.1, §9.7b), the only client, `atlas` web, already treats them as optional objects, and no native client exists before Phase 10. |
 | Finance | Phase 6: see the implementation notes in §9.8. Another owner's impact, scenario or snapshot answers `404` (`SecurityIT`). |
+| Career | Phase 8: see the rules in §9.10. Another owner's skill, assessment or learning item, and references to another owner's goal or skill, answer `404` (`SecurityIT`). |
 
 ### 11.2 Publishing and breaking-change check (Phase 4, BE-4.1)
 
