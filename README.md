@@ -176,7 +176,7 @@ client's service principal, so every run acts as the same owner: create and dele
   `ATLAS_PERF_CONCURRENCY`) against the proposed target p95 < 300 ms, and deletes the goal again. Local
   reference on a developer laptop (Apple silicon, local profile, compose PostgreSQL, 2026-11-30), **not a
   test-stage result**: `GET /dashboard` p95 30 ms, `GET /goals/{id}/tree` p95 20 ms (1 client; 8 clients:
-  31 ms and 16 ms).
+  31 ms and 16 ms). The test-stage run (2026-12-23, `atlas-e2e-test` client) passed the 300 ms target.
 
 ## Container image
 

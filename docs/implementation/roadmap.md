@@ -5,7 +5,7 @@
   `backend-container` are green on GitHub. **Phase 2 is complete and Gate 2 is met (2026-11-27)**, including BE-2.4 (GHCR publishing and auto-merged `atlas-infra` dev bump PRs). **Phase 3 is complete (2026-11-28)**: BE-3.01…BE-3.82
   merged to `main` in PR #15 with green CI; R-2 was decided 2026-12-03. **Phase 4 is complete and Gate 4 is met
   (2026-12-11)**, merged in PR #16: BE-4.1…BE-4.5 are done and e2e is green on the test stage with the
-  `atlas-e2e-test` client. Only the BE-4.6 test-stage measurement is open, and it is not a gate before Phase 9.
+  `atlas-e2e-test` client. BE-4.6 (p95 on the test stage) passed on 2026-12-23.
   **Phase 5 is complete and Gate 5 is met (2026-12-17):** BE-5.1 (`GET /api/v1/connections`, associations) was
   merged in PR #27, and BE-5.2 records that no other read model is needed. `atlas` reads Connections from the
   backend (`atlas` #45), and the test-stage e2e suite, with its `/connections` check (`atlas` #46), is green.
@@ -17,8 +17,10 @@
   PR #33, and Gate 7 (backend) is met. **Phase 8 is complete for the backend (2026-12-23):** all seven domain
   extensions are merged: `career` (PR #34), then extensions 2–7, which were planned together and built in parallel
   ([phase-8/README](phase-8/README.md)): fitness #36, freelance #37, hobbies #38, property #39, relationship #40
-  and trading learning #41. Gates 8.1…8.7 are met for the backend. The cross-repository Gates 7 and 8 also need
-  the `atlas` export screens and renderers and the extension screens, which have not been started.
+  and trading learning #41. Gates 8.1…8.7 are met for the backend. **Phases 1–8 are closed (2026-12-23).** The
+  owner decided to skip the `atlas` side of Phases 7 and 8 (export screens and extension screens): these features
+  are personal, and it is still open whether they stay or the app stays generic so that users define their own
+  extensions (§4.1). The endpoints stay in the API, but no screen uses them yet.
 - **Stages (2026-12-01):** to reduce cost there are three stages: **local** (developer machine, demo data and
   development identity), **test** and **prod** (separate Azure environments in `atlas-infra`, ADR-0011, 2026-11-30: test
   PostgreSQL B1ms, prod PostgreSQL B2s; the backend configuration is the same, only the `SPRING_DATASOURCE_*` values
@@ -127,14 +129,14 @@ Needs Gate 3 and, for BE-4.5, infra Phase 4 (test stage).
 | BE-4.3 | `412` carries the current `ETag`; idempotent replays return the original response | `atlas` F4-3 end to end | done 2026-11-30: `PreconditionsIT` covers stale `If-Match` on goal, node, note, reward, profile and area writes, plus create/complete replays. Concurrent writes to different nodes of one goal returned spurious `412`s (shared goal version), so write endpoints now retry commit-time conflicts (`@RetryOnConcurrentWrite`, Spring Framework 7 `@Retryable`; `ConcurrentWritesIT`; API-CONTRACT §7–§8) |
 | BE-4.4 | Guarded demo-data switch (B-11), local stage only | — | done 2026-11-30, local-only since 2026-12-01 (on in `application-local.yaml`, start-up fails without `local` or with `test`/`prod`): `atlas.demo-data.enabled` (`ATLAS_DEMO_DATA_ENABLED`) seeds the sample Master's goal for each new owner after registration commits, through `GoalService`/`NodeService`/`RewardService`; start-up fails with `prod`. `goals` now may depend on `profile` (event only; DOMAIN-MODULES §3) |
 | BE-4.5 | Test-stage (formerly staging) readiness: JWT issuer/audience env, DB secrets, access model per R-2; e2e green | `atlas` Gate 9; infra Gate 4 | backend side done 2026-11-30; test stage live 2026-12-03 (infra INF-3.7, issuer and audience set), R-2 decided 2026-12-03 (client credentials of `atlas-e2e-test`; the backend needs only `iss` and `sub`, so app-only tokens map to one owner): start-up now fails without an issuer (outside `local`) or with an issuer but no audience (`ResourceServerGuard`); an unreachable issuer gives `500` Problem Details instead of Boot's error JSON; README "Test-stage readiness". Done 2026-12-11: the owner created `atlas-e2e-test` and `atlas` `npm run e2e:test-stage` is green on the test stage |
-| BE-4.6 | Performance check: p95 < 300 ms for dashboard and a 500-node tree in the test stage | — | script done 2026-11-30 (`scripts/perf-check.sh`); local reference p95 30 ms dashboard, 20 ms tree (not the test stage). Open: run against the test stage (live since 2026-12-03) with `ATLAS_BASE_URL=https://test.myatlas.dev` and a token from `atlas-infra/scripts/test-token.sh`; not a gate before Phase 9 (PLAN-BACKEND §12) |
+| BE-4.6 | Performance check: p95 < 300 ms for dashboard and a 500-node tree in the test stage | — | script done 2026-11-30 (`scripts/perf-check.sh`); local reference p95 30 ms dashboard, 20 ms tree (not the test stage). Done 2026-12-23: the owner ran it against the test stage (`ATLAS_BASE_URL=https://test.myatlas.dev`, token of the `atlas-e2e-test` client from `atlas-infra/scripts/test-token.sh`) from the allow-listed workstation; green, so both p95 values are within the 300 ms target |
 | BE-4.7 | Every goal has a primary Life Dimension | `atlas` drops its nullable-area-key exception (F3-5 follow-up) | done 2026-12-13 (`feat/require-goal-life-dimension`): `POST /goals` requires `primaryAreaKey`, `PATCH` cannot clear it (`400 NotNull`), responses mark `primaryAreaKey`/`areaKey` non-null; V12 gives existing goals without one `CAREER` (promoting a `CAREER` secondary), which the frontend already displayed for them. Breaking under API-CONTRACT §10; PR labelled `api-breaking-change` (compatibility plan in §11.1) |
 | BE-4.8 | Release workflow: a GitHub release `X.Y.Z` ships the image test runs to prod through a reviewed PR | infra INF-4.4 (release path), Phase 9 first prod promotion | done 2026-12-16 (`feat/release-workflow`): `release.yml` checks that test runs the release commit's image (`.github/scripts/resolve-release-image.sh`; documentation-only commits since are allowed), tags that digest `X.Y.Z` in GHCR without rebuilding (dry run must reproduce the digest) and sends `repository_dispatch` `promote-prod` to `atlas-infra`, whose `promote.yml` opens or extends the prod PR (atlas-infra ADR-0007 §2). README "Releasing to prod" |
 
 **Gate 4:** PLAN-BACKEND §12 "Phase 4" criteria met: the frontend runs on the HTTP adapters only; e2e green in
 the test stage with the agreed access model (R-2). **Met 2026-12-11:** the frontend is HTTP-only (no mock data)
 since 2026-12-01, and e2e is green on the test stage with the `atlas-e2e-test` client (R-2). The p95 target
-(BE-4.6) is measured, but it is not a gate before Phase 9.
+(BE-4.6) was also met on the test stage (2026-12-23).
 
 ### Phase 5 — Visualisation read models
 
@@ -210,8 +212,8 @@ unless explicitly selected; selection, detail level and date range behave as doc
 the snapshot with 401 and owner-isolation tests; `ModularityTests` is green. The export screens and renderers are
 `atlas` work. **Met for the backend 2026-12-23**, merged in PR #33 with green CI: `ExportsIT` covers the
 key-deadline calendar, the private-detail opt-ins, selection, detail level and the date-range defaults and limits;
-`SecurityIT` covers 401 and owner isolation for both endpoints. The `atlas` export screens and renderers are not
-started yet, so the cross-repository Gate 7 is still open.
+`SecurityIT` covers 401 and owner isolation for both endpoints. The `atlas` export screens and renderers are
+skipped by the owner (2026-12-23, see the status above), so Gate 7 is closed with the backend criteria only.
 
 ### Phase 8 — Domain extension modules (career first, then 2–7 in parallel)
 
@@ -264,7 +266,8 @@ links; every new endpoint is in the snapshot with 401, owner isolation and preco
 **Met for the backend 2026-12-23:** each extension merged with green CI in the Flyway order (fitness, freelance,
 hobbies, property, relationship, trading learning), and `backend-ci` on `main` after the last merge
 (`d8dfb30`) runs every module's `…IT`, `…ConstraintsIT` and `…SecurityIT` together with `ConstraintCoverageIT`,
-`MigrationIT`, `ModularityTests` and `LayeringTests`. The extension screens are `atlas` work.
+`MigrationIT`, `ModularityTests` and `LayeringTests`. The extension screens in `atlas` are skipped by the owner
+(2026-12-23), so Phase 8 is closed with the backend gates only.
 
 ### Phases 6–11 — Outline
 
@@ -273,8 +276,8 @@ IDs are assigned when a phase is planned in detail (one PR per item, as above).
 | Phase | Backend work | Depends on |
 |---|---|---|
 | 6 | Done 2026-12-23 (BE-6.00…BE-6.30 above, PR #29; Gate 6 met): `finance` (baseline, impacts, realise, scenarios, projection, snapshots) and `capacity`; onboarding financial step (B-10); dashboard tiles; `POSSIBLE_IMPACT` entries in `GET /connections` (FQ-15) | Gate 4; PLAN-DATABASE §6.3 |
-| 7 | Done for the backend 2026-12-23 (BE-7.00…BE-7.10 above, PR #33; Gate 7 backend met): `export` module, `GET /exports/roadmap` and `GET /exports/calendar` | Phases 5–6 |
-| 8 | Done for the backend 2026-12-23 (Gates 8.1…8.7 met): `career` (BE-8.00…BE-8.09, PR #34); hobbies, fitness, freelance, property, relationship and trading learning planned together and built in parallel (BE-8.10…BE-8.69, PRs #36–#41, [phase-8](phase-8/README.md)) | Phase 6 |
+| 7 | Closed 2026-12-23 (BE-7.00…BE-7.10 above, PR #33; Gate 7 backend met; `atlas` export screens skipped by the owner): `export` module, `GET /exports/roadmap` and `GET /exports/calendar` | Phases 5–6 |
+| 8 | Closed 2026-12-23 (Gates 8.1…8.7 met; `atlas` extension screens skipped by the owner): `career` (BE-8.00…BE-8.09, PR #34); hobbies, fitness, freelance, property, relationship and trading learning planned together and built in parallel (BE-8.10…BE-8.69, PRs #36–#41, [phase-8](phase-8/README.md)) | Phase 6 |
 | 9 | BFF login under `/api/auth/**`, `GET /api/v1/me`, logout and CSRF cookie (answers FQ-22); production Entra External ID; Spring Session JDBC tables; account export/deletion; migrate-only mode for the PreSync Job (infra ADR-0008); tracing/metrics export; threat model | Gate 4; infra Phase 9 |
 | 10 | Native auth support (CORS/bearer) for Capacitor builds | Phase 9 |
 | 11 | `ai` module (dry-run suggestions, audit, apply through use cases) | Phase 9 |
@@ -293,9 +296,9 @@ IDs are assigned when a phase is planned in detail (one PR per item, as above).
 | BE-5.1 `GET /connections` | `atlas` wires `/connections` with generated types and drops the `stubConnections` e2e route (Gate 5) |
 | BE-4.8 release workflow | infra INF-4.4: a release requests the prod promotion PR (`repository_dispatch` `promote-prod`) |
 | Phase 6 finance, capacity, dashboard tiles and `POSSIBLE_IMPACT` entries | `atlas` finance and capacity screens, the onboarding financial step, the dashboard money and time tiles, `ConnectionImpact` from generated types (drops the e2e possible-impact stub) |
-| Phase 7 `GET /exports/roadmap` and `/exports/calendar` | `atlas` export screens and client-side renderers (PNG, PDF, SVG) on generated types |
-| Phase 8 `career` endpoints (API-CONTRACT §9.10) | `atlas` professional-development screens (profile, skills with levels, learning items) from generated types |
-| Phase 8 extensions 2–7 (API-CONTRACT §9.11–§9.16), each on its own merge | `atlas` screens per extension from generated types |
+| Phase 7 `GET /exports/roadmap` and `/exports/calendar` | `atlas` export screens and client-side renderers (PNG, PDF, SVG) on generated types; skipped by the owner 2026-12-23 (§4.1) |
+| Phase 8 `career` endpoints (API-CONTRACT §9.10) | `atlas` professional-development screens (profile, skills with levels, learning items) from generated types; skipped by the owner 2026-12-23 (§4.1) |
+| Phase 8 extensions 2–7 (API-CONTRACT §9.11–§9.16), each on its own merge | `atlas` screens per extension from generated types; skipped by the owner 2026-12-23 (§4.1) |
 | Phase 9 BFF (FQ-22) | `atlas` sets `auth: true` (the F4-5 client is ready and off by default) |
 
 **Critical path:** BE-2.2 / BE-2.1 → BE-3.0x → BE-3.3x → BE-3.82 → `atlas` F4-1 → F4-6 → staging e2e
@@ -315,6 +318,7 @@ Boot 4.x, Maven Wrapper); identity provider Microsoft Entra External ID (B-1, 20
 | Test access before Phase 9 (R-2) | **Decided 2026-12-03:** test allow-listed (NSG) plus the test-only confidential client `atlas-e2e-test` (client credentials; `atlas-infra/scripts/test-token.sh`) | done |
 | Breaking-change check tool (BE-4.1) | **Decided 2026-11-30:** oasdiff (Apache-2.0, OpenAPI 3.1), release binary pinned by SHA-256 | done |
 | Migration execution (B-7, infra ADR-0008) | Start-up Flyway until Phase 9, then PreSync Job | Phase 9 |
+| Phase 7/8 personal features (2026-12-23): keep the `export` module and the seven extension modules, or replace the extensions with generic user-defined extensions | Open (owner). Until then the modules stay and are covered like any other module; the frontend skips them | Phase 9 account export and deletion, which must cover every table that exists then |
 
 ## 5. Risks
 
