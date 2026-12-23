@@ -265,7 +265,7 @@ named constraints are in the plan files (§2 there); every table has `owner_id`,
 | `property_cost_item` | Composite FK `(owner_id, candidate_id)` CASCADE, `position` (≥ 0), `label` (≤ 120), `kind` (`ONE_TIME`, `MONTHLY`, `YEARLY`), `amount` (≥ 0); part of the candidate (no own version, ≤ 50 by the service) |
 | `property_financing_option` | Composite FK `(owner_id, candidate_id)` CASCADE, `position`, `label`, `principal` (> 0), `annual_interest_percent NUMERIC(6,3)` (0–30), `term_months` (1–600), `repayment` (`ANNUITY`, `INTEREST_ONLY`), `selected`; `ux (candidate_id) WHERE selected` (at most one selected; ≤ 10 by the service) |
 
-#### 6.3f relationship (V60–V69, implemented V60–V61)
+#### 6.3f relationship (V100–V101, implemented; planned as V60–V69, renumbered after property merged as V90–V92)
 
 | Table | Key columns and rules |
 |---|---|

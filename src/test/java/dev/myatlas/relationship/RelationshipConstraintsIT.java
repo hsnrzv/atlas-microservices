@@ -11,7 +11,7 @@ import dev.myatlas.AbstractConstraintsIT;
 import dev.myatlas.NotViolable;
 
 /**
- * Negative tests for every check and foreign-key constraint of the relationship tables (V60–V61), plus the owner
+ * Negative tests for every check and foreign-key constraint of the relationship tables (V100–V101), plus the owner
  * {@code RESTRICT} and requirement {@code CASCADE} behaviour (PLAN-DATABASE §10).
  */
 @NotViolable(value = "uq_relationship_living_plan_owner_id_id",
@@ -33,7 +33,7 @@ class RelationshipConstraintsIT extends AbstractConstraintsIT {
 		owner = insertOwner();
 	}
 
-	// V60 living plans
+	// V100 living plans
 
 	@Test
 	void planNeedsAnExistingOwner() {
@@ -86,7 +86,7 @@ class RelationshipConstraintsIT extends AbstractConstraintsIT {
 				owner, UUID.randomUUID());
 	}
 
-	// V61 requirements
+	// V101 requirements
 
 	@Test
 	void requirementBelongsToAPlanOfTheSameOwner() {

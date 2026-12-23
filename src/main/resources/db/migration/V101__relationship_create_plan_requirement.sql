@@ -1,4 +1,4 @@
--- V61 relationship: the requirements of a living plan (BE-8.51): what must be true before the move ("flat with two
+-- V101 relationship: the requirements of a living plan (BE-8.51): what must be true before the move ("flat with two
 -- rooms", "notice period agreed", "budget for deposit"), each ticked off by the owner. Embedded in the plan's PUT
 -- (full replacement) and ordered by position; at most 50 per plan. The composite FK carries the owner, so a
 -- requirement always belongs to a plan of the same owner.

@@ -1,4 +1,4 @@
--- V60 relationship: living plans (project-instruction §6.4, BE-8.51): a planned change of the owner's living
+-- V100 relationship: living plans (project-instruction §6.4, BE-8.51): a planned change of the owner's living
 -- arrangement (current -> target arrangement, target date, status) and the goal whose nodes carry the steps. Private
 -- and optional: only the owner's own free text, no other person is modelled. goal_id and node_id are logical
 -- references into the goals module; GoalDeleted / GoalNodesDeleted clear them in the deleting transaction. Money is

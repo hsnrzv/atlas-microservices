@@ -103,11 +103,13 @@ Merged after hobbies took V80–V82, so the migrations moved into the next free 
 | `V91__property_create_cost_item.sql` | `property_cost_item`: one-time, monthly or yearly costs of a candidate (owner-checked composite FK, CASCADE). |
 | `V92__property_create_financing_option.sql` | `property_financing_option`: loan options of a candidate (principal, interest, term, annuity or interest only; at most one selected). |
 
-### relationship (V60–V69)
+### relationship (V60–V69, renumbered to V100–V101)
+
+Merged after property took V90–V92, so the migrations moved into the next free range above them.
 
 | Version | Purpose |
 |---|---|
-| `V60__relationship_create_living_plan.sql` | `relationship_living_plan`: a planned change of living arrangement (current/target arrangement, target date, status, logical goal/node link, notes); sensitive, no data about other people. |
-| `V61__relationship_create_plan_requirement.sql` | `relationship_plan_requirement`: the plan's ordered requirements (text, category, met), owner-checked composite FK, CASCADE with the plan. |
+| `V100__relationship_create_living_plan.sql` | `relationship_living_plan`: a planned change of living arrangement (current/target arrangement, target date, status, logical goal/node link, notes); sensitive, no data about other people. |
+| `V101__relationship_create_plan_requirement.sql` | `relationship_plan_requirement`: the plan's ordered requirements (text, category, met), owner-checked composite FK, CASCADE with the plan. |
 
 ### trading learning (V70–V79)
