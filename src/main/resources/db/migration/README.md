@@ -105,4 +105,9 @@ Merged after hobbies took V80–V82, so the migrations moved into the next free 
 
 ### relationship (V60–V69)
 
+| Version | Purpose |
+|---|---|
+| `V60__relationship_create_living_plan.sql` | `relationship_living_plan`: a planned change of living arrangement (current/target arrangement, target date, status, logical goal/node link, notes); sensitive, no data about other people. |
+| `V61__relationship_create_plan_requirement.sql` | `relationship_plan_requirement`: the plan's ordered requirements (text, category, met), owner-checked composite FK, CASCADE with the plan. |
+
 ### trading learning (V70–V79)

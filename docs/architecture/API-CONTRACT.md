@@ -816,10 +816,27 @@ Rules:
   input is listed in `missingInputs`. `inputs` echoes what was used and `disclaimer` is a fixed text (owner's
   assumptions, not advice, before tax). An unknown `financingOptionId` is `404`.
 
-### 9.15 Relationship (Phase 8, extension 6, planned BE-8.51…BE-8.52)
+### 9.15 Relationship (Phase 8, extension 6, implemented BE-8.51…BE-8.52)
 
-`/api/v1/relationship`, tag `Relationship`: living plans with requirements, `GET …/impacts`. See
-[the plan](../implementation/phase-8/relationship.md) §3.
+| Method | Path | Purpose |
+|---|---|---|
+| `GET`/`POST` | `/api/v1/relationship/living-plans` | Living plans (title, current and target arrangement, target date, status, goal/node link, notes, `requirements[]`); filters `status` (repeatable), `goalId`; default sort `updatedAt desc` |
+| `GET`/`PUT`/`DELETE` | `/api/v1/relationship/living-plans/{livingPlanId}` | Read/replace/delete a plan (`If-Match` on `PUT`/`DELETE`); `PUT` replaces the requirements in the given order; `DELETE` removes them |
+| `GET` | `/api/v1/relationship/living-plans/{livingPlanId}/impacts` | The finance impacts of the plan's goal (`RelationshipPlanImpact[]`, all categories and states, by effective date); empty without a goal; read only |
+
+Rules:
+
+- Private and optional: no partner profiles, contacts or data about other people, only the owner's own text. The
+  data is never logged, exported or shown on the dashboard.
+- `currentArrangement` and `targetArrangement` (`LIVING_ALONE`, `WITH_PARTNER`, `WITH_FAMILY`, `SHARED_FLAT`,
+  `OTHER`) must differ unless either is `OTHER` (`400`, field `targetArrangement`). `status` (`EXPLORING`,
+  `PLANNED`, `IN_PROGRESS`, `DONE`, `DROPPED`) defaults to `EXPLORING`. `targetDate` precision is `DAY`, `MONTH`,
+  `QUARTER` or `YEAR` (`APPROXIMATE` → `400`).
+- Requirements: `text` (≤ 300, not blank), `category` (`HOUSING`, `FINANCIAL`, `PRACTICAL`, `AGREEMENT`, `OTHER`),
+  `met` (default `false`); validated with field paths (`requirements[1].text`); more than 50 → `422`. Derived:
+  `requirementsMet`, `requirementsTotal`.
+- Goal references as §9.10. Steps are nodes of the linked goal; moving costs, deposit and rent are finance goal
+  impacts (§9.8) on that goal (phase-8 O-6). There is no write path into finance.
 
 ### 9.16 Trading learning (Phase 8, extension 7, planned BE-8.61…BE-8.66)
 

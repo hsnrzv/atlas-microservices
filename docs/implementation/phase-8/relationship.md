@@ -1,6 +1,7 @@
 # Extension 6 — `relationship` (BE-8.50…BE-8.59)
 
-- Status: **BE-8.50 plan done 2026-12-24**; BE-8.51…8.59 to do in worktree `feat/phase-8-relationship`.
+- Status: **implemented 2026-12-23** (BE-8.50…BE-8.59) on branch `feat/phase-8-relationship`, Gate 8.6 met; waits
+  for the property merge (Flyway order).
 - Spec: `project-instruction.md` §6.4 (relationship and living arrangement: private and optional, no other person
   as a user, no intimate details; practical requirements; money as separate finance line items with assumptions and
   activation dates, not one opaque "savings" number), §12.2, §13. Shared rules: [README](README.md) §2–§4, especially O-6 (read first).
@@ -58,9 +59,24 @@ Path variables: `{livingPlanId}`.
 | ID | Item |
 |---|---|
 | BE-8.50 | Plan — done |
-| BE-8.51 | V60/V61 living plans with embedded requirements; CRUD, filters; goal links |
-| BE-8.52 | `GET …/impacts` with `FinanceQueries`; `GoalCleanup` listeners |
-| BE-8.59 | Exit: `RelationshipIT`, `RelationshipConstraintsIT`, `RelationshipSecurityIT`, snapshot, docs |
+| BE-8.51 | V60/V61 living plans with embedded requirements; CRUD, filters; goal links — done |
+| BE-8.52 | `GET …/impacts` with `FinanceQueries`; `GoalCleanup` listeners — done |
+| BE-8.59 | Exit: `RelationshipIT`, `RelationshipConstraintsIT`, `RelationshipSecurityIT`, snapshot, docs — done |
+
+Implementation notes (2026-12-23):
+
+- Requirements are stored with primary key `(plan_id, position)`, positions `0…49`
+  (`ck_relationship_plan_requirement_position`), and the composite FK `(owner_id, plan_id)`. The requirement
+  category is published as its own enum schema `RelationshipRequirementCategory`; `met` is optional in requests
+  (default `false`).
+- `targetDate` accepts `DAY`, `MONTH`, `QUARTER` and `YEAR`; `APPROXIMATE` → `400` (`targetDate.precision`,
+  `InvalidEnum`). Equal arrangements → `400` (`targetArrangement`, `Different`); also enforced by
+  `ck_relationship_living_plan_arrangement_change`.
+- The module's Spring beans are named `relationshipGoalLinks` and `relationshipGoalCleanup`, because the copied
+  career classes have the same simple names and default bean names would clash. Extensions that copy
+  `GoalLinks`/`GoalCleanup` need the same.
+- `GET …/impacts` is an unpaged array of `RelationshipPlanImpact` in finance's order (effective date) and does not
+  change the plan or its version.
 
 ## 6. Gate 8.6
 
