@@ -22,9 +22,16 @@
   are personal, and it is still open whether they stay or the app stays generic so that users define their own
   extensions (§4.1). The endpoints stay in the API, but no screen uses them yet.
   **Phase 9, part 1 (public accounts and web sign-in through the backend) is planned (2026-12-23)** in
-  [phase-9/bff-session.md](phase-9/bff-session.md) (BE-9.00…BE-9.09). Owner decisions BFF-1…BFF-13 are open, and no
-  code exists yet. **Owner requirement 2026-12-23:** Atlas is a public app on the web, the App Store and Google Play.
-  Anyone can sign up, then sign in and sign out, so B-8 (sign-up disabled) is revised.
+  [phase-9/bff-session.md](phase-9/bff-session.md) (BE-9.00…BE-9.09). The owner decided BFF-11…BFF-13 on 2026-12-23; BFF-1…BFF-10 are
+  open, and no code exists yet. **Owner requirement 2026-12-23:** Atlas is a public app on the web, the App Store and Google Play.
+  Anyone can sign up, then sign in and sign out, so B-8 (sign-up disabled) is revised. The first working version stays
+  simple:
+  - Entra's hosted pages;
+  - email with password;
+  - no IP limit on any stage;
+  - automated test-stage e2e with an e2e user.
+
+  Account deletion is the last step before the store submission, and the legal texts come later.
 - **Stages (2026-12-01):** to reduce cost there are three stages: **local** (developer machine, demo data and
   development identity), **test** and **prod** (separate Azure environments in `atlas-infra`, ADR-0011, 2026-11-30: test
   PostgreSQL B1ms, prod PostgreSQL B2s; the backend configuration is the same, only the `SPRING_DATASOURCE_*` values
@@ -293,14 +300,15 @@ with one commit per item. Flyway V120–V129 are reserved for Phase 9.
 | BE-9.07 | Session lifetime (idle 30 min, absolute 12 h, pre-login 10 min) and security event logs | planned |
 | BE-9.08 | Configuration, README, infra hand-off, and verification on the test stage | planned |
 | BE-9.09 | Exit: ADR-0005 amendment, API-CONTRACT, PLAN-BACKEND, PLAN-DATABASE, DOMAIN-MODULES | planned |
-| BE-9.10…9.19 | Account export and deletion (covers every table that exists then; deletion also ends sessions and deletes the Entra user). **Required by the App Store and Google Play** before the first store submission | to plan (needs the §4.1 Phase 7/8 decision) |
+| BE-9.10…9.19 | Account export and deletion (covers every table that exists then; deletion also ends sessions and deletes the Entra user). **Required by the App Store and Google Play**: the last step before the first store submission (owner, 2026-12-23) | to plan (needs the §4.1 Phase 7/8 decision) |
 | BE-9.20…9.29 | Migrate-only mode for the PreSync Job and the two database roles (B-7, infra ADR-0008) | to plan |
 | BE-9.30…9.39 | Tracing and metrics export | to plan |
 | BE-9.40…9.49 | Threat model, production Entra configuration and the first prod release | to plan |
 
 **Gate 9.1 (public web sign-up, sign-in and sign-out):** on the test stage, a new user creates an account from the
 `/sign-in` page on Entra's branded pages, with no admin step. The user lands in onboarding, signs out, and signs in
-again to the same data. The browser holds only the session and `XSRF-TOKEN` cookies, no token is in browser storage, and the session row holds no access or refresh token. `/me` returns the display name.
+again to the same data. The `atlas` test-stage e2e suite runs in GitHub Actions as the e2e user, covering `/sign-in`
+and sign-out. The browser holds only the session and `XSRF-TOKEN` cookies, no token is in browser storage, and the session row holds no access or refresh token. `/me` returns the display name.
 Writes without the CSRF header get `403`, and logout ends both the backend and Entra sessions. The bearer e2e path
 is unchanged, sessions survive a restart, and `atlas` runs with `auth: true` against test. The later gates are
 written when their parts are planned.
@@ -336,7 +344,7 @@ IDs are assigned when a phase is planned in detail (one PR per item, as above).
 | Phase 8 `career` endpoints (API-CONTRACT §9.10) | `atlas` professional-development screens (profile, skills with levels, learning items) from generated types; skipped by the owner 2026-12-23 (§4.1) |
 | Phase 8 extensions 2–7 (API-CONTRACT §9.11–§9.16), each on its own merge | `atlas` screens per extension from generated types; skipped by the owner 2026-12-23 (§4.1) |
 | Phase 9 BFF (FQ-22, BE-9.04…BE-9.06) | `atlas` sets `auth: true` (the F4-5 client is ready and off by default). It adds a public `/sign-in` page ("Create account", "Sign in", privacy and terms links) and a sign-out button. It signs out through `logoutUrl`, handles `?authError=` and `403 CSRF_REJECTED`, and does not sign in again automatically after sign-out ([bff-session §7](phase-9/bff-session.md#7-cross-repository-hand-offs)) |
-| Phase 9 BFF configuration (BE-9.08) | infra INF-9.1: user flow with sign-up enabled (display name collected) and Atlas branding; Ingress rate limits on `/api/auth/**`; test overlay: web client ID, client issuer, `ATLAS_SECURITY_SUBJECT_CLAIM=oid`, ExternalSecret `atlas-web-client-secret`. Prod repeats this in its own tenant |
+| Phase 9 BFF configuration (BE-9.08) | infra INF-9.1: user flow with sign-up enabled (display name collected) and Atlas branding; e2e user (owner); test NSG open to the Internet (INF-9.11); Ingress rate limits on `/api/auth/**`; test overlay: web client ID, client issuer, `ATLAS_SECURITY_SUBJECT_CLAIM=oid`, ExternalSecret `atlas-web-client-secret`. Prod repeats this in its own tenant |
 
 **Critical path:** BE-2.2 / BE-2.1 → BE-3.0x → BE-3.3x → BE-3.82 → `atlas` F4-1 → F4-6 → staging e2e
 (BE-4.5 with infra Phase 4).
