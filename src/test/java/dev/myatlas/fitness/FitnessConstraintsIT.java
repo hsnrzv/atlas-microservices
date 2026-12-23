@@ -6,17 +6,24 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import dev.myatlas.AbstractConstraintsIT;
+import dev.myatlas.NotViolable;
 
 /**
  * Negative tests for every check, unique and foreign-key constraint of the fitness tables (V30–V34), plus the owner
  * {@code RESTRICT} and aggregate {@code CASCADE} behaviour (PLAN-DATABASE §10).
  */
+@NotViolable(value = "uq_fitness_metric_owner_id_id",
+		reason = "superset of the primary key; exists as the target of the composite entry FK")
 class FitnessConstraintsIT extends AbstractConstraintsIT {
 
 	private static final String PROFILE = """
 			insert into atlas.fitness_profile (id, owner_id, current_sessions_per_week, target_sessions_per_week,
 			  self_assessed_strength, goal_id, node_id, created_at, updated_at)
 			values (gen_random_uuid(), ?, ?, ?, ?, ?, ?, now(), now())""";
+
+	private static final String METRIC = """
+			insert into atlas.fitness_metric (id, owner_id, name, kind, unit, direction, target_value, goal_id,
+			  node_id, created_at, updated_at) values (?, ?, ?, ?, ?, ?, ?, ?, ?, now(), now())""";
 
 	private UUID owner;
 
@@ -50,6 +57,50 @@ class FitnessConstraintsIT extends AbstractConstraintsIT {
 	void profileNodeNeedsItsGoal() {
 		assertViolates("ck_fitness_profile_node_needs_goal", PROFILE, owner, null, null, null, null,
 				UUID.randomUUID());
+	}
+
+	// V31 metrics
+
+	@Test
+	void metricNeedsAnExistingOwnerAndRestrictsItsDeletion() {
+		assertViolates("fk_fitness_metric_owner", METRIC, UUID.randomUUID(), UUID.randomUUID(), "Weight", "BODY", "KG",
+				"DECREASE", null, null, null);
+		insertMetric(owner, "Weight");
+		assertOwnerDeletionRestricted("fk_fitness_metric_owner", owner);
+	}
+
+	@Test
+	void metricEnumsAndNameAreValid() {
+		assertViolates("ck_fitness_metric_name_not_blank", METRIC, UUID.randomUUID(), owner, " ", "BODY", "KG",
+				"DECREASE", null, null, null);
+		assertViolates("ck_fitness_metric_kind", METRIC, UUID.randomUUID(), owner, "Weight", "HEALTH", "KG",
+				"DECREASE", null, null, null);
+		assertViolates("ck_fitness_metric_unit", METRIC, UUID.randomUUID(), owner, "Weight", "BODY", "STONE",
+				"DECREASE", null, null, null);
+		assertViolates("ck_fitness_metric_direction", METRIC, UUID.randomUUID(), owner, "Weight", "BODY", "KG",
+				"DOWN", null, null, null);
+	}
+
+	@Test
+	void metricTargetIsNotNegativeAndNodeNeedsItsGoal() {
+		assertViolates("ck_fitness_metric_target_value", METRIC, UUID.randomUUID(), owner, "Weight", "BODY", "KG",
+				"DECREASE", -1, null, null);
+		assertViolates("ck_fitness_metric_node_needs_goal", METRIC, UUID.randomUUID(), owner, "Weight", "BODY", "KG",
+				"DECREASE", null, null, UUID.randomUUID());
+	}
+
+	@Test
+	void metricNameIsUniquePerOwnerIgnoringCase() {
+		insertMetric(owner, "Body weight");
+		assertViolates("ux_fitness_metric_owner_name", METRIC, UUID.randomUUID(), owner, "BODY WEIGHT", "BODY", "KG",
+				"DECREASE", null, null, null);
+		insertMetric(insertOwner(), "Body weight");
+	}
+
+	private UUID insertMetric(UUID ownerId, String name) {
+		UUID id = UUID.randomUUID();
+		jdbc.update(METRIC, id, ownerId, name, "BODY", "KG", "DECREASE", null, null, null);
+		return id;
 	}
 
 }
