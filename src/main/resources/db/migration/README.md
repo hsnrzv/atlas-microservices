@@ -57,3 +57,21 @@ All schema changes for the `atlas` PostgreSQL schema live here. Hibernate only *
 | `V20__career_create_profile.sql` | `career_profile`: one per owner, current and target role, the transition goal (logical `goal_id`) and notes. |
 | `V21__career_create_skill.sql` | `career_skill` (name unique per owner ignoring case, target level 1–5, logical goal/node link) and `career_skill_assessment` (dated self-assessments, CASCADE with the skill). |
 | `V22__career_create_learning_item.sql` | `career_learning_item` (books, courses, certifications, practice projects…: status, link, target date, cost estimate, logical goal/node link) and `career_learning_item_skill` (owner-checked composite FKs to the item and the skill). |
+
+## Phase 8 extensions 2–7 (planned, built in parallel)
+
+Each extension owns one version range and adds its rows under its own heading only
+(`docs/implementation/phase-8/README.md`). Ranges merge in this order; a PR that merges out of order renumbers
+into the next free range above the highest version on `main` (`V80`+), because Flyway runs without `outOfOrder`.
+
+### hobbies (V23–V29)
+
+### fitness (V30–V39)
+
+### freelance (V40–V49)
+
+### property (V50–V59)
+
+### relationship (V60–V69)
+
+### trading learning (V70–V79)

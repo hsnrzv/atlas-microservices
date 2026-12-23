@@ -14,7 +14,8 @@
   screens on these endpoints (`atlas` #48), and the test-stage e2e suite, with its Money and Time checks
   (`atlas` #49), is green.
   **Phase 8 has started (2026-12-24)** in parallel with Phase 7: the first domain extension, `career`
-  (BE-8.00…BE-8.09), is implemented and in review; the other extensions follow one at a time.
+  (BE-8.00…BE-8.09), is merged (PR #34). **Extensions 2–7 are planned together (BE-8.10…BE-8.60, 2026-12-24)
+  and built in parallel**, one worktree, branch and PR each ([phase-8/README](phase-8/README.md)).
 - **Stages (2026-12-01):** to reduce cost there are three stages: **local** (developer machine, demo data and
   development identity), **test** and **prod** (separate Azure environments in `atlas-infra`, ADR-0011, 2026-11-30: test
   PostgreSQL B1ms, prod PostgreSQL B2s; the backend configuration is the same, only the `SPRING_DATASOURCE_*` values
@@ -37,6 +38,12 @@
   migrations). Each PR names its backlog ID and meets the Definition of Done (`project-instruction.md` §19).
 - Every PR runs `./mvnw -B verify` green with JDK 25 and Docker available (Testcontainers ITs must run, not skip).
 - A phase starts only after the owner approves the previous gate. Phases overlap only where marked.
+- **Exception, Phase 8 (2026-12-24):** domain extensions 2–7 are no longer built one at a time. They were planned
+  together (BE-8.10…BE-8.60) and are implemented in parallel, each in its own worktree, branch and PR. Each
+  extension's gate (8.2…8.7) is approved by the owner on its own PR, without waiting for another extension's gate;
+  PRs merge in Flyway-range order (hobbies → fitness → freelance → property → relationship → trading learning) or
+  renumber. The parallel rules (Flyway ranges, OpenAPI snapshot regeneration, per-module test classes, doc section
+  ownership) are in [phase-8/README](phase-8/README.md) §2–§3.
 - Contract changes go through the committed OpenAPI snapshot (`docs/api/openapi.json`, BE-3.05). A change to a
   published endpoint updates API-CONTRACT and the frontend's open questions (`atlas` frontend.md §6.5, FQ-…).
 - Derived values (progress, availability, reasons, rewards) are computed here only; the frontend never recalculates
@@ -200,14 +207,15 @@ unless explicitly selected; selection, detail level and date range behave as doc
 the snapshot with 401 and owner-isolation tests; `ModularityTests` is green. The export screens and renderers are
 `atlas` work.
 
-### Phase 8 — Domain extension modules (one at a time)
+### Phase 8 — Domain extension modules (career first, then 2–7 in parallel)
 
 Needs Gate 6 (met). Planned 2026-12-24 against `project-instruction.md` §2.2, §6.2, §12.2 and §18 Phase 8, which
 set the order: 1 professional development (`career`), 2 hobbies, 3 fitness, 4 freelance, 5 property,
 6 relationship, 7 trading learning. Each extension is its own module with the prefix from DOMAIN-MODULES §1,
 depends only on `shared` and the published APIs of `goals` (and, where needed, `finance`/`capacity`), and must
 not become a second goal system: plans and milestones are goals and nodes, money is finance goal impacts, time is
-capacity plans. Each module is one PR with its own exit gate; it is planned in detail when it starts. Ran in
+capacity plans. Each module is one PR with its own exit gate. `career` was planned when it started; extensions
+2–7 were planned together on 2026-12-24 to catch overlaps early and are built in parallel (§1 exception). Ran in
 parallel with Phase 7 (export), which needed no migration, so `career` keeps V20–V22. The Phase 7 exports cover
 goals and nodes only; extension data is not exported.
 
@@ -226,9 +234,27 @@ goals and nodes only; extension data is not exported.
 items link to it without duplicating goals, money or time; deleting the goal or nodes keeps the career records and
 clears the links; every new endpoint is in the snapshot with 401, owner isolation and precondition tests;
 `ConstraintCoverageIT`, `ModularityTests` and `LayeringTests` are green. The career screens are `atlas` work.
-**Met for the backend 2026-12-24** (full `./mvnw verify` green); pending review and merge.
+**Met for the backend 2026-12-24** (full `./mvnw verify` green); merged in PR #34.
 
-Next: extension 2 (`hobbies`) after the `career` PR is merged and the owner approves Gate 8.1.
+**Extensions 2–7 (parallel, planned 2026-12-24):** shared rules, conflict avoidance and the cross-module overlap
+decisions O-1…O-11 are in [phase-8/README](phase-8/README.md); each module's items, tables and API are in its plan
+file. Status here is updated by the integration session (main checkout) after each merge, not by the module
+sessions.
+
+| ID | Item | Status |
+|---|---|---|
+| BE-8.0P | Parallel prep: `AbstractOwnerIsolationIT` and `@NotViolable` test infrastructure (career moved to `CareerSecurityIT` and annotations on `CareerConstraintsIT`), pre-written rows and sections per extension in the shared docs, worktrees | done 2026-12-24 |
+| BE-8.10…8.19 | Extension 2 `hobbies` — [plan](phase-8/hobbies.md); V23–V29; worktree `feat/phase-8-hobbies` | BE-8.10 done; rest to do |
+| BE-8.20…8.29 | Extension 3 `fitness` — [plan](phase-8/fitness.md); V30–V39; `feat/phase-8-fitness` | BE-8.20 done; rest to do |
+| BE-8.30…8.39 | Extension 4 `freelance` — [plan](phase-8/freelance.md); V40–V49; `feat/phase-8-freelance` | BE-8.30 done; rest to do |
+| BE-8.40…8.49 | Extension 5 `property` — [plan](phase-8/property.md); V50–V59; `feat/phase-8-property` | BE-8.40 done; rest to do |
+| BE-8.50…8.59 | Extension 6 `relationship` — [plan](phase-8/relationship.md); V60–V69; `feat/phase-8-relationship` | BE-8.50 done; rest to do |
+| BE-8.60…8.69 | Extension 7 `tradinglearning` — [plan](phase-8/trading-learning.md); V70–V79; `feat/phase-8-trading-learning` | BE-8.60 done; rest to do |
+
+**Gates 8.2…8.7:** one per extension, as written at the end of each plan file (§6). Common to all: the extension
+links to goals without duplicating goals, money or time; deleting the goal or nodes keeps its records and clears the
+links; every new endpoint is in the snapshot with 401, owner isolation and precondition tests;
+`ConstraintCoverageIT`, `ModularityTests` and `LayeringTests` are green. Each gate is approved on its own PR.
 
 ### Phases 6–11 — Outline
 
@@ -238,7 +264,7 @@ IDs are assigned when a phase is planned in detail (one PR per item, as above).
 |---|---|---|
 | 6 | Done 2026-12-23 (BE-6.00…BE-6.30 above, PR #29; Gate 6 met): `finance` (baseline, impacts, realise, scenarios, projection, snapshots) and `capacity`; onboarding financial step (B-10); dashboard tiles; `POSSIBLE_IMPACT` entries in `GET /connections` (FQ-15) | Gate 4; PLAN-DATABASE §6.3 |
 | 7 | BE-7.00…BE-7.10 above: `export` module, `GET /exports/roadmap` and `GET /exports/calendar` | Phases 5–6 |
-| 8 | Domain extension modules, one at a time (above): `career` done (BE-8.00…BE-8.09, in review); then hobbies, fitness, freelance, property, relationship, trading learning | Phase 6 |
+| 8 | Domain extension modules (above): `career` done (BE-8.00…BE-8.09, PR #34); hobbies, fitness, freelance, property, relationship and trading learning planned together and built in parallel (BE-8.10…BE-8.69, [phase-8](phase-8/README.md)) | Phase 6 |
 | 9 | BFF login under `/api/auth/**`, `GET /api/v1/me`, logout and CSRF cookie (answers FQ-22); production Entra External ID; Spring Session JDBC tables; account export/deletion; migrate-only mode for the PreSync Job (infra ADR-0008); tracing/metrics export; threat model | Gate 4; infra Phase 9 |
 | 10 | Native auth support (CORS/bearer) for Capacitor builds | Phase 9 |
 | 11 | `ai` module (dry-run suggestions, audit, apply through use cases) | Phase 9 |
@@ -259,6 +285,7 @@ IDs are assigned when a phase is planned in detail (one PR per item, as above).
 | Phase 6 finance, capacity, dashboard tiles and `POSSIBLE_IMPACT` entries | `atlas` finance and capacity screens, the onboarding financial step, the dashboard money and time tiles, `ConnectionImpact` from generated types (drops the e2e possible-impact stub) |
 | Phase 7 `GET /exports/roadmap` and `/exports/calendar` | `atlas` export screens and client-side renderers (PNG, PDF, SVG) on generated types |
 | Phase 8 `career` endpoints (API-CONTRACT §9.10) | `atlas` professional-development screens (profile, skills with levels, learning items) from generated types |
+| Phase 8 extensions 2–7 (API-CONTRACT §9.11–§9.16), each on its own merge | `atlas` screens per extension from generated types |
 | Phase 9 BFF (FQ-22) | `atlas` sets `auth: true` (the F4-5 client is ready and off by default) |
 
 **Critical path:** BE-2.2 / BE-2.1 → BE-3.0x → BE-3.3x → BE-3.82 → `atlas` F4-1 → F4-6 → staging e2e

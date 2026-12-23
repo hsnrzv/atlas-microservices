@@ -89,6 +89,12 @@ FKs except `owner_id` → `profile_app_user`.**
 | `finance` | `finance_` | `finance_income_source`, `finance_expense`, `finance_saving_position`, `finance_goal_impact`, `finance_goal_impact_schedule_item`, `finance_scenario`, `finance_scenario_impact`, `finance_projection_snapshot`, `finance_idempotency_key` | 6 |
 | `capacity` | `capacity_` | `capacity_weekly_availability`, `capacity_time_commitment`, `capacity_time_plan` | 6 |
 | `career` | `career_` | `career_profile`, `career_skill`, `career_skill_assessment`, `career_learning_item`, `career_learning_item_skill` | 8 |
+| `hobbies` (planned) | `hobby_` | `hobby`, `hobby_level_assessment`, `hobby_practice_session` | 8 |
+| `fitness` (planned) | `fitness_` | `fitness_profile`, `fitness_metric`, `fitness_metric_entry`, `fitness_training_session`, `fitness_product_note` | 8 |
+| `freelance` (planned) | `freelance_` | `freelance_profile`, `freelance_project`, `freelance_time_entry`, `freelance_project_income` | 8 |
+| `property` (planned) | `property_` | `property_candidate`, `property_cost_item`, `property_financing_option` | 8 |
+| `relationship` (planned) | `relationship_` | `relationship_living_plan`, `relationship_plan_requirement` | 8 |
+| `tradinglearning` (planned) | `trading_` | `trading_topic`, `trading_journal_entry`, `trading_paper_trade`, `trading_risk_review` | 8 |
 | `dashboard` | `dashboard_` | none (computed per request, PLAN-BACKEND B-13) | — |
 | framework | — | `flyway_schema_history` (Phase 1); `spring_session*` (Phase 9 BFF) and the Spring Modulith event publication table (PLAN-BACKEND B-5), both created by Flyway migrations, not by framework auto-initialisers | 1 / later |
 
@@ -101,6 +107,8 @@ on `goal_node`) and `capacity_time_plan` (planned hours per week, owned by capac
 tables): `skill` → `career_skill`, `skill_assessment` → `career_skill_assessment`; `learning_resource`,
 `course_plan`, `certification_plan` and `practice_project` are one table `career_learning_item` with a `kind`
 (their dates, status and cost are the same shape; the plan itself is a goal with nodes, never a career table).
+Hobbies (§12.2 future tables, planned): `hobby`, `hobby_level_assessment`, `hobby_practice_session` keep their
+names; the other extensions' tables are designed in their plans ([phase-8](../implementation/phase-8/README.md)).
 
 Logical cross-module references (no FK, indexed):
 
@@ -109,6 +117,8 @@ Logical cross-module references (no FK, indexed):
 | `finance_goal_impact.goal_id`, `.node_id` | `goal`, `goal_node` | Validated via goals' published API on write; synchronous listener on `GoalDeleted` removes/blocks impacts (rule decided in Phase 6: delete planned impacts, keep realised baseline items and clear the link) |
 | `capacity_time_plan.goal_id`, `.node_id` | `goal`, `goal_node` | Same; plans of deleted goals/nodes are removed |
 | `career_profile.goal_id`, `career_skill.goal_id`/`.node_id`, `career_learning_item.goal_id`/`.node_id` | `goal`, `goal_node` | Validated via `GoalQueries` on write; synchronous listeners on `GoalDeleted`/`GoalNodesDeleted` clear the reference (the career record stays) |
+| `goal_id`/`node_id` of the extension tables `hobby`, `fitness_profile`, `fitness_metric`, `freelance_profile`, `freelance_project`, `property_candidate`, `relationship_living_plan`, `trading_topic` (planned) | `goal`, `goal_node` | As career: validated via `GoalQueries` on write; listeners on `GoalDeleted`/`GoalNodesDeleted` clear the reference |
+| `freelance_project_income.impact_id` (planned) | `finance_goal_impact` | Validated via `FinanceQueries.goalImpacts` on write (`INCOME` only); finance publishes no deletion event, so links to deleted impacts are ignored on read and dropped on the next write |
 | `goal_ikigai_area.area_key` | canonical Life Dimension keys | Fixed key list (`CHECK`); `ikigai` owns only per-owner display settings |
 
 ## 6. Data model
@@ -213,6 +223,40 @@ also stores `label` and `scenario_name` (kept when the scenario is deleted; `sce
 | `career_skill_assessment` | FK `skill_id` CASCADE, `level SMALLINT` (1–5), `assessed_on DATE`, `notes`, `created_at`; immutable; the latest one is the current level (derived, not stored) |
 | `career_learning_item` | FK owner, `kind` (`BOOK`, `COURSE`, `ARTICLE`, `VIDEO`, `CERTIFICATION`, `PRACTICE_PROJECT`, `OTHER`), `title`, `provider`, `url` (`http(s)`, user-supplied), `status` (`PLANNED`, `IN_PROGRESS`, `COMPLETED`, `DROPPED`), `completed_on` iff `COMPLETED`, `target_date` + precision (normalised), `cost_amount`/`cost_currency` (both or neither, ≥ 0; information only), `prerequisites`, `notes`, `goal_id`/`node_id` (logical); `uq (owner_id, id)` |
 | `career_learning_item_skill` | PK (`item_id`, `skill_id`), `owner_id`; composite FKs `(owner_id, item_id)` and `(owner_id, skill_id)` CASCADE, so an item can only reference its owner's skills |
+
+### 6.3b–6.3g Phase 8 tables: extensions 2–7 (planned 2026-12-24)
+
+Each extension owns its section below and fills it in from its plan when it is implemented. Columns, checks and
+named constraints are in the plan files (§2 there); every table has `owner_id`, `created_at`, `updated_at`, and
+`version` where it is versioned.
+
+#### 6.3b hobbies (V23–V29, planned)
+
+`hobby`, `hobby_level_assessment` (CASCADE), `hobby_practice_session` (CASCADE) — [plan](../implementation/phase-8/hobbies.md) §2.
+
+#### 6.3c fitness (V30–V39, planned)
+
+`fitness_profile`, `fitness_metric`, `fitness_metric_entry` (CASCADE), `fitness_training_session`,
+`fitness_product_note` — [plan](../implementation/phase-8/fitness.md) §2.
+
+#### 6.3d freelance (V40–V49, planned)
+
+`freelance_profile`, `freelance_project`, `freelance_time_entry` (CASCADE), `freelance_project_income` (CASCADE,
+logical `impact_id`) — [plan](../implementation/phase-8/freelance.md) §2.
+
+#### 6.3e property (V50–V59, planned)
+
+`property_candidate`, `property_cost_item` (CASCADE), `property_financing_option` (CASCADE, at most one selected) —
+[plan](../implementation/phase-8/property.md) §2.
+
+#### 6.3f relationship (V60–V69, planned)
+
+`relationship_living_plan`, `relationship_plan_requirement` (CASCADE) — [plan](../implementation/phase-8/relationship.md) §2.
+
+#### 6.3g trading learning (V70–V79, planned)
+
+`trading_topic`, `trading_journal_entry` and `trading_paper_trade` (topic FK `ON DELETE SET NULL (topic_id)`),
+`trading_risk_review` — [plan](../implementation/phase-8/trading-learning.md) §2.
 
 ### 6.4 Validated DDL sketch (goals)
 
@@ -485,7 +529,11 @@ Planned Phase 3 migration files (numbers indicative):
 | `V11__goals_create_idempotency_key.sql` | `goal_idempotency_key` |
 
 Phase 6 added `V13`–`V16` (`finance_*`) and `V17`–`V19` (`capacity_*`); Phase 8 adds `V20`–`V22` (`career_*`; if a
-parallel Phase 7 PR merges first with its own migrations, this PR renumbers before merge); Phase 9 adds the Spring Session JDBC tables if the
+parallel Phase 7 PR merges first with its own migrations, this PR renumbers before merge). Extensions 2–7 are built
+in parallel and each owns a range: hobbies `V23`–`V29`, fitness `V30`–`V39`, freelance `V40`–`V49`, property
+`V50`–`V59`, relationship `V60`–`V69`, trading learning `V70`–`V79`; they merge in that order, or a PR merging out of
+order renumbers into the next free range above the highest version on `main` (`V80`+), because Flyway runs without
+`outOfOrder` ([phase-8](../implementation/phase-8/README.md) §3); Phase 9 adds the Spring Session JDBC tables if the
 BFF is accepted (DDL taken from the Spring Session jar for the managed version, reviewed like any other
 migration).
 

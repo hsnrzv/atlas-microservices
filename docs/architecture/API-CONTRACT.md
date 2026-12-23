@@ -3,7 +3,8 @@
 - Status: **Phase 3 implemented (2026-11-28).** The endpoints of §9.1–§9.7a exist; the binding contract is the
   committed OpenAPI snapshot [`docs/api/openapi.json`](../api/openapi.json) ([§11](#11-openapi-generation-implemented-phase-3)).
   Where the implementation differs from this draft, [§11.1](#111-published-snapshot-phase-3) lists it. §9.7b–§9.9
-  carry their own status; §9.10 (Career) is implemented in Phase 8; §9.11 is still planned.
+  carry their own status; §9.10 (Career) is implemented in Phase 8; §9.11–§9.16 (extensions 2–7) are planned (2026-12-24) and are
+  marked implemented by each extension's exit item; §9.17 is still planned.
 - Decision record: [ADR-0006](../adr/0006-rest-api-openapi-problem-details.md) (REST + OpenAPI + Problem
   Details). Authentication: [ADR-0005](../adr/0005-authentication-provider-neutral-oidc.md).
 - Source: `project-instruction.md` §3, §5, §7, §11.5–§11.6, §12.4, §13.4.
@@ -666,10 +667,46 @@ Rules:
 - Every write is a full replacement (`PUT`); creates need neither `If-Match` nor `Idempotency-Key`. Levels and
   costs are the owner's own judgement; nothing is suggested or looked up.
 
-### 9.11 Later families (not planned in detail yet)
+### 9.11–9.16 Domain extensions 2–7 (Phase 8, planned 2026-12-24, built in parallel)
 
-Further domain extensions (Phase 8: hobbies, fitness, freelance, property, relationship, trading learning, one
-at a time), `/api/v1/account` (export/delete, Phase 9), `/api/v1/ai/suggestions` (Phase 11; dry-run, review, apply through normal use
+Common rules for all six (details in [phase-8](../implementation/phase-8/README.md) §2): the §9.10 goal-reference rules and
+conventions apply unchanged; paths, tags and OpenAPI schema names are prefixed per module; path-variable names are
+unique across the API and never `{goalId}`; extension money fields are information only. Each section is owned by
+its extension's PR and filled in from its plan when it is implemented.
+
+### 9.11 Hobbies (Phase 8, extension 2, planned BE-8.11…BE-8.15)
+
+`/api/v1/hobbies`, tag `Hobbies`: hobby CRUD, `…/assessments`, `…/sessions`, `GET /hobbies/week`. See
+[the plan](../implementation/phase-8/hobbies.md) §3.
+
+### 9.12 Fitness (Phase 8, extension 3, planned BE-8.21…BE-8.26)
+
+`/api/v1/fitness`, tag `Fitness`: profile, metrics with entries, training sessions, product notes,
+`GET /fitness/week`. See [the plan](../implementation/phase-8/fitness.md) §3.
+
+### 9.13 Freelance (Phase 8, extension 4, planned BE-8.31…BE-8.36)
+
+`/api/v1/freelance`, tag `Freelance`: profile, projects (with finance income links), time entries,
+`GET /freelance/summary`. See [the plan](../implementation/phase-8/freelance.md) §3.
+
+### 9.14 Property (Phase 8, extension 5, planned BE-8.41…BE-8.44)
+
+`/api/v1/property`, tag `Property`: candidates with cost items and financing options, `GET …/evaluation`. See
+[the plan](../implementation/phase-8/property.md) §3.
+
+### 9.15 Relationship (Phase 8, extension 6, planned BE-8.51…BE-8.52)
+
+`/api/v1/relationship`, tag `Relationship`: living plans with requirements, `GET …/impacts`. See
+[the plan](../implementation/phase-8/relationship.md) §3.
+
+### 9.16 Trading learning (Phase 8, extension 7, planned BE-8.61…BE-8.66)
+
+`/api/v1/trading`, tag `Trading learning`: topics, journal, trades with `GET /trading/trades/summary`, risk
+reviews. See [the plan](../implementation/phase-8/trading-learning.md) §3.
+
+### 9.17 Later families (not planned in detail yet)
+
+`/api/v1/account` (export/delete, Phase 9), `/api/v1/ai/suggestions` (Phase 11; dry-run, review, apply through normal use
 cases).
 
 ## 10. Versioning and compatibility
@@ -752,7 +789,13 @@ Differences from the draft in §9, decided during implementation:
 | Dashboard | `horizonDays` (1–365, default 30) bounds `upcomingDeadlines`, which lists open nodes of active goals and is not capped. `lifeBalance` omits hidden areas. `moneySnapshot` and `timeCapacity` are filled since Phase 6 (§9.1). |
 | Phase 6 placeholders | Dashboard `moneySnapshot`/`timeCapacity` and Connections `impact` were published as `type: null` ("null until Phase 6"); BE-6.20/BE-6.21 changed them to `anyOf: [object, null]`. oasdiff reports this as breaking (a new `anyOf` subschema in a response), so the PR is labelled `api-breaking-change`. `v1` keeps it without `/api/v2`: the fields are still nullable, the contract announced them since Phase 3/5 (§9.1, §9.7b), the only client, `atlas` web, already treats them as optional objects, and no native client exists before Phase 10. |
 | Finance | Phase 6: see the implementation notes in §9.8. Another owner's impact, scenario or snapshot answers `404` (`SecurityIT`). |
-| Career | Phase 8: see the rules in §9.10. Another owner's skill, assessment or learning item, and references to another owner's goal or skill, answer `404` (`SecurityIT`). |
+| Career | Phase 8: see the rules in §9.10. Another owner's skill, assessment or learning item, and references to another owner's goal or skill, answer `404` (`CareerSecurityIT`). |
+| Hobbies | Phase 8, planned: §9.11. Owner isolation in `HobbiesSecurityIT`. |
+| Fitness | Phase 8, planned: §9.12. Owner isolation in `FitnessSecurityIT`. |
+| Freelance | Phase 8, planned: §9.13. Owner isolation in `FreelanceSecurityIT`. |
+| Property | Phase 8, planned: §9.14. Owner isolation in `PropertySecurityIT`. |
+| Relationship | Phase 8, planned: §9.15. Owner isolation in `RelationshipSecurityIT`. |
+| Trading learning | Phase 8, planned: §9.16. Owner isolation in `TradingLearningSecurityIT`. |
 
 ### 11.2 Publishing and breaking-change check (Phase 4, BE-4.1)
 

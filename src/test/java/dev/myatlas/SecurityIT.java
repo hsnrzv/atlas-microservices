@@ -32,8 +32,9 @@ import dev.myatlas.shared.idempotency.IdempotencyExecutor;
 /**
  * Security matrix of the API (BE-3.03, BE-3.81), driven by the published OpenAPI snapshot so that every documented
  * operation is covered: {@code 401} without or with an invalid token, {@code 404} for another owner's goal,
- * capacity, finance and career resources, and owner isolation of the singleton and read-model endpoints. Health, info and
- * the OpenAPI document stay public.
+ * capacity and finance resources, and owner isolation of the singleton and read-model endpoints. Health, info and
+ * the OpenAPI document stay public. Domain extensions (Phase 8) keep their owner-isolation matrix in their own
+ * {@link AbstractOwnerIsolationIT} subclass (e.g. {@code CareerSecurityIT}); their {@code 401} checks stay here.
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class SecurityIT extends GoalApiTest {
@@ -99,23 +100,11 @@ class SecurityIT extends GoalApiTest {
 		String snapshot = read(post("/api/v1/finance/projection-snapshots").body("""
 				{ "scenarioId": "%s", "label": "Owner A snapshot" }""".formatted(scenario))
 			.exchange().expectStatus().isCreated()).read("$.id");
-		put("/api/v1/career/profile").header(IF_MATCH, ifMatch(0)).body("""
-				{ "currentRole": "Owner A role", "goalId": "%s" }""".formatted(goal)).exchange().expectStatus().isOk();
-		String skill = read(post("/api/v1/career/skills").body("""
-				{ "name": "Owner A skill", "goalId": "%s" }""".formatted(goal)).exchange().expectStatus().isCreated())
-			.read("$.id");
-		String assessment = read(post("/api/v1/career/skills/{s}/assessments", skill).body("""
-				{ "level": 2, "assessedOn": "2026-01-05" }""").exchange().expectStatus().isOk())
-			.read("$.assessments[0].id");
-		String item = read(post("/api/v1/career/learning-items").body("""
-				{ "kind": "BOOK", "title": "Owner A book", "goalId": "%s", "skillIds": ["%s"] }"""
-			.formatted(goal, skill)).exchange().expectStatus().isCreated()).read("$.id");
 		idsA = Map.ofEntries(Map.entry("goalId", goal), Map.entry("nodeId", task),
 				Map.entry("dependencyId", dependency), Map.entry("linkId", link), Map.entry("noteId", note),
 				Map.entry("otherGoalId", other), Map.entry("prerequisiteId", milestone),
 				Map.entry("commitmentId", commitment), Map.entry("baselineItemId", baselineItem),
-				Map.entry("impactId", impact), Map.entry("scenarioId", scenario), Map.entry("snapshotId", snapshot),
-				Map.entry("skillId", skill), Map.entry("assessmentId", assessment), Map.entry("itemId", item));
+				Map.entry("impactId", impact), Map.entry("scenarioId", scenario), Map.entry("snapshotId", snapshot));
 	}
 
 	static Stream<Arguments> operations() throws IOException {
@@ -137,10 +126,6 @@ class SecurityIT extends GoalApiTest {
 	static Stream<Arguments> financeOperations() throws IOException {
 		return operations()
 			.filter(operation -> ((String) operation.get()[1]).matches(".*\\{(impactId|scenarioId|snapshotId)}.*"));
-	}
-
-	static Stream<Arguments> careerOperations() throws IOException {
-		return operations().filter(operation -> ((String) operation.get()[1]).matches(".*\\{(skillId|itemId)}.*"));
 	}
 
 	@ParameterizedTest(name = "{0} {1}")
@@ -221,36 +206,6 @@ class SecurityIT extends GoalApiTest {
 			.expectStatus().isNotFound()
 			.expectBody().jsonPath("$.code").isEqualTo("RESOURCE_NOT_FOUND");
 		assertThat(financeStateOfA()).isEqualTo(before);
-	}
-
-	@ParameterizedTest(name = "{0} {1}")
-	@MethodSource("careerOperations")
-	void anotherOwnersCareerResourcesAreNotFound(String method, String path) {
-		String before = careerStateOfA();
-		request(method, expand(path, idsA), path).exchange()
-			.expectStatus().isNotFound()
-			.expectBody().jsonPath("$.code").isEqualTo("RESOURCE_NOT_FOUND");
-		assertThat(careerStateOfA()).isEqualTo(before);
-	}
-
-	@Test
-	void referencesToAnotherOwnersCareerResourcesAreNotFound() {
-		put("/api/v1/career/profile").header(IF_MATCH, ifMatch(0))
-			.body("{ \"goalId\": \"%s\" }".formatted(idsA.get("goalId")))
-			.exchange().expectStatus().isNotFound();
-		post("/api/v1/career/skills").body("""
-				{ "name": "Intruder", "goalId": "%s" }""".formatted(idsA.get("goalId")))
-			.exchange().expectStatus().isNotFound();
-		post("/api/v1/career/learning-items").body("""
-				{ "kind": "BOOK", "title": "Intruder", "skillIds": ["%s"] }""".formatted(idsA.get("skillId")))
-			.exchange().expectStatus().isNotFound();
-		post("/api/v1/career/learning-items").body("""
-				{ "kind": "BOOK", "title": "Intruder", "goalId": "%s" }""".formatted(idsA.get("goalId")))
-			.exchange().expectStatus().isNotFound();
-		assertThat(getJson("/api/v1/career/learning-items?skillId=" + idsA.get("skillId"))
-			.<List<Object>>read("$.content")).isEmpty();
-		assertThat(getJson("/api/v1/career/skills?goalId=" + idsA.get("goalId")).<List<Object>>read("$.content"))
-			.isEmpty();
 	}
 
 	@Test
@@ -344,11 +299,6 @@ class SecurityIT extends GoalApiTest {
 		assertThat(projection.<List<Object>>read("$.inputs")).isEmpty();
 		assertThat(dashboard.read("$.moneySnapshot", Object.class)).isNull();
 		assertThat(dashboard.read("$.timeCapacity", Object.class)).isNull();
-		DocumentContext career = getJson("/api/v1/career/profile");
-		assertThat((Object) career.read("$.currentRole")).isNull();
-		assertThat(career.read("$.version", Integer.class)).isZero();
-		assertThat(getJson("/api/v1/career/skills").<List<Object>>read("$.content")).isEmpty();
-		assertThat(getJson("/api/v1/career/learning-items").<List<Object>>read("$.content")).isEmpty();
 	}
 
 	@Test
@@ -387,15 +337,6 @@ class SecurityIT extends GoalApiTest {
 				String.class, idsA.get("impactId"), idsA.get("scenarioId"), idsA.get("snapshotId"));
 	}
 
-	/** Owner A's skill (with assessments) and learning item as stored, to show that a rejected request changed nothing. */
-	private String careerStateOfA() {
-		return jdbc.queryForObject("""
-				select (select version from atlas.career_skill where id = ?::uuid)
-				  || '|' || (select count(*) from atlas.career_skill_assessment where skill_id = ?::uuid)
-				  || '|' || (select version from atlas.career_learning_item where id = ?::uuid)""",
-				String.class, idsA.get("skillId"), idsA.get("skillId"), idsA.get("itemId"));
-	}
-
 	private RestTestClient.RequestHeadersSpec<?> request(String method, String uri, String template) {
 		MediaType type = "PATCH".equals(method) ? MediaType.valueOf("application/merge-patch+json")
 				: MediaType.APPLICATION_JSON;
@@ -423,10 +364,6 @@ class SecurityIT extends GoalApiTest {
 			case "POST /notes" -> "{ \"body\": \"Intruder\" }";
 			case "PUT /api/v1/capacity/plans/{goalId}" -> "{ \"entries\": [] }";
 			case "PUT /api/v1/finance/scenarios/{scenarioId}" -> "{ \"name\": \"Intruder\", \"impactIds\": [] }";
-			case "PUT /api/v1/career/skills/{skillId}" -> "{ \"name\": \"Intruder\" }";
-			case "POST /api/v1/career/skills/{skillId}/assessments" ->
-				"{ \"level\": 1, \"assessedOn\": \"2026-01-05\" }";
-			case "PUT /api/v1/career/learning-items/{itemId}" -> "{ \"kind\": \"BOOK\", \"title\": \"Intruder\" }";
 			default -> "{}";
 		};
 	}

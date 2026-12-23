@@ -2,6 +2,7 @@ package dev.myatlas;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -9,6 +10,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -19,7 +21,9 @@ import org.junit.jupiter.api.Test;
 /**
  * Guards PLAN-DATABASE §10 against future migrations: every {@code ck_}/{@code uq_}/{@code fk_} constraint and every
  * {@code ux_} unique index in schema {@code atlas} is named in a string literal of some {@code *ConstraintsIT}
- * (i.e. has a negative test), and every foreign key to the owner restricts its deletion.
+ * (i.e. has a negative test) or declared not violable, and every foreign key to the owner restricts its deletion.
+ * Modules declare their not-violable constraints with {@link NotViolable} on their own {@code *ConstraintsIT}, so this
+ * class does not change when a module is added.
  */
 class ConstraintCoverageIT extends ApiIntegrationTest {
 
@@ -30,10 +34,7 @@ class ConstraintCoverageIT extends ApiIntegrationTest {
 			"uq_finance_goal_impact_owner_id_id", "superset of the primary key; exists as the target of composite FKs",
 			"uq_finance_goal_impact_id_currency",
 			"superset of the primary key; exists as the target of the schedule currency FK",
-			"uq_finance_scenario_owner_id_id", "superset of the primary key; exists as the target of composite FKs",
-			"uq_career_skill_owner_id_id", "superset of the primary key; exists as the target of composite FKs",
-			"uq_career_learning_item_owner_id_id",
-			"superset of the primary key; exists as the target of composite FKs");
+			"uq_finance_scenario_owner_id_id", "superset of the primary key; exists as the target of composite FKs");
 
 	/** Owner FKs of 1:1 parts of the profile, deleted together with the owner by design (PLAN-DATABASE §6.2). */
 	private static final Set<String> CASCADING_OWNER_KEYS = Set.of("fk_profile_preferences_owner",
@@ -49,10 +50,17 @@ class ConstraintCoverageIT extends ApiIntegrationTest {
 		names.addAll(jdbc.queryForList(
 				"select indexname from pg_indexes where schemaname = 'atlas' and indexname ~ '^ux_'", String.class));
 		assertThat(names).contains("ck_goal_node_completed", "fk_goal_owner", "ux_goal_ikigai_area_primary");
-		assertThat(names).containsAll(NOT_VIOLABLE.keySet());
+		Map<String, String> notViolable = new TreeMap<>(NOT_VIOLABLE);
+		for (Class<?> test : constraintTestClasses()) {
+			for (NotViolable declared : test.getAnnotationsByType(NotViolable.class)) {
+				notViolable.put(declared.value(), declared.reason());
+			}
+		}
+		assertThat(names).as("not-violable constraints exist").containsAll(notViolable.keySet());
 
 		Set<String> tested = testedConstraintNames();
-		assertThat(names).allSatisfy((name) -> assertThat(tested.contains(name) || NOT_VIOLABLE.containsKey(name))
+		tested.removeAll(notViolable.keySet());
+		assertThat(names).allSatisfy((name) -> assertThat(tested.contains(name) || notViolable.containsKey(name))
 			.as("%s has a negative test in a *ConstraintsIT", name)
 			.isTrue());
 		assertThat(names).as("tested constraints exist").containsAll(tested);
@@ -73,8 +81,8 @@ class ConstraintCoverageIT extends ApiIntegrationTest {
 
 	private static Set<String> testedConstraintNames() {
 		Set<String> names = new TreeSet<>();
-		try (Stream<Path> files = Files.walk(Path.of("src/test/java"))) {
-			for (Path file : files.filter((f) -> f.getFileName().toString().endsWith("ConstraintsIT.java")).toList()) {
+		try {
+			for (Path file : constraintTestFiles()) {
 				Matcher matcher = LITERAL.matcher(Files.readString(file));
 				while (matcher.find()) {
 					names.add(matcher.group(1));
@@ -85,6 +93,28 @@ class ConstraintCoverageIT extends ApiIntegrationTest {
 			throw new UncheckedIOException(ex);
 		}
 		return names;
+	}
+
+	private static List<Class<?>> constraintTestClasses() {
+		Path root = Path.of("src/test/java");
+		return constraintTestFiles().stream().<Class<?>>map((file) -> {
+			String name = root.relativize(file).toString().replaceFirst("\\.java$", "");
+			try {
+				return Class.forName(name.replace(File.separatorChar, '.'));
+			}
+			catch (ClassNotFoundException ex) {
+				throw new IllegalStateException(ex);
+			}
+		}).toList();
+	}
+
+	private static List<Path> constraintTestFiles() {
+		try (Stream<Path> files = Files.walk(Path.of("src/test/java"))) {
+			return files.filter((f) -> f.getFileName().toString().endsWith("ConstraintsIT.java")).toList();
+		}
+		catch (IOException ex) {
+			throw new UncheckedIOException(ex);
+		}
 	}
 
 }
