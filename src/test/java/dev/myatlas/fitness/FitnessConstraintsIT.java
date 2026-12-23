@@ -1,5 +1,7 @@
 package dev.myatlas.fitness;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -24,6 +26,10 @@ class FitnessConstraintsIT extends AbstractConstraintsIT {
 	private static final String METRIC = """
 			insert into atlas.fitness_metric (id, owner_id, name, kind, unit, direction, target_value, goal_id,
 			  node_id, created_at, updated_at) values (?, ?, ?, ?, ?, ?, ?, ?, ?, now(), now())""";
+
+	private static final String ENTRY = """
+			insert into atlas.fitness_metric_entry (id, owner_id, metric_id, measured_on, value, created_at)
+			values (?, ?, ?, date '2026-01-01', ?, now())""";
 
 	private UUID owner;
 
@@ -95,6 +101,19 @@ class FitnessConstraintsIT extends AbstractConstraintsIT {
 		assertViolates("ux_fitness_metric_owner_name", METRIC, UUID.randomUUID(), owner, "BODY WEIGHT", "BODY", "KG",
 				"DECREASE", null, null, null);
 		insertMetric(insertOwner(), "Body weight");
+	}
+
+	// V32 entries
+
+	@Test
+	void entryBelongsToAMetricOfTheSameOwnerAndIsDeletedWithIt() {
+		UUID metric = insertMetric(owner, "Weight");
+		assertViolates("fk_fitness_metric_entry_metric", ENTRY, UUID.randomUUID(), insertOwner(), metric, 80);
+		assertViolates("ck_fitness_metric_entry_value", ENTRY, UUID.randomUUID(), owner, metric, -1);
+		jdbc.update(ENTRY, UUID.randomUUID(), owner, metric, 80);
+		jdbc.update("delete from atlas.fitness_metric where id = ?", metric);
+		assertThat(jdbc.queryForObject("select count(*) from atlas.fitness_metric_entry where metric_id = ?",
+				Integer.class, metric)).isZero();
 	}
 
 	private UUID insertMetric(UUID ownerId, String name) {

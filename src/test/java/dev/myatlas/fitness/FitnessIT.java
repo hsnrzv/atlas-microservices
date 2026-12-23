@@ -19,6 +19,8 @@ class FitnessIT extends GoalApiTest {
 
 	private static final String METRIC = "/api/v1/fitness/metrics/{id}";
 
+	private static final String ENTRIES = "/api/v1/fitness/metrics/{id}/entries";
+
 	private static final String WEIGHT = """
 			{ "name": "Body weight", "kind": "BODY", "unit": "KG", "direction": "DECREASE", "targetValue": "75.50" }""";
 
@@ -125,6 +127,103 @@ class FitnessIT extends GoalApiTest {
 			.expectStatus().isOk();
 		post(METRICS).body(withLink(WEIGHT.replace("Body weight", "Waist"), goal, null)).exchange()
 			.expectStatus().isEqualTo(422);
+	}
+
+	// BE-8.23 entries and progress
+
+	@Test
+	void entriesDeriveTheProgressAndBumpTheMetricVersion() {
+		String metric = createMetric(WEIGHT);
+		get(METRIC, metric).exchange().expectBody().json("""
+				{ "first": null, "latest": null, "change": null, "remainingToTarget": null, "targetReached": null,
+				  "entryCount": 0 }""");
+		addEntry(metric, "2026-02-01", "80.2", 1).json("""
+				{ "first": { "measuredOn": "2026-02-01", "value": { "value": "80.2", "unit": "KG" } },
+				  "latest": { "measuredOn": "2026-02-01", "value": { "value": "80.2", "unit": "KG" } },
+				  "change": { "value": "0", "unit": "KG" }, "remainingToTarget": { "value": "-4.7", "unit": "KG" },
+				  "targetReached": false, "entryCount": 1 }""");
+		addEntry(metric, "2026-03-01", "75", 2).json("""
+				{ "latest": { "measuredOn": "2026-03-01", "value": { "value": "75" } }, "change": { "value": "-5.2" },
+				  "remainingToTarget": { "value": "0.5" }, "targetReached": true, "entryCount": 2 }""");
+		addEntry(metric, "2026-01-01", "82", 3).json("""
+				{ "first": { "measuredOn": "2026-01-01", "value": { "value": "82" } },
+				  "latest": { "measuredOn": "2026-03-01" }, "change": { "value": "-7" }, "entryCount": 3 }""");
+		assertThat(getJson(METRICS).<List<Integer>>read("$.content[*].entryCount")).containsExactly(3);
+
+		DocumentContext page = getJson(ENTRIES, metric);
+		assertThat(page.<List<String>>read("$.content[*].measuredOn"))
+			.containsExactly("2026-03-01", "2026-02-01", "2026-01-01");
+		assertThat(page.read("$.content[0].value.value", String.class)).isEqualTo("75");
+		assertThat(getJson(ENTRIES + "?from=2026-01-15&to=2026-02-15", metric)
+			.<List<String>>read("$.content[*].measuredOn")).containsExactly("2026-02-01");
+		get(ENTRIES + "?from=2026-02-15&to=2026-01-15", metric).exchange().expectStatus().isBadRequest();
+
+		String latest = page.read("$.content[0].id");
+		delete(ENTRIES + "/{entry}", metric, latest).exchange().expectStatus().isEqualTo(428);
+		delete(ENTRIES + "/{entry}", metric, latest).header(IF_MATCH, ifMatch(2)).exchange()
+			.expectStatus().isEqualTo(412);
+		delete(ENTRIES + "/{entry}", metric, latest).header(IF_MATCH, ifMatch(3)).exchange()
+			.expectStatus().isNoContent();
+		delete(ENTRIES + "/{entry}", metric, latest).header(IF_MATCH, ifMatch(4)).exchange()
+			.expectStatus().isNotFound();
+		get(METRIC, metric).exchange()
+			.expectHeader().valueEquals("ETag", "\"4\"")
+			.expectBody().json("""
+					{ "latest": { "measuredOn": "2026-02-01" }, "targetReached": false, "entryCount": 2 }""");
+
+		delete(METRIC, metric).header(IF_MATCH, ifMatch(4)).exchange().expectStatus().isNoContent();
+		assertThat(jdbc.queryForObject("select count(*) from atlas.fitness_metric_entry where metric_id = ?::uuid",
+				Integer.class, metric)).isZero();
+	}
+
+	@Test
+	void entriesAreValidatedAndTheUnitIsFixedOnceThereAreEntries() {
+		String metric = createMetric(WEIGHT);
+		post(ENTRIES, metric).body("{ \"measuredOn\": \"2999-01-01\", \"value\": \"80\" }").exchange()
+			.expectStatus().isBadRequest()
+			.expectBody().jsonPath("$.errors[0].field").isEqualTo("measuredOn")
+			.jsonPath("$.errors[0].code").isEqualTo("PastOrPresent");
+		post(ENTRIES, metric).body("{ \"measuredOn\": \"2026-01-01\", \"value\": \"-0.1\" }").exchange()
+			.expectStatus().isBadRequest()
+			.expectBody().jsonPath("$.errors[0].code").isEqualTo("DecimalMin");
+		post(ENTRIES, metric).body("{ \"measuredOn\": \"2026-01-01\" }").exchange()
+			.expectStatus().isBadRequest()
+			.expectBody().jsonPath("$.errors[0].field").isEqualTo("value");
+		post(ENTRIES, randomId()).body("{ \"measuredOn\": \"2026-01-01\", \"value\": \"80\" }").exchange()
+			.expectStatus().isNotFound();
+		get(ENTRIES, randomId()).exchange().expectStatus().isNotFound();
+
+		put(METRIC, metric).header(IF_MATCH, ifMatch(0)).body(WEIGHT.replace("\"KG\"", "\"LB\"")).exchange()
+			.expectStatus().isOk();
+		addEntry(metric, "2026-01-01", "180", 2);
+		put(METRIC, metric).header(IF_MATCH, ifMatch(2)).body(WEIGHT).exchange()
+			.expectStatus().isEqualTo(422)
+			.expectBody().jsonPath("$.code").isEqualTo("BUSINESS_RULE_VIOLATED");
+		put(METRIC, metric).header(IF_MATCH, ifMatch(2)).body(WEIGHT.replace("\"KG\"", "\"LB\"")
+			.replace("75.50", "170")).exchange()
+			.expectStatus().isOk()
+			.expectBody().json("{ \"remainingToTarget\": { \"value\": \"-10\", \"unit\": \"LB\" } }");
+	}
+
+	@Test
+	void aMetricKeepsAtMostAThousandEntries() {
+		String metric = createMetric(WEIGHT);
+		jdbc.update("""
+				insert into atlas.fitness_metric_entry (id, owner_id, metric_id, measured_on, value, created_at)
+				select gen_random_uuid(), owner_id, id, date '2020-01-01' + n, 80, now()
+				  from atlas.fitness_metric, generate_series(1, 1000) n where id = ?::uuid""", metric);
+		post(ENTRIES, metric).body("{ \"measuredOn\": \"2026-01-01\", \"value\": \"80\" }").exchange()
+			.expectStatus().isEqualTo(422);
+	}
+
+	private org.springframework.test.web.servlet.client.RestTestClient.BodyContentSpec addEntry(String metric,
+			String measuredOn, String value, long expectedVersion) {
+		return post(ENTRIES, metric)
+			.body("{ \"measuredOn\": \"" + measuredOn + "\", \"value\": \"" + value + "\", \"note\": \" \" }")
+			.exchange()
+			.expectStatus().isOk()
+			.expectHeader().valueEquals("ETag", "\"" + expectedVersion + "\"")
+			.expectBody();
 	}
 
 	private String createMetric(String body) {

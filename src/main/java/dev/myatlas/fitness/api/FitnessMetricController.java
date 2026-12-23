@@ -1,5 +1,6 @@
 package dev.myatlas.fitness.api;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -21,6 +22,9 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 
+import dev.myatlas.fitness.application.FitnessMetricEntryRequest;
+import dev.myatlas.fitness.application.FitnessMetricEntryService;
+import dev.myatlas.fitness.application.FitnessMetricEntryView;
 import dev.myatlas.fitness.application.FitnessMetricRequest;
 import dev.myatlas.fitness.application.FitnessMetricService;
 import dev.myatlas.fitness.application.FitnessMetricService.MetricFilter;
@@ -39,10 +43,14 @@ class FitnessMetricController {
 
 	private final FitnessMetricService metrics;
 
+	private final FitnessMetricEntryService entries;
+
 	private final CurrentOwner currentOwner;
 
-	FitnessMetricController(FitnessMetricService metrics, CurrentOwner currentOwner) {
+	FitnessMetricController(FitnessMetricService metrics, FitnessMetricEntryService entries,
+			CurrentOwner currentOwner) {
 		this.metrics = metrics;
+		this.entries = entries;
 		this.currentOwner = currentOwner;
 	}
 
@@ -84,6 +92,34 @@ class FitnessMetricController {
 	void delete(@PathVariable UUID fitnessMetricId,
 			@RequestHeader(name = ETags.IF_MATCH, required = false) String ifMatch) {
 		metrics.delete(currentOwner.get(), fitnessMetricId, ifMatch);
+	}
+
+	@GetMapping("/{fitnessMetricId}/entries")
+	@Operation(operationId = "listFitnessMetricEntries",
+			summary = "A metric's entries (default sort: measuredOn desc, createdAt desc)")
+	PageResponse<FitnessMetricEntryView> listEntries(@PathVariable UUID fitnessMetricId,
+			@RequestParam(required = false) LocalDate from, @RequestParam(required = false) LocalDate to,
+			@RequestParam(required = false) Integer page, @RequestParam(required = false) Integer size,
+			@RequestParam(required = false) List<String> sort) {
+		return entries.list(currentOwner.get(), fitnessMetricId, from, to, page, size, sort);
+	}
+
+	@PostMapping("/{fitnessMetricId}/entries")
+	@Operation(operationId = "addFitnessMetricEntry", summary = "Record a dated value in the metric's unit",
+			description = "Returns the metric with its new progress and ETag. At most 1000 entries per metric.")
+	ResponseEntity<FitnessMetricView> addEntry(@PathVariable UUID fitnessMetricId,
+			@Valid @RequestBody FitnessMetricEntryRequest request) {
+		FitnessMetricView metric = entries.add(currentOwner.get(), fitnessMetricId, request);
+		return Locations.ok(metric.version(), metric);
+	}
+
+	@DeleteMapping("/{fitnessMetricId}/entries/{metricEntryId}")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	@Operation(operationId = "deleteFitnessMetricEntry", summary = "Remove an entry",
+			description = "Requires the metric's If-Match.")
+	void deleteEntry(@PathVariable UUID fitnessMetricId, @PathVariable UUID metricEntryId,
+			@RequestHeader(name = ETags.IF_MATCH, required = false) String ifMatch) {
+		entries.delete(currentOwner.get(), fitnessMetricId, metricEntryId, ifMatch);
 	}
 
 }

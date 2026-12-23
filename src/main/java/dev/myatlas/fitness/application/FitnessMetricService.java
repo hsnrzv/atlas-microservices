@@ -9,12 +9,14 @@ import java.util.UUID;
 
 import jakarta.persistence.criteria.Predicate;
 
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import dev.myatlas.fitness.domain.FitnessMetric;
+import dev.myatlas.fitness.domain.FitnessMetricEntryRepository;
 import dev.myatlas.fitness.domain.FitnessMetricKind;
 import dev.myatlas.fitness.domain.FitnessMetricRepository;
 import dev.myatlas.fitness.domain.GoalLink;
@@ -24,7 +26,7 @@ import dev.myatlas.shared.web.ETags;
 import dev.myatlas.shared.web.PageRequests;
 import dev.myatlas.shared.web.PageResponse;
 
-/** Fitness metrics (BE-8.22). */
+/** Fitness metrics (BE-8.22) with their derived progress (BE-8.23). */
 @Service
 @Transactional
 public class FitnessMetricService {
@@ -40,12 +42,19 @@ public class FitnessMetricService {
 
 	private final FitnessMetricRepository metrics;
 
+	private final FitnessMetricEntryRepository entries;
+
+	private final FitnessMetricStats stats;
+
 	private final FitnessGoalLinks links;
 
 	private final Clock clock;
 
-	FitnessMetricService(FitnessMetricRepository metrics, FitnessGoalLinks links, Clock clock) {
+	FitnessMetricService(FitnessMetricRepository metrics, FitnessMetricEntryRepository entries,
+			FitnessMetricStats stats, FitnessGoalLinks links, Clock clock) {
 		this.metrics = metrics;
+		this.entries = entries;
+		this.stats = stats;
 		this.links = links;
 		this.clock = clock;
 	}
@@ -54,28 +63,35 @@ public class FitnessMetricService {
 		FitnessMetric metric = new FitnessMetric(owner.value(), values(owner, null, request, GoalLink.NONE),
 				clock.instant());
 		metrics.saveAndFlush(metric);
-		return FitnessMetricView.of(metric);
+		return FitnessMetricView.of(metric, FitnessMetricStats.Stats.NONE);
 	}
 
 	@Transactional(readOnly = true)
 	public PageResponse<FitnessMetricView> list(OwnerId owner, MetricFilter filter, Integer page, Integer size,
 			List<String> sort) {
-		return PageResponse.of(metrics.findAll(specification(owner, filter),
-				PageRequests.of(page, size, sort, SORT_FIELDS, DEFAULT_SORT)), FitnessMetricView::of);
+		Page<FitnessMetric> found = metrics.findAll(specification(owner, filter),
+				PageRequests.of(page, size, sort, SORT_FIELDS, DEFAULT_SORT));
+		Map<UUID, FitnessMetricStats.Stats> pageStats = stats.of(found.map(FitnessMetric::getId).getContent());
+		return PageResponse.of(found, metric -> FitnessMetricView.of(metric,
+				pageStats.getOrDefault(metric.getId(), FitnessMetricStats.Stats.NONE)));
 	}
 
 	@Transactional(readOnly = true)
 	public FitnessMetricView get(OwnerId owner, UUID metricId) {
-		return FitnessMetricView.of(load(owner, metricId));
+		return view(load(owner, metricId));
 	}
 
-	/** {@code PUT} ({@code If-Match} required); the entries stay. */
+	/** {@code PUT} ({@code If-Match} required); the entries stay, so their unit cannot change. */
 	public FitnessMetricView replace(OwnerId owner, UUID metricId, String ifMatch, FitnessMetricRequest request) {
 		FitnessMetric metric = load(owner, metricId);
 		ETags.requireMatch(ifMatch, metric.getVersion());
-		metric.edit(values(owner, metric.getId(), request, metric.getGoalLink()), clock.instant());
+		FitnessMetric.Values values = values(owner, metric.getId(), request, metric.getGoalLink());
+		if (values.unit() != metric.getUnit() && entries.existsByMetricId(metric.getId())) {
+			throw AtlasException.rule("The unit of a metric with entries cannot change; values are never converted.");
+		}
+		metric.edit(values, clock.instant());
 		metrics.flush();
-		return FitnessMetricView.of(metric);
+		return view(metric);
 	}
 
 	/** {@code DELETE} ({@code If-Match} required); the entries are deleted with it. */
@@ -84,6 +100,11 @@ public class FitnessMetricService {
 		ETags.requireMatch(ifMatch, metric.getVersion());
 		metrics.delete(metric);
 		metrics.flush();
+	}
+
+	/** The view with the current progress; call after flushing pending entry changes. */
+	FitnessMetricView view(FitnessMetric metric) {
+		return FitnessMetricView.of(metric, stats.of(metric.getId()));
 	}
 
 	FitnessMetric load(OwnerId owner, UUID metricId) {
