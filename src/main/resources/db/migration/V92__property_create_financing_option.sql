@@ -1,4 +1,4 @@
--- V52 property: the financing options of a candidate (project-instruction §6.3, BE-8.42): a loan the owner considers,
+-- V92 property: the financing options of a candidate (project-instruction §6.3, BE-8.42): a loan the owner considers,
 -- with principal, nominal annual interest, term and repayment type (ANNUITY or INTEREST_ONLY). At most one option of a
 -- candidate is selected; the evaluation uses it by default. Part of the candidate aggregate like the cost items. At
 -- most 10 per candidate (checked by the service). No offer is looked up and no rate is suggested.

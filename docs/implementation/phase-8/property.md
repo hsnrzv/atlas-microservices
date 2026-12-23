@@ -1,12 +1,13 @@
 # Extension 5 — `property` (BE-8.40…BE-8.49)
 
-- Status: **BE-8.40 plan done 2026-12-24**; BE-8.41…8.49 to do in worktree `feat/phase-8-property`.
+- Status: **BE-8.40 plan done 2026-12-24**; **BE-8.41…8.49 done** in worktree `feat/phase-8-property` (roadmap is updated on merge).
 - Spec: `project-instruction.md` §6.3 (property and investment projects: candidates, purchase price, fees,
   renovation, rent, vacancy, maintenance reserve, financing; assumptions separate from results; gross/net labels and
   the estimate date; no financial advice, no tax or legal calculations), §12.2.
   Shared rules: [README](README.md) §2–§4, especially O-4 and O-6 (read first).
 - Package `dev.myatlas.property`, table prefix `property_`, path prefix `/api/v1/property`, OpenAPI tag
-  `Property`, Flyway **V50–V59** (uses V50–V52). Merges after freelance.
+  `Property`, Flyway **V90–V92**: planned as V50–V52, renumbered because hobbies merged as V80–V82 after
+  freelance and Flyway runs without `outOfOrder` (README §3).
 - Allowed dependencies: `shared`, `goals`.
 
 ## 1. Bounded context
@@ -20,7 +21,7 @@ every evaluation carries a disclaimer.
 
 ## 2. Tables (PLAN-DATABASE §6.3e)
 
-**V50 `property_candidate`** — `title varchar(160) not null`, `location_label varchar(200)`, `listing_url
+**V90 `property_candidate`** — `title varchar(160) not null`, `location_label varchar(200)`, `listing_url
 varchar(2000)` (user supplied, `http`/`https` only, never fetched), `stage varchar(16) not null` (`IDEA`,
 `RESEARCHING`, `VIEWED`, `OFFER_MADE`, `PURCHASED`, `RENTED_OUT`, `REJECTED`), `currency varchar(3) not null` (all
 amounts of the candidate use it), `purchase_price numeric(19,4)`, `living_area_sqm numeric(9,2)`,
@@ -28,13 +29,13 @@ amounts of the candidate use it), `purchase_price numeric(19,4)`, `living_area_s
 `node_id`, `notes varchar(4000)`, `version`. Checks for stage, non-negative amounts, area `> 0`, vacancy range,
 URL scheme, node needs goal; `uq_property_candidate_owner_id_id` (FK target → `@NotViolable`).
 
-**V51 `property_cost_item`** — child of a candidate (`owner_id, candidate_id` FK, `on delete cascade`), embedded in
+**V91 `property_cost_item`** — child of a candidate (`owner_id, candidate_id` FK, `on delete cascade`), embedded in
 the candidate's `PUT` (replaced as a whole, no own version): `label varchar(120) not null`, `kind varchar(16) not
 null` (`ONE_TIME` acquisition cost such as transfer tax, notary, agent, renovation; `MONTHLY` or `YEARLY` running
 cost such as non-recoverable service charges, maintenance reserve, insurance, property tax), `amount numeric(19,4)
 not null` (`>= 0`), `position smallint`. Max 50 per candidate.
 
-**V52 `property_financing_option`** — child of a candidate, embedded in the `PUT`: `label varchar(120) not null`,
+**V92 `property_financing_option`** — child of a candidate, embedded in the `PUT`: `label varchar(120) not null`,
 `principal numeric(19,4) not null` (`> 0`), `annual_interest_percent numeric(6,3) not null` (0–30),
 `term_months integer not null` (1–600), `repayment varchar(16) not null` (`ANNUITY`, `INTEREST_ONLY`),
 `selected boolean not null default false`, `position`. At most one selected per candidate:
@@ -78,8 +79,8 @@ Path variables: `{propertyCandidateId}` (the evaluation selects the option with 
 | ID | Item |
 |---|---|
 | BE-8.40 | Plan — done |
-| BE-8.41 | V50 candidates; CRUD, filters; goal links |
-| BE-8.42 | V51/V52 cost items and financing options embedded in the candidate `PUT` |
+| BE-8.41 | V90 candidates; CRUD, filters; goal links |
+| BE-8.42 | V91/V92 cost items and financing options embedded in the candidate `PUT` |
 | BE-8.43 | `PropertyEvaluator` + unit test; `GET …/evaluation` |
 | BE-8.44 | `GoalCleanup` listeners |
 | BE-8.49 | Exit: `PropertyIT`, `PropertyConstraintsIT`, `PropertySecurityIT`, snapshot, docs |

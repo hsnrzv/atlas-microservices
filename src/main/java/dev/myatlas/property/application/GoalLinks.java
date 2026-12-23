@@ -12,7 +12,7 @@ import dev.myatlas.shared.OwnerId;
 import dev.myatlas.shared.error.AtlasException;
 
 /** Checks goal and node references against the goals module's published API. */
-@Component
+@Component("propertyGoalLinks")
 class GoalLinks {
 
 	private final GoalQueries goals;

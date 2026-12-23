@@ -93,7 +93,15 @@ Merged after fitness and freelance, so the migrations moved into the next free r
 | `V42__freelance_create_time_entry.sql` | `freelance_time_entry`: minutes (1–1440) on a day for one project of the same owner (`fk_freelance_time_entry_project` on (`owner_id`, `project_id`), `ON DELETE CASCADE`), optional note. |
 | `V43__freelance_create_project_income.sql` | `freelance_project_income`: links a project to the finance `INCOME` goal impacts it earns (`impact_id` is a logical reference, no FK across modules); PK (`project_id`, `impact_id`), cascades with the project, `ux_freelance_project_income_impact` (one project per impact). |
 
-### property (V50–V59)
+### property (V50–V59, renumbered to V90–V92)
+
+Merged after hobbies took V80–V82, so the migrations moved into the next free range above them.
+
+| Version | Purpose |
+|---|---|
+| `V90__property_create_candidate.sql` | `property_candidate`: a property the owner considers (stage, currency, price, area, rent, vacancy, estimate date, logical goal/node link); information only, never part of finance. |
+| `V91__property_create_cost_item.sql` | `property_cost_item`: one-time, monthly or yearly costs of a candidate (owner-checked composite FK, CASCADE). |
+| `V92__property_create_financing_option.sql` | `property_financing_option`: loan options of a candidate (principal, interest, term, annuity or interest only; at most one selected). |
 
 ### relationship (V60–V69)
 

@@ -15,7 +15,7 @@ import dev.myatlas.property.domain.PropertyCandidateRepository;
  * Clears candidate references to deleted goals and nodes in the deleting transaction (BE-8.44); the candidates
  * themselves stay and their version increases.
  */
-@Component
+@Component("propertyGoalCleanup")
 @Transactional
 class GoalCleanup {
 

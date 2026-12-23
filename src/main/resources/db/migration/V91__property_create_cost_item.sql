@@ -1,4 +1,4 @@
--- V51 property: the cost items of a candidate (project-instruction §6.3, BE-8.42). ONE_TIME acquisition costs (transfer
+-- V91 property: the cost items of a candidate (project-instruction §6.3, BE-8.42). ONE_TIME acquisition costs (transfer
 -- tax, notary, agent, renovation) and MONTHLY or YEARLY running costs (non-recoverable service charges, maintenance
 -- reserve, insurance, property tax), in the candidate's currency. Part of the candidate aggregate: replaced with the
 -- candidate's PUT, no own version, deleted with the candidate. The composite FK keeps an item with its owner's

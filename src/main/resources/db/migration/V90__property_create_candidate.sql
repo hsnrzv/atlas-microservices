@@ -1,4 +1,4 @@
--- V50 property: candidate properties the owner compares (project-instruction §6.3, BE-8.41). Every amount of a
+-- V90 property: candidate properties the owner compares (project-instruction §6.3, BE-8.41). Every amount of a
 -- candidate is in its currency and is the owner's own assumption (price, rent, vacancy), dated by estimate_date.
 -- goal_id and node_id are logical references into the goals module; GoalDeleted / GoalNodesDeleted clear them.
 -- Nothing here is part of finance: money that should count is a finance goal impact on the linked goal.

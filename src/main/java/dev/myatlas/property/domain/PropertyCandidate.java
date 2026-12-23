@@ -26,6 +26,8 @@ import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 
+import org.hibernate.annotations.OptimisticLock;
+
 import dev.myatlas.shared.Ids;
 
 /**
@@ -75,11 +77,13 @@ public class PropertyCandidate {
 	private String notes;
 
 	@OneToMany(cascade = CascadeType.ALL, orphanRemoval = true)
+	@OptimisticLock(excluded = true)
 	@JoinColumn(name = "candidate_id", nullable = false, updatable = false)
 	@OrderBy("position")
 	private List<CostItem> costItems = new ArrayList<>();
 
 	@OneToMany(cascade = CascadeType.ALL, orphanRemoval = true)
+	@OptimisticLock(excluded = true)
 	@JoinColumn(name = "candidate_id", nullable = false, updatable = false)
 	@OrderBy("position")
 	private List<FinancingOption> financingOptions = new ArrayList<>();
