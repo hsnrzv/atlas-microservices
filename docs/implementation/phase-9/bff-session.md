@@ -1,7 +1,15 @@
 # Phase 9, part 1 — public accounts and web sign-in through the backend (BFF) (BE-9.00…BE-9.09)
 
-- Status: **Planned 2026-12-23**, awaiting owner approval of the decisions in §4. No code yet. Revised the same day
-  for public sign-up (§2.9).
+- Status: **Planned 2026-12-23.** No code yet. Revised the same day for public sign-up (§2.9). The owner decided
+  BFF-11…BFF-13 on 2026-12-23 and asked to keep the first working version simple:
+  - Entra's hosted pages;
+  - email with password only;
+  - account deletion as the last step before the store submission;
+  - no IP limit on any stage;
+  - automated e2e with an owner-created e2e user;
+  - legal texts later.
+
+  BFF-1…BFF-10 await approval (§4).
 - Product requirement (owner, 2026-12-23): Atlas is published on the web, the App Store and Google Play, so **anyone
   can create an account**, then sign in and sign out. This replaces B-8 ("sign-up disabled, the owner account is
   created by an admin"). Data stays private per owner, and there is still no sharing between users.
@@ -50,7 +58,8 @@
 - A `401` is always Problem Details (`UNAUTHENTICATED`), never a redirect to the login page. The SPA decides when to
   navigate (F4-5).
 - A request with both a bearer token and a session cookie uses the token and ignores the cookie.
-- Bearer clients are unaffected: the test-stage e2e suite, and the native client from Phase 10.
+- Bearer clients are unaffected: the test-stage e2e suite until it signs in as the e2e user (§6), scripts such as
+  `scripts/perf-check.sh`, and the native client from Phase 10.
 
 ### 2.2 Owner key: the configured subject claim (`oid` for Entra)
 
@@ -202,9 +211,9 @@ Atlas is a public app on the web, the App Store and Google Play: anyone can crea
 been owner-scoped from the start (PLAN-BACKEND B-8, ADR-0004), so only the provider setting and the entry points
 change. There is still no sharing between users (`project-instruction.md` §2.3 non-goals).
 
-- **Where the forms are (BFF-11).** Sign-up, sign-in, email verification and password reset are the
-  Microsoft-hosted pages of the Entra user flow. They carry the Atlas branding (logo, colours, links to the privacy
-  policy and terms of use), set up in `atlas-infra` runbook §2.1. Atlas never receives a password.
+- **Where the forms are (BFF-11, decided 2026-12-23).** Sign-up, sign-in, email verification and password reset are
+  the Microsoft-hosted pages of the Entra user flow. They carry the Atlas branding (logo and colours; the privacy and
+  terms links follow with the legal texts), set up in `atlas-infra` runbook §2.1. Atlas never receives a password.
   - The web reaches these pages through the BFF.
   - The native apps (Phase 10) reach them through the system browser with PKCE (ADR-0005 §4).
   - Both use the same user flow (several app registrations can share one), so one `oid` is one owner on every
@@ -221,19 +230,20 @@ change. There is still no sharing between users (`project-instruction.md` §2.3 
   (§2.2).
 - **First sign-in.** `/me` creates the owner just in time. The SPA's `startGuard` then opens onboarding, as it does
   today.
-- **Sign-in methods at launch (BFF-12).** Email with password, with self-service password reset on the hosted page.
+- **Sign-in methods at launch (BFF-12, decided 2026-12-23).** Email with password, with self-service password reset on the hosted page.
   There is no social login. App Store guideline 4.8 requires an equivalent privacy-focused login service (in
   practice Sign in with Apple) only when an app uses a third-party or social login. An app that uses only its own
   account system is exempt. External ID supports Google, Facebook and Apple federation, so they can be added later;
   Apple must come with the first social provider.
-- **Account deletion is a store requirement (BFF-13).**
+- **Account deletion is a store requirement (BFF-13, decided 2026-12-23).** The owner scheduled it as the **last
+  step before the first App Store and Google Play submission**. The first working web version does not include it.
   - App Store guideline 5.1.1(v): an app that supports account creation must also offer account deletion within the
     app.
   - Google Play: the app must offer an in-app path to delete the account and its data, and a web link where users
     can request deletion.
 
-  Account export and deletion (BE-9.10…9.19) therefore block the first store submission, not only the prod web
-  release. Deletion removes the owner's data and ends their sessions (`principal_name`, §2.4). It also deletes the
+  Account export and deletion (BE-9.10…9.19) therefore block the first store submission. Until then, the owner
+  handles a deletion request by hand (GDPR Art. 17): delete the Entra user and the owner's rows. Deletion removes the owner's data and ends their sessions (`principal_name`, §2.4). It also deletes the
   Entra user through Microsoft Graph (`DELETE /users/{oid}`). Otherwise the email address stays with the provider,
   and the person could sign in again and get a new, empty owner. App-only deletion needs the Graph application
   permission `User.ReadWrite.All` (the least-privileged option Microsoft lists for this call), so the credential is
@@ -247,11 +257,18 @@ change. There is still no sharing between users (`project-instruction.md` §2.3 
     appears.
   - The first 50,000 monthly active users are free; above that, Entra bills per active user through the linked
     subscription, which the existing budget alerts cover (`atlas-infra` ADR-0009).
-- **Test stage.** `test.myatlas.dev` stays allow-listed (NSG), so sign-up there works only from allowed addresses.
-  The flow is the same as on prod.
-- **Legal.** The privacy policy, terms of use and imprint must exist before the public prod release (`atlas`
-  production-readiness §1.8). They are linked from `/sign-in`, from the hosted Entra pages and from the store
-  listings. Whether each owner's accepted terms version is recorded is an owner (legal) question for BE-9.1x.
+- **No IP limit on any stage (owner, 2026-12-23).** Test's NSG opens 80 and 443 to the Internet (`atlas-infra`
+  INF-9.11), and prod is open from the start. Opening test exposes nothing new:
+  - the Ingress routes only `/` (static SPA) and `/api`;
+  - `/api/**` requires authentication since Phase 3;
+  - the OpenAPI document and the development identity are off outside `local`;
+  - SSH and the Kubernetes API stay restricted.
+
+  Anyone can then sign up on test as on prod. Test data is disposable, and test has its own tenant.
+- **Legal (deferred by the owner, 2026-12-23).** The privacy policy, terms of use and imprint are a
+  production-readiness step (`atlas` production-readiness §1.8), not part of the first working version. When they
+  exist, they are linked from `/sign-in`, from the hosted Entra pages and from the store listings. Whether each
+  owner's accepted terms version is recorded is decided with them.
 
 ## 3. API contract (answers FQ-22)
 
@@ -315,9 +332,9 @@ or `{"logoutUrl": null}`. Without the header, or with a wrong one, it answers `4
 | BFF-8 | `/api/auth/**` in OpenAPI | Excluded; documented in API-CONTRACT; `/me` included | Include them: they are navigation endpoints with `302` responses and generate no useful client code |
 | BFF-9 | Pre-login sessions | 10 min idle | Store the authorization request in an encrypted cookie: no database row before sign-in, but more code and key management |
 | BFF-10 | When the client is required | `prod` must have it; `test` optional until the infra overlay sets it | Required on `test` too: blocks backend releases until INF-9.1 values are wired |
-| BFF-11 | Public sign-up and its forms (§2.9; revises B-8) | Self-service sign-up enabled in the Entra user flow; Microsoft-hosted, Atlas-branded sign-up, sign-in and password-reset pages; `GET /api/auth/signup` adds `prompt=create` | Own forms through Entra's native authentication API: in-app look, but Atlas code then handles passwords and one-time codes, browser apps need a verified custom URL domain behind Azure Front Door (a paid reverse proxy), and the BFF and native apps each need their own form flows. Sign-up stays disabled: every user created by hand, which rules out a public store app |
-| BFF-12 | Sign-in methods at launch | Email with password (plus password reset); no social login, so App Store guideline 4.8 does not apply | Email one-time code only (no password): simpler for users, but every sign-in waits for an email. Google or Apple login: fewer passwords, but Sign in with Apple becomes mandatory with any other social provider, and each provider is another app registration and secret to rotate |
-| BFF-13 | Account deletion scope | Store blocker: in-app deletion plus a web deletion link; deletes Atlas data, sessions and the Entra user (Graph, isolated credential), planned in BE-9.1x | Delete only Atlas data and leave the Entra user: no Graph permission, but the email stays at the provider and signing in again creates an empty account |
+| BFF-11 | Public sign-up and its forms (§2.9; revises B-8) | **Decided 2026-12-23 (owner).** Self-service sign-up enabled in the Entra user flow; Microsoft-hosted, Atlas-branded sign-up, sign-in and password-reset pages; `GET /api/auth/signup` adds `prompt=create` | Own forms through Entra's native authentication API: in-app look, but Atlas code then handles passwords and one-time codes, browser apps need a verified custom URL domain behind Azure Front Door (a paid reverse proxy), and the BFF and native apps each need their own form flows. Sign-up stays disabled: every user created by hand, which rules out a public store app |
+| BFF-12 | Sign-in methods at launch | **Decided 2026-12-23 (owner).** Email with password (plus password reset); no social login, so App Store guideline 4.8 does not apply | Email one-time code only (no password): simpler for users, but every sign-in waits for an email. Google or Apple login: fewer passwords, but Sign in with Apple becomes mandatory with any other social provider, and each provider is another app registration and secret to rotate |
+| BFF-13 | Account deletion scope | **Decided 2026-12-23 (owner):** the last step before the first store submission. In-app deletion plus a web deletion link; deletes Atlas data, sessions and the Entra user (Graph, isolated credential), planned in BE-9.1x | Delete only Atlas data and leave the Entra user: no Graph permission, but the email stays at the provider and signing in again creates an empty account |
 
 ## 5. Items
 
@@ -352,13 +369,24 @@ One PR (`feat/phase-9-bff-session`), one commit per item, as in Phases 6 and 7. 
 - `MigrationIT`, `ConstraintCoverageIT`, `ModularityTests`, `LayeringTests` and `OpenApiSnapshotIT` stay green.
   `scripts/perf-check.sh` is unchanged (bearer); the session adds two indexed reads and one update per browser
   request.
+- **Test-stage e2e in CI (`atlas`, with BE-9.08).** Once test is open (INF-9.11) and the BFF runs there, the `atlas`
+  test-stage suite runs on GitHub-hosted runners, not on the owner's workstation:
+  - It signs in through the real flow: `/sign-in` → "Sign in" → Entra's hosted page → back with a session. It uses
+    the e2e user, which the owner creates once in the test tenant (email with password). The credentials are in the
+    `atlas` GitHub environment `test`.
+  - It signs in once per run and reuses the session; a sign-out test signs in on its own.
+  - It covers the `/sign-in` page, sign-out and every existing test-stage spec.
+  - Sign-up cannot be automated, because it needs the emailed one-time code. The suite checks only that "Create
+    account" opens the hosted sign-up form; the full sign-up stays a manual Gate 9.1 check.
+  - The `atlas-e2e-test` client and `scripts/test-token.sh` then serve only API scripts (`scripts/perf-check.sh`, the
+    smoke test's optional token check). Decide at the Phase 9 exit whether to retire them.
 
 ## 7. Cross-repository hand-offs
 
 | To | What | When |
 |---|---|---|
-| `atlas-infra` (test, then prod in its own tenant) | User flow with **sign-up enabled** (email with password, display name collected) and Atlas company branding with privacy and terms links, replacing the sign-up-disabled flow in runbook §2.1; no admin-created accounts. Rate limits on `/api/auth/**` at the Ingress. Later, with BE-9.1x: an app registration with Graph `User.ReadWrite.All` for account deletion. Overlay: client ID, provider issuer (= resource-server issuer), `ATLAS_SECURITY_SUBJECT_CLAIM=oid`; ExternalSecret for `atlas-web-client-secret`. Optional: drop `offline_access` and `access_as_user` from `atlas-web-test` (BFF-2). The callback and post-logout URIs in runbook §2.1 already match. Backend egress to `*.ciamlogin.com` exists for JWKS; the token endpoint is on the same host | After BE-9.04 merges; the prod tenant with INF-9.1 (prod) |
-| `atlas` | `auth: true` for test and prod builds. A public page `/sign-in` with "Create account" (`/api/auth/signup`) and "Sign in" (`/api/auth/login`), links to the privacy policy and terms; a visitor without a session lands there instead of being redirected to Entra. A sign-out button (profile menu): `POST /api/auth/logout`, then `location.assign(logoutUrl ?? '/sign-in')`; Entra returns to `/`, which shows `/sign-in` again. On `/sign-in?authError=` show a message next to the buttons. A session that expires during use still sends the user to `/api/auth/login?returnTo=<current path>`. Later, with BE-9.1x: "Delete account" in the profile page and a public deletion-request page for Google Play. Optionally pass `returnTo` with the current path. Handle `403 CSRF_REJECTED` (reload, then retry once). Generate the `Me` type from the snapshot. Local e2e needs no change | After BE-9.06 merges |
+| `atlas-infra` (test, then prod in its own tenant) | User flow with **sign-up enabled** (email with password, display name collected) and Atlas company branding (privacy and terms links later), replacing the sign-up-disabled flow in runbook §2.1; no admin-created accounts. Test NSG 80/443 open to the Internet (INF-9.11, no IP limit on any stage). The e2e user in the test tenant (owner, once). Rate limits on `/api/auth/**` at the Ingress. Later, with BE-9.1x: an app registration with Graph `User.ReadWrite.All` for account deletion. Overlay: client ID, provider issuer (= resource-server issuer), `ATLAS_SECURITY_SUBJECT_CLAIM=oid`; ExternalSecret for `atlas-web-client-secret`. Optional: drop `offline_access` and `access_as_user` from `atlas-web-test` (BFF-2). The callback and post-logout URIs in runbook §2.1 already match. Backend egress to `*.ciamlogin.com` exists for JWKS; the token endpoint is on the same host | After BE-9.04 merges; the prod tenant with INF-9.1 (prod) |
+| `atlas` | `auth: true` for test and prod builds. A public page `/sign-in` with "Create account" (`/api/auth/signup`) and "Sign in" (`/api/auth/login`) (legal links later); a visitor without a session lands there instead of being redirected to Entra. A sign-out button (profile menu): `POST /api/auth/logout`, then `location.assign(logoutUrl ?? '/sign-in')`; Entra returns to `/`, which shows `/sign-in` again. On `/sign-in?authError=` show a message next to the buttons. A session that expires during use still sends the user to `/api/auth/login?returnTo=<current path>`. Later, with BE-9.1x: "Delete account" in the profile page and a public deletion-request page for Google Play. Optionally pass `returnTo` with the current path. Handle `403 CSRF_REJECTED` (reload, then retry once). Generate the `Me` type from the snapshot. Local e2e needs no change. The test-stage e2e suite moves to GitHub Actions and signs in as the e2e user (§6) | After BE-9.06 merges |
 
 ## 8. Risks
 
@@ -369,7 +397,10 @@ One PR (`feat/phase-9-bff-session`), one commit per item, as in Phases 6 and 7. 
 | Client secret expires (180 days) and sign-in breaks | Logged `auth.sign-in.failed` with the provider code; rotation runbook (INF-9.7); the bearer path keeps working |
 | Session rows from unauthenticated `/api/auth/login` and `/api/auth/signup` calls | 10-minute pre-login idle timeout and per-minute clean-up; Ingress rate limits on `/api/auth/**` (§7) |
 | Bot or spam sign-ups (open sign-up) | Email verification and brute-force protection at Entra; Ingress rate limits; sign-up count monitored; paid fraud protection only if needed (§2.9) |
-| Store rejection: no in-app account deletion | BFF-13: BE-9.1x blocks the first store submission |
+| Store rejection: no in-app account deletion | BFF-13: BE-9.1x is the last step before the first store submission |
+| Deletion request before BE-9.1x exists (GDPR) | The owner deletes the Entra user and the owner's rows by hand (§2.9) |
+| Test is public: anyone can sign up and create test data | Same controls as prod (email verification, rate limits); test data is disposable; a separate tenant |
+| Automated sign-in breaks when Microsoft changes the hosted page, or smart lockout locks the e2e user | Selectors by accessible name in one sign-in step; one sign-in per run with no retries; e2e user and password only in the GitHub environment `test`; test tenant only |
 | `prompt=create` not honoured by the tenant | Checked in BE-9.00; the fallback is the hosted page's "Create one" link (§2.9) |
 | Session format changes on upgrade | Unreadable means signed out (`401`), never `500`; tested with a corrupted row |
 | Same-site test subdomain | `__Host-` session cookie and header-only CSRF token (BFF-5) |
@@ -381,14 +412,14 @@ On the test stage, a new user creates an account from `/sign-in` on Entra's bran
 lands in onboarding, signs out, and signs in again to the same data. The browser holds only
 `__Host-atlas-session` and `XSRF-TOKEN`, no token is in browser storage, and the session row holds only the ID token (no access or refresh token). `/me` returns the
 display name. Writes without the CSRF header get `403`. Logout ends both the backend session and the Entra session.
-The bearer path (e2e) is unchanged. Sessions survive a backend restart. `atlas` runs with `auth: true` against test.
+The bearer path still works. Sessions survive a backend restart. `atlas` runs with `auth: true` against test, and its test-stage e2e suite runs in GitHub Actions as the e2e user, including the `/sign-in` page and sign-out (§6).
 Every item in §5 is done with green CI. ADR-0005 and API-CONTRACT describe the delivered behaviour.
 
 ## 10. Rest of Phase 9 (planned when started)
 
 | IDs | Item | Depends on |
 |---|---|---|
-| BE-9.10…9.19 | Account export and deletion (`/api/v1/account`, every table that exists then; deletion also ends sessions by `principal_name` and deletes the Entra user, BFF-13). **Blocks the first App Store and Google Play submission** (§2.9); decision §4.1 on the Phase 7/8 modules | This part |
+| BE-9.10…9.19 | Account export and deletion (`/api/v1/account`, every table that exists then; deletion also ends sessions by `principal_name` and deletes the Entra user, BFF-13). **Last step before the first App Store and Google Play submission** (owner, 2026-12-23; §2.9), not part of the first working web version; decision §4.1 on the Phase 7/8 modules | This part |
 | BE-9.20…9.29 | Migrate-only mode for the PreSync Job and the two database roles (ADR-0008, INF-9.5, B-7, D-4) | — |
 | BE-9.30…9.39 | Tracing and metrics export (W3C `traceparent`, `traceId` on `5xx`, FQ-21) | — |
 | BE-9.40…9.49 | Threat model (with INF-9.8), production Entra configuration and the first prod release (INF-9.9) | All of the above |
