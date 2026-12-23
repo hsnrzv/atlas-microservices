@@ -89,7 +89,7 @@ FKs except `owner_id` → `profile_app_user`.**
 | `finance` | `finance_` | `finance_income_source`, `finance_expense`, `finance_saving_position`, `finance_goal_impact`, `finance_goal_impact_schedule_item`, `finance_scenario`, `finance_scenario_impact`, `finance_projection_snapshot`, `finance_idempotency_key` | 6 |
 | `capacity` | `capacity_` | `capacity_weekly_availability`, `capacity_time_commitment`, `capacity_time_plan` | 6 |
 | `career` | `career_` | `career_profile`, `career_skill`, `career_skill_assessment`, `career_learning_item`, `career_learning_item_skill` | 8 |
-| `hobbies` (planned) | `hobby_` | `hobby`, `hobby_level_assessment`, `hobby_practice_session` | 8 |
+| `hobbies` | `hobby_` | `hobby`, `hobby_level_assessment`, `hobby_practice_session` | 8 |
 | `fitness` (planned) | `fitness_` | `fitness_profile`, `fitness_metric`, `fitness_metric_entry`, `fitness_training_session`, `fitness_product_note` | 8 |
 | `freelance` | `freelance_` | `freelance_profile`, `freelance_project`, `freelance_time_entry`, `freelance_project_income` | 8 |
 | `property` (planned) | `property_` | `property_candidate`, `property_cost_item`, `property_financing_option` | 8 |
@@ -107,7 +107,7 @@ on `goal_node`) and `capacity_time_plan` (planned hours per week, owned by capac
 tables): `skill` → `career_skill`, `skill_assessment` → `career_skill_assessment`; `learning_resource`,
 `course_plan`, `certification_plan` and `practice_project` are one table `career_learning_item` with a `kind`
 (their dates, status and cost are the same shape; the plan itself is a goal with nodes, never a career table).
-Hobbies (§12.2 future tables, planned): `hobby`, `hobby_level_assessment`, `hobby_practice_session` keep their
+Hobbies (§12.2 future tables): `hobby`, `hobby_level_assessment`, `hobby_practice_session` keep their
 names; the other extensions' tables are designed in their plans ([phase-8](../implementation/phase-8/README.md)).
 
 Logical cross-module references (no FK, indexed):
@@ -230,9 +230,13 @@ Each extension owns its section below and fills it in from its plan when it is i
 named constraints are in the plan files (§2 there); every table has `owner_id`, `created_at`, `updated_at`, and
 `version` where it is versioned.
 
-#### 6.3b hobbies (V23–V29, planned)
+#### 6.3b hobbies (V80–V82, implemented; planned as V23–V29, renumbered after fitness and freelance merged first)
 
-`hobby`, `hobby_level_assessment` (CASCADE), `hobby_practice_session` (CASCADE) — [plan](../implementation/phase-8/hobbies.md) §2.
+| Table | Columns and constraints |
+|---|---|
+| `hobby` | `name` (≤ 120, `ck_hobby_name_not_blank`, unique per owner ignoring case `ux_hobby_owner_name`), `priority` 1–5 (`ck_hobby_priority`), `status` (`ck_hobby_status`), `desired_outcome` (≤ 500), `target_level` 1–5 (`ck_hobby_target_level`), `target_sessions_per_week` 1–14 (`ck_hobby_target_sessions`), `time_windows` (≤ 500), logical `goal_id`/`node_id` (`ck_hobby_node_needs_goal`, index `ix_hobby_owner_goal`), `notes` (≤ 4000), `version`; `fk_hobby_owner` RESTRICT; `uq_hobby_owner_id_id` is the target of the composite FKs |
+| `hobby_level_assessment` | `assessed_on`, `level` 1–5 (`ck_hobby_level_assessment_level`), `note` (≤ 1000); no version; `fk_hobby_level_assessment_hobby` (`owner_id`, `hobby_id`) CASCADE |
+| `hobby_practice_session` | `occurred_on`, `duration_minutes` 1–1440 (`ck_hobby_practice_session_duration`), `note` (≤ 1000), `version`; `fk_hobby_practice_session_hobby` (`owner_id`, `hobby_id`) CASCADE; index (`hobby_id`, `occurred_on desc`) |
 
 #### 6.3c fitness (V30–V34, implemented; V35–V39 reserved)
 

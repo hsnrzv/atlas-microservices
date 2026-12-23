@@ -64,7 +64,15 @@ Each extension owns one version range and adds its rows under its own heading on
 (`docs/implementation/phase-8/README.md`). Ranges merge in this order; a PR that merges out of order renumbers
 into the next free range above the highest version on `main` (`V80`+), because Flyway runs without `outOfOrder`.
 
-### hobbies (V23–V29)
+### hobbies (V23–V29, renumbered to V80–V82)
+
+Merged after fitness and freelance, so the migrations moved into the next free range above them.
+
+| Version | Purpose |
+|---|---|
+| `V80__hobbies_create_hobby.sql` | `hobby`: name unique per owner ignoring case, priority, status, desired outcome, target level 1–5, sessions per week, time windows, logical goal/node link, notes. |
+| `V81__hobbies_create_level_assessment.sql` | `hobby_level_assessment`: dated self-assessed levels 1–5 (owner-checked composite FK, CASCADE with the hobby). |
+| `V82__hobbies_create_practice_session.sql` | `hobby_practice_session`: practice date, minutes 1–1440 and note (owner-checked composite FK, CASCADE with the hobby). |
 
 ### fitness (V30–V39)
 

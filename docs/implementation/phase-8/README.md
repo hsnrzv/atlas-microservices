@@ -12,7 +12,7 @@
 
 | # | Module (package) | Plan | IDs | Flyway range | Branch / worktree | Gate |
 |---|---|---|---|---|---|---|
-| 2 | `hobbies` (`dev.myatlas.hobbies`) | [hobbies.md](hobbies.md) | BE-8.10…8.19 | V23–V29 | `feat/phase-8-hobbies` | 8.2 |
+| 2 | `hobbies` (`dev.myatlas.hobbies`) | [hobbies.md](hobbies.md) | BE-8.10…8.19 | V80–V82 (renumbered from V23–V29, merged after fitness and freelance) | `feat/phase-8-hobbies` | 8.2 |
 | 3 | `fitness` (`dev.myatlas.fitness`) | [fitness.md](fitness.md) | BE-8.20…8.29 | V30–V39 | `feat/phase-8-fitness` | 8.3 |
 | 4 | `freelance` (`dev.myatlas.freelance`) | [freelance.md](freelance.md) | BE-8.30…8.39 | V40–V49 | `feat/phase-8-freelance` | 8.4 |
 | 5 | `property` (`dev.myatlas.property`) | [property.md](property.md) | BE-8.40…8.49 | V50–V59 | `feat/phase-8-property` | 8.5 |
