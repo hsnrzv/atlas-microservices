@@ -6,17 +6,25 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import dev.myatlas.AbstractConstraintsIT;
+import dev.myatlas.NotViolable;
 
 /**
  * Negative tests for every check, unique and foreign-key constraint of the freelance tables (V40–V43), plus the
  * owner {@code RESTRICT} and aggregate {@code CASCADE} behaviour (PLAN-DATABASE §10).
  */
+@NotViolable(value = "uq_freelance_project_owner_id_id",
+		reason = "superset of the primary key; exists as the target of composite FKs")
 class FreelanceConstraintsIT extends AbstractConstraintsIT {
 
 	private static final String PROFILE = """
 			insert into atlas.freelance_profile (id, owner_id, target_monthly_income_amount,
 			  target_monthly_income_currency, desired_project_count, desired_project_types, goal_id, node_id,
 			  created_at, updated_at) values (gen_random_uuid(), ?, ?, ?, ?, ?, ?, ?, now(), now())""";
+
+	private static final String PROJECT = """
+			insert into atlas.freelance_project (id, owner_id, name, stage, closed_on, estimated_value_amount,
+			  estimated_value_currency, expected_start, expected_end, goal_id, node_id, created_at, updated_at)
+			values (gen_random_uuid(), ?, ?, ?, ?::date, ?, ?, ?::date, ?::date, ?, ?, now(), now())""";
 
 	private UUID owner;
 
@@ -52,6 +60,50 @@ class FreelanceConstraintsIT extends AbstractConstraintsIT {
 				null);
 		assertViolates("ck_freelance_profile_node_needs_goal", PROFILE, owner, null, null, null, null, null,
 				UUID.randomUUID());
+	}
+
+	// V41 projects
+
+	@Test
+	void projectNeedsAnExistingOwnerAndRestrictsItsDeletion() {
+		assertViolates("fk_freelance_project_owner", PROJECT, UUID.randomUUID(), "Shop", "LEAD", null, null, null,
+				null, null, null, null);
+		insertProject(owner);
+		assertOwnerDeletionRestricted("fk_freelance_project_owner", owner);
+	}
+
+	@Test
+	void projectNameStageAndClosingDateAreValid() {
+		assertViolates("ck_freelance_project_name_not_blank", PROJECT, owner, " ", "LEAD", null, null, null, null,
+				null, null, null);
+		assertViolates("ck_freelance_project_stage", PROJECT, owner, "Shop", "WON", null, null, null, null, null,
+				null, null);
+		assertViolates("ck_freelance_project_closed_on", PROJECT, owner, "Shop", "COMPLETED", null, null, null, null,
+				null, null, null);
+		assertViolates("ck_freelance_project_closed_on", PROJECT, owner, "Shop", "ACTIVE", "2026-01-01", null, null,
+				null, null, null, null);
+	}
+
+	@Test
+	void projectEstimatedValueDatesAndNodeAreValid() {
+		assertViolates("ck_freelance_project_estimated_value", PROJECT, owner, "Shop", "LEAD", null, 100, null, null,
+				null, null, null);
+		assertViolates("ck_freelance_project_estimated_value", PROJECT, owner, "Shop", "LEAD", null, -1, "EUR", null,
+				null, null, null);
+		assertViolates("ck_freelance_project_estimated_value_currency", PROJECT, owner, "Shop", "LEAD", null, 100,
+				"eur", null, null, null, null);
+		assertViolates("ck_freelance_project_dates", PROJECT, owner, "Shop", "LEAD", null, null, null, "2026-02-01",
+				"2026-01-31", null, null);
+		assertViolates("ck_freelance_project_node_needs_goal", PROJECT, owner, "Shop", "LEAD", null, null, null,
+				null, null, null, UUID.randomUUID());
+	}
+
+	private UUID insertProject(UUID projectOwner) {
+		UUID id = UUID.randomUUID();
+		jdbc.update("""
+				insert into atlas.freelance_project (id, owner_id, name, stage, created_at, updated_at)
+				values (?, ?, 'Shop', 'ACTIVE', now(), now())""", id, projectOwner);
+		return id;
 	}
 
 }
