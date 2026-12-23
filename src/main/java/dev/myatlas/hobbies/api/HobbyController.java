@@ -21,6 +21,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 
+import dev.myatlas.hobbies.application.HobbyLevelAssessmentRequest;
 import dev.myatlas.hobbies.application.HobbyRequest;
 import dev.myatlas.hobbies.application.HobbyService;
 import dev.myatlas.hobbies.application.HobbyService.HobbyFilter;
@@ -83,6 +84,24 @@ class HobbyController {
 	@Operation(operationId = "deleteHobby", summary = "Delete a hobby with its assessments and practice sessions")
 	void delete(@PathVariable UUID hobbyId, @RequestHeader(name = ETags.IF_MATCH, required = false) String ifMatch) {
 		hobbies.delete(currentOwner.get(), hobbyId, ifMatch);
+	}
+
+	@PostMapping("/{hobbyId}/assessments")
+	@Operation(operationId = "assessHobby", summary = "Record a dated self-assessment of the level (1-5)",
+			description = "Returns the hobby with its new current level and ETag.")
+	ResponseEntity<HobbyView> assess(@PathVariable UUID hobbyId,
+			@Valid @RequestBody HobbyLevelAssessmentRequest request) {
+		HobbyView hobby = hobbies.assess(currentOwner.get(), hobbyId, request);
+		return Locations.ok(hobby.version(), hobby);
+	}
+
+	@DeleteMapping("/{hobbyId}/assessments/{hobbyAssessmentId}")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	@Operation(operationId = "deleteHobbyAssessment", summary = "Remove a self-assessment",
+			description = "Requires the hobby's If-Match.")
+	void deleteAssessment(@PathVariable UUID hobbyId, @PathVariable UUID hobbyAssessmentId,
+			@RequestHeader(name = ETags.IF_MATCH, required = false) String ifMatch) {
+		hobbies.deleteAssessment(currentOwner.get(), hobbyId, hobbyAssessmentId, ifMatch);
 	}
 
 }

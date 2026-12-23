@@ -1,13 +1,21 @@
 package dev.myatlas.hobbies.domain;
 
 import java.time.Instant;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 
@@ -18,11 +26,20 @@ import dev.myatlas.shared.Ids;
 
 /**
  * A hobby the owner practises and wants to improve: priority (1 highest to 5), status, desired outcome, an optional
- * target level (1–5) and cadence target (sessions per week), free-text time windows and an optional goal/node link.
+ * target level (1–5) and cadence target (sessions per week), free-text time windows, an optional goal/node link and
+ * the history of self-assessed levels. The current level is the latest assessment (by date, then by entry); it is
+ * derived, never stored.
  */
 @Entity
 @Table(name = "hobby")
 public class Hobby {
+
+	/** Latest first: by assessment date, then by when it was entered. */
+	public static final Comparator<HobbyLevelAssessment> LATEST_FIRST = Comparator
+		.comparing(HobbyLevelAssessment::getAssessedOn)
+		.thenComparing(HobbyLevelAssessment::getCreatedAt)
+		.thenComparing(HobbyLevelAssessment::getId)
+		.reversed();
 
 	@Id
 	private UUID id;
@@ -56,6 +73,10 @@ public class Hobby {
 	private UUID nodeId;
 
 	private String notes;
+
+	@OneToMany(cascade = CascadeType.ALL, orphanRemoval = true)
+	@JoinColumn(name = "hobby_id", nullable = false, updatable = false)
+	private List<HobbyLevelAssessment> assessments = new ArrayList<>();
 
 	@Column(nullable = false, updatable = false)
 	private Instant createdAt;
@@ -131,6 +152,42 @@ public class Hobby {
 
 	public long getVersion() {
 		return version == null ? 0 : version;
+	}
+
+	/** The assessment history, latest first. */
+	public List<HobbyLevelAssessment> getAssessments() {
+		return assessments.stream().sorted(LATEST_FIRST).toList();
+	}
+
+	/** The latest assessment, if any; its level is the current level. */
+	public Optional<HobbyLevelAssessment> latestAssessment() {
+		return assessments.stream().min(LATEST_FIRST);
+	}
+
+	/** {@code targetLevel - currentLevel} (negative above the target); {@code null} unless both are known. */
+	public Integer levelGap() {
+		return latestAssessment().map(latest -> targetLevel == null ? null : targetLevel - latest.getLevel())
+			.orElse(null);
+	}
+
+	public int assessmentCount() {
+		return assessments.size();
+	}
+
+	public HobbyLevelAssessment assess(int level, LocalDate assessedOn, String note, Instant now) {
+		HobbyLevelAssessment assessment = new HobbyLevelAssessment(ownerId, level, assessedOn, note, now);
+		assessments.add(assessment);
+		touch(now);
+		return assessment;
+	}
+
+	/** Removes the assessment; {@code false} if the hobby has no such assessment. */
+	public boolean removeAssessment(UUID assessmentId, Instant now) {
+		boolean removed = assessments.removeIf(assessment -> assessment.getId().equals(assessmentId));
+		if (removed) {
+			touch(now);
+		}
+		return removed;
 	}
 
 	public void edit(Values values, Instant now) {

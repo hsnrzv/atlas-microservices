@@ -19,11 +19,12 @@ import dev.myatlas.hobbies.domain.HobbyRepository;
 import dev.myatlas.hobbies.domain.HobbyStatus;
 import dev.myatlas.shared.OwnerId;
 import dev.myatlas.shared.error.AtlasException;
+import dev.myatlas.shared.error.FieldViolation;
 import dev.myatlas.shared.web.ETags;
 import dev.myatlas.shared.web.PageRequests;
 import dev.myatlas.shared.web.PageResponse;
 
-/** Hobbies (BE-8.11). */
+/** Hobbies (BE-8.11) and their level self-assessments (BE-8.12). */
 @Service
 @Transactional
 public class HobbyService {
@@ -31,6 +32,8 @@ public class HobbyService {
 	/** Filters of {@code GET /hobbies}; {@code null} or empty means any. */
 	public record HobbyFilter(List<HobbyStatus> statuses, UUID goalId) {
 	}
+
+	static final int MAX_ASSESSMENTS = 200;
 
 	static final Map<String, String> SORT_FIELDS = Map.of("priority", "priority", "name", "name", "createdAt",
 			"createdAt", "updatedAt", "updatedAt");
@@ -81,6 +84,32 @@ public class HobbyService {
 		Hobby hobby = load(owner, hobbyId);
 		ETags.requireMatch(ifMatch, hobby.getVersion());
 		hobbies.delete(hobby);
+		hobbies.flush();
+	}
+
+	/** Records a self-assessment; no {@code If-Match} needed since it only adds history. */
+	public HobbyView assess(OwnerId owner, UUID hobbyId, HobbyLevelAssessmentRequest request) {
+		FieldViolation future = Today.notInFuture("assessedOn", request.assessedOn(), clock);
+		if (future != null) {
+			throw AtlasException.validation(List.of(future));
+		}
+		Hobby hobby = load(owner, hobbyId);
+		if (hobby.assessmentCount() >= MAX_ASSESSMENTS) {
+			throw AtlasException
+				.rule("A hobby keeps at most " + MAX_ASSESSMENTS + " assessments; delete old ones first.");
+		}
+		hobby.assess(request.level(), request.assessedOn(), GoalLinks.text(request.note()), clock.instant());
+		hobbies.flush();
+		return HobbyView.of(hobby);
+	}
+
+	/** Removes a self-assessment ({@code If-Match} of the hobby required). */
+	public void deleteAssessment(OwnerId owner, UUID hobbyId, UUID assessmentId, String ifMatch) {
+		Hobby hobby = load(owner, hobbyId);
+		ETags.requireMatch(ifMatch, hobby.getVersion());
+		if (!hobby.removeAssessment(assessmentId, clock.instant())) {
+			throw AtlasException.notFound("Hobby assessment");
+		}
 		hobbies.flush();
 	}
 
