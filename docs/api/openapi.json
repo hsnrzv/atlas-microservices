@@ -1353,6 +1353,14 @@
             "format" : "uuid",
             "type" : "string"
           },
+          "incomeImpactIds" : {
+            "description" : "Derived: the linked finance INCOME goal impacts that still exist",
+            "items" : {
+              "format" : "uuid",
+              "type" : "string"
+            },
+            "type" : "array"
+          },
           "kind" : {
             "type" : [ "string", "null" ]
           },
@@ -1389,7 +1397,7 @@
             "type" : "integer"
           }
         },
-        "required" : [ "clientLabel", "closedOn", "createdAt", "estimatedValue", "expectedEnd", "expectedStart", "goalId", "id", "kind", "lastWorkedOn", "minutesLogged", "name", "nodeId", "notes", "stage", "updatedAt", "version" ],
+        "required" : [ "clientLabel", "closedOn", "createdAt", "estimatedValue", "expectedEnd", "expectedStart", "goalId", "id", "incomeImpactIds", "kind", "lastWorkedOn", "minutesLogged", "name", "nodeId", "notes", "stage", "updatedAt", "version" ],
         "type" : "object"
       },
       "FreelanceProjectRequest" : {
@@ -1427,6 +1435,16 @@
             "description" : "The goal the project belongs to",
             "format" : "uuid",
             "type" : [ "string", "null" ]
+          },
+          "incomeImpactIds" : {
+            "description" : "The finance INCOME goal impacts the project earns (full replacement; null means none); an impact belongs to at most one project",
+            "items" : {
+              "format" : "uuid",
+              "type" : "string"
+            },
+            "maxItems" : 50,
+            "minItems" : 0,
+            "type" : [ "array", "null" ]
           },
           "kind" : {
             "example" : "web app",

@@ -1,6 +1,7 @@
 package dev.myatlas.freelance.application;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -32,5 +33,8 @@ public record FreelanceProjectRequest(
 		@Schema(nullable = true, description = "Not before expectedStart") LocalDate expectedEnd,
 		@Schema(nullable = true, description = "The goal the project belongs to") UUID goalId,
 		@Schema(nullable = true, description = "A node of goalId, e.g. the project milestone") UUID nodeId,
-		@Schema(nullable = true, maxLength = 4000) @Size(max = 4000) String notes) {
+		@Schema(nullable = true, maxLength = 4000) @Size(max = 4000) String notes,
+		@Schema(nullable = true,
+				description = "The finance INCOME goal impacts the project earns (full replacement; null means none); "
+						+ "an impact belongs to at most one project") @Size(max = 50) List<UUID> incomeImpactIds) {
 }

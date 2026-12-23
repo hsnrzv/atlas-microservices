@@ -4,8 +4,10 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -18,8 +20,12 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import dev.myatlas.finance.FinanceQueries;
+import dev.myatlas.finance.GoalImpactSummary;
+import dev.myatlas.finance.ImpactCategory;
 import dev.myatlas.freelance.domain.FreelanceProject;
 import dev.myatlas.freelance.domain.FreelanceProjectRepository;
+import dev.myatlas.freelance.domain.FreelanceProjectRepository.IncomeLink;
 import dev.myatlas.freelance.domain.FreelanceProjectStage;
 import dev.myatlas.freelance.domain.FreelanceTimeEntryRepository;
 import dev.myatlas.freelance.domain.FreelanceTimeEntryRepository.ProjectTime;
@@ -52,18 +58,21 @@ public class FreelanceProjectService {
 
 	private final GoalLinks links;
 
+	private final FinanceQueries finance;
+
 	private final Clock clock;
 
 	FreelanceProjectService(FreelanceProjectRepository projects, FreelanceTimeEntryRepository entries, GoalLinks links,
-			Clock clock) {
+			FinanceQueries finance, Clock clock) {
 		this.projects = projects;
 		this.entries = entries;
 		this.links = links;
+		this.finance = finance;
 		this.clock = clock;
 	}
 
 	public FreelanceProjectView create(OwnerId owner, FreelanceProjectRequest request) {
-		FreelanceProject project = new FreelanceProject(owner.value(), values(owner, request, GoalLink.NONE),
+		FreelanceProject project = new FreelanceProject(owner.value(), values(owner, null, request, GoalLink.NONE),
 				clock.instant());
 		projects.saveAndFlush(project);
 		return view(owner, project);
@@ -75,7 +84,9 @@ public class FreelanceProjectService {
 		Page<FreelanceProject> found = projects.findAll(specification(owner, filter),
 				PageRequests.of(page, size, sort, SORT_FIELDS, DEFAULT_SORT));
 		Map<UUID, ProjectTime> times = times(owner, found.map(FreelanceProject::getId).getContent());
-		return PageResponse.of(found, project -> FreelanceProjectView.of(project, times.get(project.getId())));
+		Set<UUID> impacts = found.isEmpty() ? Set.of() : impactIds(owner);
+		return PageResponse.of(found,
+				project -> FreelanceProjectView.of(project, times.get(project.getId()), impacts));
 	}
 
 	@Transactional(readOnly = true)
@@ -88,7 +99,7 @@ public class FreelanceProjectService {
 			FreelanceProjectRequest request) {
 		FreelanceProject project = load(owner, projectId);
 		ETags.requireMatch(ifMatch, project.getVersion());
-		project.edit(values(owner, request, project.getGoalLink()), clock.instant());
+		project.edit(values(owner, project.getId(), request, project.getGoalLink()), clock.instant());
 		projects.flush();
 		return view(owner, project);
 	}
@@ -102,7 +113,12 @@ public class FreelanceProjectService {
 	}
 
 	private FreelanceProjectView view(OwnerId owner, FreelanceProject project) {
-		return FreelanceProjectView.of(project, times(owner, List.of(project.getId())).get(project.getId()));
+		return FreelanceProjectView.of(project, times(owner, List.of(project.getId())).get(project.getId()),
+				project.getIncomeImpactIds().isEmpty() ? Set.of() : impactIds(owner));
+	}
+
+	private Set<UUID> impactIds(OwnerId owner) {
+		return finance.goalImpacts(owner).stream().map(GoalImpactSummary::impactId).collect(Collectors.toSet());
 	}
 
 	private Map<UUID, ProjectTime> times(OwnerId owner, Collection<UUID> projectIds) {
@@ -119,7 +135,8 @@ public class FreelanceProjectService {
 			.orElseThrow(() -> AtlasException.notFound("Freelance project"));
 	}
 
-	private FreelanceProject.Values values(OwnerId owner, FreelanceProjectRequest request, GoalLink current) {
+	private FreelanceProject.Values values(OwnerId owner, UUID projectId, FreelanceProjectRequest request,
+			GoalLink current) {
 		FreelanceProjectStage stage = request.stage() == null ? FreelanceProjectStage.LEAD : request.stage();
 		List<FieldViolation> errors = new ArrayList<>();
 		if (stage.isClosed() && request.closedOn() == null) {
@@ -138,14 +155,52 @@ public class FreelanceProjectService {
 		if (request.estimatedValue() != null) {
 			errors.addAll(request.estimatedValue().inputViolations("estimatedValue"));
 		}
+		List<UUID> impactIds = request.incomeImpactIds() == null ? List.of() : request.incomeImpactIds();
+		Set<UUID> seen = new HashSet<>();
+		for (int i = 0; i < impactIds.size(); i++) {
+			if (impactIds.get(i) == null) {
+				errors.add(FieldViolation.of("incomeImpactIds[" + i + "]", "NotNull", "must not be null"));
+			}
+			else if (!seen.add(impactIds.get(i))) {
+				errors.add(FieldViolation.of("incomeImpactIds[" + i + "]", "Duplicate", "is listed more than once"));
+			}
+		}
 		if (!errors.isEmpty()) {
 			throw AtlasException.validation(errors);
 		}
 		GoalLink link = links.resolve(owner, request.goalId(), request.nodeId(), current);
+		checkIncome(owner, projectId, seen);
 		Money estimatedValue = request.estimatedValue() == null ? null : request.estimatedValue().toMoney();
 		return new FreelanceProject.Values(request.name().strip(), GoalLinks.text(request.clientLabel()),
 				GoalLinks.text(request.kind()), stage, request.closedOn(), estimatedValue, request.expectedStart(),
-				request.expectedEnd(), link, GoalLinks.text(request.notes()));
+				request.expectedEnd(), link, GoalLinks.text(request.notes()), seen);
+	}
+
+	/**
+	 * Every linked impact must be one of the owner's finance impacts ({@code 404}), an {@code INCOME} impact
+	 * ({@code 422}) and not linked to another project ({@code 422}).
+	 */
+	private void checkIncome(OwnerId owner, UUID projectId, Set<UUID> impactIds) {
+		if (impactIds.isEmpty()) {
+			return;
+		}
+		Map<UUID, GoalImpactSummary> impacts = finance.goalImpacts(owner)
+			.stream()
+			.collect(Collectors.toMap(GoalImpactSummary::impactId, Function.identity()));
+		for (UUID impactId : impactIds) {
+			GoalImpactSummary impact = impacts.get(impactId);
+			if (impact == null) {
+				throw AtlasException.notFound("Goal impact");
+			}
+			if (impact.category() != ImpactCategory.INCOME) {
+				throw AtlasException.rule("Only INCOME goal impacts can be linked to a project.");
+			}
+		}
+		for (IncomeLink existing : projects.incomeLinks(owner.value(), impactIds)) {
+			if (!existing.getProjectId().equals(projectId)) {
+				throw AtlasException.rule("A goal impact belongs to at most one project; unlink it there first.");
+			}
+		}
 	}
 
 	private static Specification<FreelanceProject> specification(OwnerId owner, ProjectFilter filter) {

@@ -241,6 +241,65 @@ class FreelanceIT extends GoalApiTest {
 		return id(read(post(ENTRIES, project).body(body).exchange().expectStatus().isCreated()));
 	}
 
+	// BE-8.34 income links
+
+	@Test
+	void projectsLinkFinanceIncomeImpacts() {
+		String goal = createGoal();
+		String first = createImpact(goal, "Invoice 1", "INCOME", "PLANNED", "800", "MONTHLY", "2026-01-01");
+		String second = createImpact(goal, "Invoice 2", "INCOME", "PLANNED", "200", "ONE_TIME", "2026-02-01");
+		String expense = createImpact(goal, "Laptop", "EXPENSE", "PLANNED", "1500", "ONE_TIME", "2026-01-01");
+		String project = createProject("{ \"name\": \"P\", \"incomeImpactIds\": [\"%s\", \"%s\"] }"
+			.formatted(second, first));
+		assertThat(getJson(PROJECT, project).<List<String>>read("$.incomeImpactIds"))
+			.containsExactlyInAnyOrder(first, second);
+		String other = createProject("{ \"name\": \"Other\" }");
+		put(PROJECT, other).header(IF_MATCH, ifMatch(0))
+			.body("{ \"name\": \"Other\", \"incomeImpactIds\": [\"%s\"] }".formatted(first)).exchange()
+			.expectStatus().isEqualTo(422);
+		put(PROJECT, other).header(IF_MATCH, ifMatch(0))
+			.body("{ \"name\": \"Other\", \"incomeImpactIds\": [\"%s\"] }".formatted(expense)).exchange()
+			.expectStatus().isEqualTo(422);
+		put(PROJECT, other).header(IF_MATCH, ifMatch(0))
+			.body("{ \"name\": \"Other\", \"incomeImpactIds\": [\"%s\"] }".formatted(randomId())).exchange()
+			.expectStatus().isNotFound();
+		put(PROJECT, other).header(IF_MATCH, ifMatch(0))
+			.body("{ \"name\": \"Other\", \"incomeImpactIds\": [\"%s\", \"%s\"] }".formatted(expense, expense))
+			.exchange()
+			.expectStatus().isBadRequest()
+			.expectBody()
+			.jsonPath("$.errors[0].field").isEqualTo("incomeImpactIds[1]")
+			.jsonPath("$.errors[0].code").isEqualTo("Duplicate");
+
+		delete("/api/v1/finance/goal-impacts/{id}", second).header(IF_MATCH, ifMatch(0)).exchange()
+			.expectStatus().isNoContent();
+		get(PROJECT, project).exchange()
+			.expectBody().json("{ \"incomeImpactIds\": [\"%s\"], \"version\": 0 }".formatted(first));
+		put(PROJECT, project).header(IF_MATCH, ifMatch(0)).body("{ \"name\": \"P\", \"incomeImpactIds\": [\"%s\"] }"
+			.formatted(first)).exchange().expectStatus().isOk();
+		assertThat(jdbc.queryForObject("select count(*) from atlas.freelance_project_income where project_id = ?::uuid",
+				Integer.class, project)).isOne();
+
+		put(PROJECT, project).header(IF_MATCH, ifMatch(1)).body("{ \"name\": \"P\" }").exchange()
+			.expectStatus().isOk()
+			.expectBody().json("{ \"incomeImpactIds\": [], \"version\": 2 }");
+		put(PROJECT, other).header(IF_MATCH, ifMatch(0))
+			.body("{ \"name\": \"Other\", \"incomeImpactIds\": [\"%s\"] }".formatted(first)).exchange()
+			.expectStatus().isOk();
+		assertThat(getJson(PROJECTS + "?sort=name").<List<String>>read("$.content[0].incomeImpactIds"))
+			.containsExactly(first);
+	}
+
+	protected String createImpact(String goal, String title, String category, String state, String amount,
+			String frequency, String from) {
+		return id(read(post("/api/v1/finance/goal-impacts").header("Idempotency-Key", randomId()).body("""
+				{ "goalId": "%s", "title": "%s", "category": "%s", "state": "%s",
+				  "money": { "amount": "%s", "currency": "EUR" }, "frequency": "%s",
+				  "effectiveFrom": { "date": "%s", "precision": "DAY" } }"""
+			.formatted(goal, title, category, state, amount, frequency, from)).exchange()
+			.expectStatus().isCreated()));
+	}
+
 	protected String createProject(String body) {
 		return id(read(post(PROJECTS).body(body).exchange().expectStatus().isCreated()));
 	}

@@ -3,17 +3,24 @@ package dev.myatlas.freelance.domain;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 
 import org.hibernate.annotations.Formula;
+import org.hibernate.annotations.OptimisticLock;
 
 import dev.myatlas.shared.Ids;
 import dev.myatlas.shared.money.CurrencyCode;
@@ -61,6 +68,11 @@ public class FreelanceProject {
 	private UUID nodeId;
 
 	private String notes;
+
+	@ElementCollection
+	@OptimisticLock(excluded = true)
+	@CollectionTable(name = "freelance_project_income", joinColumns = @JoinColumn(name = "project_id"))
+	private Set<FreelanceProjectIncome> incomes = new HashSet<>();
 
 	@Column(nullable = false, updatable = false)
 	private Instant createdAt;
@@ -131,6 +143,11 @@ public class FreelanceProject {
 		return notes;
 	}
 
+	/** The linked finance impacts as stored, including links whose impact no longer exists. */
+	public Set<UUID> getIncomeImpactIds() {
+		return incomes.stream().map(FreelanceProjectIncome::getImpactId).collect(Collectors.toSet());
+	}
+
 	public Instant getCreatedAt() {
 		return createdAt;
 	}
@@ -179,12 +196,18 @@ public class FreelanceProject {
 		this.goalId = values.link().goalId();
 		this.nodeId = values.link().nodeId();
 		this.notes = values.notes();
+		Set<FreelanceProjectIncome> wanted = values.incomeImpactIds()
+			.stream()
+			.map(impactId -> new FreelanceProjectIncome(impactId, ownerId))
+			.collect(Collectors.toSet());
+		incomes.retainAll(wanted);
+		incomes.addAll(wanted);
 	}
 
 	/** The editable state of a project. */
 	public record Values(String name, String clientLabel, String kind, FreelanceProjectStage stage,
 			LocalDate closedOn, Money estimatedValue, LocalDate expectedStart, LocalDate expectedEnd, GoalLink link,
-			String notes) {
+			String notes, Set<UUID> incomeImpactIds) {
 	}
 
 }

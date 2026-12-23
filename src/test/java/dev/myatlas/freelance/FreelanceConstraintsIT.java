@@ -32,6 +32,9 @@ class FreelanceConstraintsIT extends AbstractConstraintsIT {
 			insert into atlas.freelance_time_entry (id, owner_id, project_id, occurred_on, duration_minutes,
 			  created_at, updated_at) values (gen_random_uuid(), ?, ?, date '2026-01-05', ?, now(), now())""";
 
+	private static final String INCOME = """
+			insert into atlas.freelance_project_income (project_id, impact_id, owner_id) values (?, ?, ?)""";
+
 	private UUID owner;
 
 	@BeforeEach
@@ -122,6 +125,25 @@ class FreelanceConstraintsIT extends AbstractConstraintsIT {
 		UUID project = insertProject(owner);
 		assertViolates("ck_freelance_time_entry_duration", ENTRY, owner, project, 0);
 		assertViolates("ck_freelance_time_entry_duration", ENTRY, owner, project, 1441);
+	}
+
+	// V43 income links
+
+	@Test
+	void incomeLinkBelongsToAProjectOfTheSameOwnerAndGoesWithIt() {
+		UUID project = insertProject(owner);
+		assertViolates("fk_freelance_project_income_project", INCOME, project, UUID.randomUUID(), insertOwner());
+		jdbc.update(INCOME, project, UUID.randomUUID(), owner);
+		jdbc.update("delete from atlas.freelance_project where id = ?", project);
+		assertThat(count("select count(*) from atlas.freelance_project_income where project_id = ?", project))
+			.isZero();
+	}
+
+	@Test
+	void anImpactBelongsToAtMostOneProject() {
+		UUID impact = UUID.randomUUID();
+		jdbc.update(INCOME, insertProject(owner), impact, owner);
+		assertViolates("ux_freelance_project_income_impact", INCOME, insertProject(owner), impact, owner);
 	}
 
 	private UUID insertProject(UUID projectOwner) {

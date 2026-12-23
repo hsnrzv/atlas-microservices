@@ -2,6 +2,8 @@ package dev.myatlas.freelance.application;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -31,16 +33,20 @@ public record FreelanceProjectView(@Schema(requiredMode = RequiredMode.REQUIRED)
 				description = "Derived: all minutes logged on the project") long minutesLogged,
 		@Schema(requiredMode = RequiredMode.REQUIRED, nullable = true,
 				description = "Derived: the latest day with a time entry") LocalDate lastWorkedOn,
+		@Schema(requiredMode = RequiredMode.REQUIRED,
+				description = "Derived: the linked finance INCOME goal impacts that still exist") List<UUID> incomeImpactIds,
 		@Schema(requiredMode = RequiredMode.REQUIRED) Instant createdAt,
 		@Schema(requiredMode = RequiredMode.REQUIRED) Instant updatedAt,
 		@Schema(requiredMode = RequiredMode.REQUIRED) long version) {
 
-	static FreelanceProjectView of(FreelanceProject project, ProjectTime time) {
+	static FreelanceProjectView of(FreelanceProject project, ProjectTime time, Set<UUID> existingImpacts) {
 		return new FreelanceProjectView(project.getId(), project.getName(), project.getClientLabel(),
 				project.getKind(), project.getStage(), project.getClosedOn(), MoneyJson.of(project.getEstimatedValue()),
 				project.getExpectedStart(), project.getExpectedEnd(), project.getGoalLink().goalId(),
 				project.getGoalLink().nodeId(), project.getNotes(), time == null ? 0 : time.getMinutes(),
-				time == null ? null : time.getLastWorkedOn(), project.getCreatedAt(), project.getUpdatedAt(),
+				time == null ? null : time.getLastWorkedOn(),
+				project.getIncomeImpactIds().stream().filter(existingImpacts::contains).sorted().toList(),
+				project.getCreatedAt(), project.getUpdatedAt(),
 				project.getVersion());
 	}
 
