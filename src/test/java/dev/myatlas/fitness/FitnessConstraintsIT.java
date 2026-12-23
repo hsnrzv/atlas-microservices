@@ -35,6 +35,10 @@ class FitnessConstraintsIT extends AbstractConstraintsIT {
 			insert into atlas.fitness_training_session (id, owner_id, occurred_on, kind, title, duration_minutes,
 			  perceived_effort, created_at, updated_at) values (?, ?, date '2026-01-01', ?, ?, ?, ?, now(), now())""";
 
+	private static final String PRODUCT = """
+			insert into atlas.fitness_product_note (id, owner_id, name, kind, status, cost_amount, cost_currency,
+			  cost_frequency, created_at, updated_at) values (?, ?, ?, ?, ?, ?, ?, ?, now(), now())""";
+
 	private UUID owner;
 
 	@BeforeEach
@@ -141,6 +145,42 @@ class FitnessConstraintsIT extends AbstractConstraintsIT {
 				1441, null);
 		assertViolates("ck_fitness_training_session_effort", SESSION, UUID.randomUUID(), owner, "CARDIO", "Run", 30,
 				11);
+	}
+
+	// V34 product notes
+
+	@Test
+	void productNoteNeedsAnExistingOwnerAndRestrictsItsDeletion() {
+		assertViolates("fk_fitness_product_note_owner", PRODUCT, UUID.randomUUID(), UUID.randomUUID(), "Creatine",
+				"SUPPLEMENT", "USING", null, null, null);
+		jdbc.update(PRODUCT, UUID.randomUUID(), owner, "Creatine", "SUPPLEMENT", "USING", null, null, null);
+		assertOwnerDeletionRestricted("fk_fitness_product_note_owner", owner);
+	}
+
+	@Test
+	void productNoteEnumsAndNameAreValid() {
+		assertViolates("ck_fitness_product_note_name_not_blank", PRODUCT, UUID.randomUUID(), owner, " ", "SUPPLEMENT",
+				"USING", null, null, null);
+		assertViolates("ck_fitness_product_note_kind", PRODUCT, UUID.randomUUID(), owner, "Creatine", "DRUG",
+				"USING", null, null, null);
+		assertViolates("ck_fitness_product_note_status", PRODUCT, UUID.randomUUID(), owner, "Creatine", "SUPPLEMENT",
+				"WANTED", null, null, null);
+	}
+
+	@Test
+	void productNoteCostIsCompleteAndNotNegative() {
+		assertViolates("ck_fitness_product_note_cost", PRODUCT, UUID.randomUUID(), owner, "Creatine", "SUPPLEMENT",
+				"USING", 20, null, "MONTHLY");
+		assertViolates("ck_fitness_product_note_cost", PRODUCT, UUID.randomUUID(), owner, "Creatine", "SUPPLEMENT",
+				"USING", -1, "EUR", "MONTHLY");
+		assertViolates("ck_fitness_product_note_cost_currency", PRODUCT, UUID.randomUUID(), owner, "Creatine",
+				"SUPPLEMENT", "USING", 20, "eur", "MONTHLY");
+		assertViolates("ck_fitness_product_note_cost_frequency", PRODUCT, UUID.randomUUID(), owner, "Creatine",
+				"SUPPLEMENT", "USING", 20, "EUR", null);
+		assertViolates("ck_fitness_product_note_cost_frequency", PRODUCT, UUID.randomUUID(), owner, "Creatine",
+				"SUPPLEMENT", "USING", null, null, "MONTHLY");
+		assertViolates("ck_fitness_product_note_cost_frequency", PRODUCT, UUID.randomUUID(), owner, "Creatine",
+				"SUPPLEMENT", "USING", 20, "EUR", "WEEKLY");
 	}
 
 	private UUID insertMetric(UUID ownerId, String name) {

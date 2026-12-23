@@ -29,6 +29,14 @@ class FitnessIT extends GoalApiTest {
 			{ "occurredOn": "2026-03-02", "kind": "CARDIO", "title": "Easy run", "durationMinutes": 40,
 			  "perceivedEffort": 4 }""";
 
+	private static final String PRODUCTS = "/api/v1/fitness/products";
+
+	private static final String PRODUCT = "/api/v1/fitness/products/{id}";
+
+	private static final String CREATINE = """
+			{ "name": "Creatine", "kind": "SUPPLEMENT", "cost": { "amount": "19.9", "currency": "EUR" },
+			  "costFrequency": "MONTHLY" }""";
+
 	private static final String WEIGHT = """
 			{ "name": "Body weight", "kind": "BODY", "unit": "KG", "direction": "DECREASE", "targetValue": "75.50" }""";
 
@@ -274,6 +282,50 @@ class FitnessIT extends GoalApiTest {
 
 	private void assertSessionFieldError(String body, String field, String code) {
 		post(SESSIONS).body(body).exchange()
+			.expectStatus().isBadRequest()
+			.expectBody()
+			.jsonPath("$.errors[0].field").isEqualTo(field)
+			.jsonPath("$.errors[0].code").isEqualTo(code);
+	}
+
+	// BE-8.25 product notes
+
+	@Test
+	void productNotesKeepAnInformativeCost() {
+		DocumentContext created = read(post(PRODUCTS).body(CREATINE).exchange()
+			.expectStatus().isCreated()
+			.expectHeader().valueEquals("ETag", "\"0\""));
+		assertThat(created.read("$.status", String.class)).isEqualTo("USING");
+		assertThat(created.read("$.cost.amount", String.class)).isEqualTo("19.90");
+		String creatine = created.read("$.id");
+		String bands = read(post(PRODUCTS).body("""
+				{ "name": "Resistance bands", "kind": "EQUIPMENT", "status": "CONSIDERING" }""").exchange()
+			.expectStatus().isCreated()).read("$.id");
+		assertThat(getJson(PRODUCTS).<List<String>>read("$.content[*].id")).containsExactly(creatine, bands);
+		assertThat(getJson(PRODUCTS + "?status=CONSIDERING").<List<String>>read("$.content[*].id"))
+			.containsExactly(bands);
+
+		put(PRODUCT, creatine).header(IF_MATCH, ifMatch(0)).body("""
+				{ "name": "Creatine", "kind": "SUPPLEMENT", "status": "STOPPED" }""").exchange()
+			.expectStatus().isOk()
+			.expectBody().json("{ \"status\": \"STOPPED\", \"cost\": null, \"costFrequency\": null, \"version\": 1 }");
+		delete(PRODUCT, creatine).exchange().expectStatus().isEqualTo(428);
+		delete(PRODUCT, creatine).header(IF_MATCH, ifMatch(1)).exchange().expectStatus().isNoContent();
+		get(PRODUCT, creatine).exchange().expectStatus().isNotFound();
+	}
+
+	@Test
+	void productCostNeedsAFrequencyAndIsNotNegative() {
+		assertProductFieldError(CREATINE.replace(",\n  \"costFrequency\": \"MONTHLY\"", ""), "costFrequency",
+				"NotNull");
+		assertProductFieldError("{ \"name\": \"Bands\", \"kind\": \"EQUIPMENT\", \"costFrequency\": \"ONE_TIME\" }",
+				"costFrequency", "Null");
+		assertProductFieldError(CREATINE.replace("19.9", "-1"), "cost.amount", "Min");
+		assertProductFieldError(CREATINE.replace("SUPPLEMENT", "DRUG"), "kind", "InvalidEnum");
+	}
+
+	private void assertProductFieldError(String body, String field, String code) {
+		post(PRODUCTS).body(body).exchange()
 			.expectStatus().isBadRequest()
 			.expectBody()
 			.jsonPath("$.errors[0].field").isEqualTo(field)
