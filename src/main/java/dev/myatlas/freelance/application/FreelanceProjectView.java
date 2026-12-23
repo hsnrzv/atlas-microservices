@@ -9,6 +9,7 @@ import io.swagger.v3.oas.annotations.media.Schema.RequiredMode;
 
 import dev.myatlas.freelance.domain.FreelanceProject;
 import dev.myatlas.freelance.domain.FreelanceProjectStage;
+import dev.myatlas.freelance.domain.FreelanceTimeEntryRepository.ProjectTime;
 import dev.myatlas.shared.money.MoneyJson;
 
 /** A side-business project. */
@@ -26,15 +27,20 @@ public record FreelanceProjectView(@Schema(requiredMode = RequiredMode.REQUIRED)
 		@Schema(requiredMode = RequiredMode.REQUIRED, nullable = true) UUID goalId,
 		@Schema(requiredMode = RequiredMode.REQUIRED, nullable = true) UUID nodeId,
 		@Schema(requiredMode = RequiredMode.REQUIRED, nullable = true) String notes,
+		@Schema(requiredMode = RequiredMode.REQUIRED,
+				description = "Derived: all minutes logged on the project") long minutesLogged,
+		@Schema(requiredMode = RequiredMode.REQUIRED, nullable = true,
+				description = "Derived: the latest day with a time entry") LocalDate lastWorkedOn,
 		@Schema(requiredMode = RequiredMode.REQUIRED) Instant createdAt,
 		@Schema(requiredMode = RequiredMode.REQUIRED) Instant updatedAt,
 		@Schema(requiredMode = RequiredMode.REQUIRED) long version) {
 
-	static FreelanceProjectView of(FreelanceProject project) {
+	static FreelanceProjectView of(FreelanceProject project, ProjectTime time) {
 		return new FreelanceProjectView(project.getId(), project.getName(), project.getClientLabel(),
 				project.getKind(), project.getStage(), project.getClosedOn(), MoneyJson.of(project.getEstimatedValue()),
 				project.getExpectedStart(), project.getExpectedEnd(), project.getGoalLink().goalId(),
-				project.getGoalLink().nodeId(), project.getNotes(), project.getCreatedAt(), project.getUpdatedAt(),
+				project.getGoalLink().nodeId(), project.getNotes(), time == null ? 0 : time.getMinutes(),
+				time == null ? null : time.getLastWorkedOn(), project.getCreatedAt(), project.getUpdatedAt(),
 				project.getVersion());
 	}
 

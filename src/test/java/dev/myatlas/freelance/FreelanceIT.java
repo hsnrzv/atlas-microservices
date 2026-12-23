@@ -19,6 +19,10 @@ class FreelanceIT extends GoalApiTest {
 
 	private static final String PROJECT = PROJECTS + "/{id}";
 
+	private static final String ENTRIES = PROJECT + "/time-entries";
+
+	private static final String ENTRY = ENTRIES + "/{entryId}";
+
 	// BE-8.31 profile
 
 	@Test
@@ -165,6 +169,76 @@ class FreelanceIT extends GoalApiTest {
 			.body("{ \"name\": \"Renamed\", \"goalId\": \"%s\" }".formatted(goal)).exchange()
 			.expectStatus().isOk()
 			.expectBody().jsonPath("$.goalId").isEqualTo(goal);
+	}
+
+	// BE-8.33 time entries
+
+	@Test
+	void timeEntriesAreLoggedListedAndDerivedOnTheProject() {
+		String project = createProject("{ \"name\": \"P\", \"stage\": \"ACTIVE\" }");
+		String first = createEntry(project, "2026-01-05", 90, " kickoff ");
+		get(ENTRY, project, first).exchange()
+			.expectStatus().isOk()
+			.expectHeader().valueEquals("ETag", "\"0\"")
+			.expectBody().json("""
+					{ "projectId": "%s", "occurredOn": "2026-01-05", "durationMinutes": 90, "note": "kickoff",
+					  "version": 0 }""".formatted(project));
+		String second = createEntry(project, "2026-01-20", 30, null);
+		String third = createEntry(project, "2026-01-10", 60, null);
+		assertThat(ids(ENTRIES, project)).containsExactly(second, third, first);
+		assertThat(ids(ENTRIES + "?from=2026-01-06&to=2026-01-19", project)).containsExactly(third);
+		assertThat(ids(ENTRIES + "?sort=durationMinutes", project)).containsExactly(second, third, first);
+		get(ENTRIES + "?from=2026-02-01&to=2026-01-01", project).exchange()
+			.expectStatus().isBadRequest()
+			.expectBody().jsonPath("$.errors[0].field").isEqualTo("to");
+		get(PROJECT, project).exchange()
+			.expectBody().json("{ \"minutesLogged\": 180, \"lastWorkedOn\": \"2026-01-20\", \"version\": 0 }");
+		String body = "{ \"occurredOn\": \"2026-01-21\", \"durationMinutes\": 45 }";
+		put(ENTRY, project, second).body(body).exchange().expectStatus().isEqualTo(428);
+		put(ENTRY, project, second).header(IF_MATCH, ifMatch(0)).body(body).exchange()
+			.expectStatus().isOk()
+			.expectHeader().valueEquals("ETag", "\"1\"")
+			.expectBody().json("{ \"occurredOn\": \"2026-01-21\", \"durationMinutes\": 45, \"note\": null }");
+		delete(ENTRY, project, first).exchange().expectStatus().isEqualTo(428);
+		delete(ENTRY, project, first).header(IF_MATCH, ifMatch(0)).exchange().expectStatus().isNoContent();
+		get(ENTRY, project, first).exchange().expectStatus().isNotFound();
+		assertThat(getJson(PROJECTS).<Integer>read("$.content[0].minutesLogged")).isEqualTo(105);
+		delete(PROJECT, project).header(IF_MATCH, ifMatch(0)).exchange().expectStatus().isNoContent();
+		assertThat(jdbc.queryForObject("select count(*) from atlas.freelance_time_entry where project_id = ?::uuid",
+				Integer.class, project)).isZero();
+	}
+
+	@Test
+	void timeEntriesAreRefusedOnLostProjectsAndInTheFuture() {
+		String project = createProject("{ \"name\": \"P\" }");
+		String entry = createEntry(project, "2026-01-05", 60, null);
+		post(ENTRIES, project).body("{ \"occurredOn\": \"2999-01-01\", \"durationMinutes\": 60 }").exchange()
+			.expectStatus().isBadRequest()
+			.expectBody().jsonPath("$.errors[0].field").isEqualTo("occurredOn");
+		post(ENTRIES, project).body("{ \"occurredOn\": \"2026-01-01\", \"durationMinutes\": 1441 }").exchange()
+			.expectStatus().isBadRequest()
+			.expectBody().jsonPath("$.errors[0].field").isEqualTo("durationMinutes");
+		post(ENTRIES, project).body("{ \"durationMinutes\": 10 }").exchange().expectStatus().isBadRequest();
+		post(ENTRIES, randomId()).body("{ \"occurredOn\": \"2026-01-01\", \"durationMinutes\": 10 }").exchange()
+			.expectStatus().isNotFound();
+		get(ENTRIES, randomId()).exchange().expectStatus().isNotFound();
+		String other = createProject("{ \"name\": \"Other\" }");
+		get(ENTRY, other, entry).exchange().expectStatus().isNotFound();
+		put(PROJECT, project).header(IF_MATCH, ifMatch(0))
+			.body("{ \"name\": \"P\", \"stage\": \"LOST\", \"closedOn\": \"2026-01-06\" }").exchange()
+			.expectStatus().isOk();
+		post(ENTRIES, project).body("{ \"occurredOn\": \"2026-01-01\", \"durationMinutes\": 10 }").exchange()
+			.expectStatus().isEqualTo(422);
+		put(ENTRY, project, entry).header(IF_MATCH, ifMatch(0))
+			.body("{ \"occurredOn\": \"2026-01-01\", \"durationMinutes\": 10 }").exchange()
+			.expectStatus().isEqualTo(422);
+		delete(ENTRY, project, entry).header(IF_MATCH, ifMatch(0)).exchange().expectStatus().isNoContent();
+	}
+
+	protected String createEntry(String project, String occurredOn, int minutes, String note) {
+		String body = "{ \"occurredOn\": \"%s\", \"durationMinutes\": %d, \"note\": %s }".formatted(occurredOn,
+				minutes, note == null ? "null" : "\"" + note + "\"");
+		return id(read(post(ENTRIES, project).body(body).exchange().expectStatus().isCreated()));
 	}
 
 	protected String createProject(String body) {

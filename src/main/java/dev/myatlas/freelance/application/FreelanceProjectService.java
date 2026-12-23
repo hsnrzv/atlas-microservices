@@ -3,12 +3,16 @@ package dev.myatlas.freelance.application;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import jakarta.persistence.criteria.Predicate;
 
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
@@ -17,6 +21,8 @@ import org.springframework.transaction.annotation.Transactional;
 import dev.myatlas.freelance.domain.FreelanceProject;
 import dev.myatlas.freelance.domain.FreelanceProjectRepository;
 import dev.myatlas.freelance.domain.FreelanceProjectStage;
+import dev.myatlas.freelance.domain.FreelanceTimeEntryRepository;
+import dev.myatlas.freelance.domain.FreelanceTimeEntryRepository.ProjectTime;
 import dev.myatlas.freelance.domain.GoalLink;
 import dev.myatlas.shared.OwnerId;
 import dev.myatlas.shared.error.AtlasException;
@@ -42,12 +48,16 @@ public class FreelanceProjectService {
 
 	private final FreelanceProjectRepository projects;
 
+	private final FreelanceTimeEntryRepository entries;
+
 	private final GoalLinks links;
 
 	private final Clock clock;
 
-	FreelanceProjectService(FreelanceProjectRepository projects, GoalLinks links, Clock clock) {
+	FreelanceProjectService(FreelanceProjectRepository projects, FreelanceTimeEntryRepository entries, GoalLinks links,
+			Clock clock) {
 		this.projects = projects;
+		this.entries = entries;
 		this.links = links;
 		this.clock = clock;
 	}
@@ -56,19 +66,21 @@ public class FreelanceProjectService {
 		FreelanceProject project = new FreelanceProject(owner.value(), values(owner, request, GoalLink.NONE),
 				clock.instant());
 		projects.saveAndFlush(project);
-		return FreelanceProjectView.of(project);
+		return view(owner, project);
 	}
 
 	@Transactional(readOnly = true)
 	public PageResponse<FreelanceProjectView> list(OwnerId owner, ProjectFilter filter, Integer page, Integer size,
 			List<String> sort) {
-		return PageResponse.of(projects.findAll(specification(owner, filter),
-				PageRequests.of(page, size, sort, SORT_FIELDS, DEFAULT_SORT)), FreelanceProjectView::of);
+		Page<FreelanceProject> found = projects.findAll(specification(owner, filter),
+				PageRequests.of(page, size, sort, SORT_FIELDS, DEFAULT_SORT));
+		Map<UUID, ProjectTime> times = times(owner, found.map(FreelanceProject::getId).getContent());
+		return PageResponse.of(found, project -> FreelanceProjectView.of(project, times.get(project.getId())));
 	}
 
 	@Transactional(readOnly = true)
 	public FreelanceProjectView get(OwnerId owner, UUID projectId) {
-		return FreelanceProjectView.of(load(owner, projectId));
+		return view(owner, load(owner, projectId));
 	}
 
 	/** {@code PUT} ({@code If-Match} required). */
@@ -78,7 +90,7 @@ public class FreelanceProjectService {
 		ETags.requireMatch(ifMatch, project.getVersion());
 		project.edit(values(owner, request, project.getGoalLink()), clock.instant());
 		projects.flush();
-		return FreelanceProjectView.of(project);
+		return view(owner, project);
 	}
 
 	/** {@code DELETE} ({@code If-Match} required); its time entries are removed with it. */
@@ -87,6 +99,19 @@ public class FreelanceProjectService {
 		ETags.requireMatch(ifMatch, project.getVersion());
 		projects.delete(project);
 		projects.flush();
+	}
+
+	private FreelanceProjectView view(OwnerId owner, FreelanceProject project) {
+		return FreelanceProjectView.of(project, times(owner, List.of(project.getId())).get(project.getId()));
+	}
+
+	private Map<UUID, ProjectTime> times(OwnerId owner, Collection<UUID> projectIds) {
+		if (projectIds.isEmpty()) {
+			return Map.of();
+		}
+		return entries.totals(owner.value(), projectIds)
+			.stream()
+			.collect(Collectors.toMap(ProjectTime::getProjectId, Function.identity()));
 	}
 
 	FreelanceProject load(OwnerId owner, UUID projectId) {

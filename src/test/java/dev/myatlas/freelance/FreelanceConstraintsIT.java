@@ -1,5 +1,7 @@
 package dev.myatlas.freelance;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -25,6 +27,10 @@ class FreelanceConstraintsIT extends AbstractConstraintsIT {
 			insert into atlas.freelance_project (id, owner_id, name, stage, closed_on, estimated_value_amount,
 			  estimated_value_currency, expected_start, expected_end, goal_id, node_id, created_at, updated_at)
 			values (gen_random_uuid(), ?, ?, ?, ?::date, ?, ?, ?::date, ?::date, ?, ?, now(), now())""";
+
+	private static final String ENTRY = """
+			insert into atlas.freelance_time_entry (id, owner_id, project_id, occurred_on, duration_minutes,
+			  created_at, updated_at) values (gen_random_uuid(), ?, ?, date '2026-01-05', ?, now(), now())""";
 
 	private UUID owner;
 
@@ -96,6 +102,26 @@ class FreelanceConstraintsIT extends AbstractConstraintsIT {
 				"2026-01-31", null, null);
 		assertViolates("ck_freelance_project_node_needs_goal", PROJECT, owner, "Shop", "LEAD", null, null, null,
 				null, null, null, UUID.randomUUID());
+	}
+
+	// V42 time entries
+
+	@Test
+	void timeEntryBelongsToAProjectOfTheSameOwnerAndGoesWithIt() {
+		UUID project = insertProject(owner);
+		UUID other = insertOwner();
+		assertViolates("fk_freelance_time_entry_project", ENTRY, other, project, 60);
+		assertViolates("fk_freelance_time_entry_owner", ENTRY, UUID.randomUUID(), project, 60);
+		jdbc.update(ENTRY, owner, project, 60);
+		jdbc.update("delete from atlas.freelance_project where id = ?", project);
+		assertThat(count("select count(*) from atlas.freelance_time_entry where project_id = ?", project)).isZero();
+	}
+
+	@Test
+	void timeEntryDurationIsOneMinuteToOneDay() {
+		UUID project = insertProject(owner);
+		assertViolates("ck_freelance_time_entry_duration", ENTRY, owner, project, 0);
+		assertViolates("ck_freelance_time_entry_duration", ENTRY, owner, project, 1441);
 	}
 
 	private UUID insertProject(UUID projectOwner) {
