@@ -332,6 +332,76 @@ class FitnessIT extends GoalApiTest {
 			.jsonPath("$.errors[0].code").isEqualTo(code);
 	}
 
+	// BE-8.26 week and goal clean-up
+
+	@Test
+	void theWeekCountsSessionsAgainstTheTargetWithPlannedTime() {
+		get("/api/v1/fitness/week?weekOf=2026-03-04").exchange()
+			.expectStatus().isOk()
+			.expectBody().json("""
+					{ "weekStart": "2026-03-02", "weekEnd": "2026-03-08", "targetSessionsPerWeek": null,
+					  "sessionCount": 0, "sessionMinutes": 0, "targetMet": null, "goalId": null,
+					  "plannedMinutes": null, "capacityConflicts": [] }""",
+					org.springframework.test.json.JsonCompareMode.STRICT);
+		assertThat(getJson("/api/v1/fitness/week").read("$.weekStart", String.class))
+			.satisfies(monday -> assertThat(java.time.LocalDate.parse(monday).getDayOfWeek())
+				.isEqualTo(java.time.DayOfWeek.MONDAY));
+
+		String goal = createGoal();
+		String otherGoal = createGoal();
+		put(PROFILE).header(IF_MATCH, ifMatch(0))
+			.body("{ \"targetSessionsPerWeek\": 2, \"goalId\": \"%s\" }".formatted(goal)).exchange()
+			.expectStatus().isOk();
+		put("/api/v1/capacity/plans/{g}", goal).header(IF_MATCH, ifMatch(0))
+			.body("{ \"entries\": [ { \"minutesPerWeek\": 180, \"periodFrom\": \"2026-01-05\" } ] }").exchange()
+			.expectStatus().isOk();
+		put("/api/v1/capacity/plans/{g}", otherGoal).header(IF_MATCH, ifMatch(0))
+			.body("{ \"entries\": [ { \"minutesPerWeek\": 60, \"periodFrom\": \"2026-01-05\" } ] }").exchange()
+			.expectStatus().isOk();
+		post(SESSIONS).body(RUN).exchange().expectStatus().isCreated();
+		post(SESSIONS).body(RUN.replace("2026-03-02", "2026-03-01")).exchange().expectStatus().isCreated();
+		post(SESSIONS).body(RUN.replace("2026-03-02", "2026-03-09")).exchange().expectStatus().isCreated();
+
+		get("/api/v1/fitness/week?weekOf=2026-03-08").exchange().expectBody().json("""
+				{ "weekStart": "2026-03-02", "targetSessionsPerWeek": 2, "sessionCount": 1, "sessionMinutes": 40,
+				  "targetMet": false, "goalId": "%s", "plannedMinutes": 180,
+				  "capacityConflicts": [ { "type": "NO_AVAILABILITY", "minutes": 240 } ] }""".formatted(goal));
+		post(SESSIONS).body(RUN.replace("2026-03-02", "2026-03-08").replace("40", "50")).exchange()
+			.expectStatus().isCreated();
+		get("/api/v1/fitness/week?weekOf=2026-03-02").exchange().expectBody().json("""
+				{ "sessionCount": 2, "sessionMinutes": 90, "targetMet": true }""");
+	}
+
+	@Test
+	void deletingGoalsAndNodesClearsFitnessLinks() {
+		String goal = createGoal();
+		String milestone = createNode(goal, null, "MILESTONE", "Under 80 kg");
+		String other = createNode(goal, null, "MILESTONE", "10 km");
+		put(PROFILE).header(IF_MATCH, ifMatch(0))
+			.body("{ \"goalId\": \"%s\", \"nodeId\": \"%s\" }".formatted(goal, milestone)).exchange()
+			.expectStatus().isOk();
+		String weight = createMetric(withLink(WEIGHT, goal, milestone));
+		String run = createMetric(withLink(
+				"{ \"name\": \"10 km\", \"kind\": \"ENDURANCE\", \"unit\": \"SECONDS\", \"direction\": \"DECREASE\" }",
+				goal, other));
+
+		delete("/api/v1/goals/{g}/nodes/{n}", goal, milestone).header(IF_MATCH, ifMatch(nodeVersion(goal, milestone)))
+			.exchange()
+			.expectStatus().isNoContent();
+		get(PROFILE).exchange().expectBody().json("{ \"goalId\": \"%s\", \"nodeId\": null, \"version\": 2 }"
+			.formatted(goal));
+		get(METRIC, weight).exchange().expectBody().json("{ \"goalId\": \"%s\", \"nodeId\": null, \"version\": 1 }"
+			.formatted(goal));
+		get(METRIC, run).exchange().expectBody().json("{ \"nodeId\": \"%s\", \"version\": 0 }".formatted(other));
+
+		delete("/api/v1/goals/{g}", goal).header(IF_MATCH, ifMatch(goalVersion(goal)))
+			.exchange()
+			.expectStatus().isNoContent();
+		get(PROFILE).exchange().expectBody().json("{ \"goalId\": null, \"nodeId\": null, \"version\": 3 }");
+		get(METRIC, weight).exchange().expectBody().json("{ \"goalId\": null, \"version\": 2 }");
+		get(METRIC, run).exchange().expectBody().json("{ \"goalId\": null, \"nodeId\": null, \"version\": 1 }");
+	}
+
 	private String createMetric(String body) {
 		return read(post(METRICS).body(body).exchange().expectStatus().isCreated()).read("$.id");
 	}
