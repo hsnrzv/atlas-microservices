@@ -23,6 +23,8 @@
 	<properties>
 		<java.version>25</java.version>
 		<spring-modulith.version>2.2.0</spring-modulith.version>
+		<!-- CVE-2026-118028 (CRITICAL, Trivy); remove once the Spring Boot parent manages 11.0.29 or later -->
+		<tomcat.version>11.0.30</tomcat.version>
 		<!-- Keep in sync with distributionUrl in .mvn/wrapper/maven-wrapper.properties -->
 		<maven.version.required>3.10.1</maven.version.required>
 		<jacoco.version>0.8.16</jacoco.version>

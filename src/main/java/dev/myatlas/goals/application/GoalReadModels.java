@@ -3,6 +3,7 @@ package dev.myatlas.goals.application;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
@@ -24,6 +25,7 @@ import dev.myatlas.goals.domain.GoalNode;
 import dev.myatlas.goals.domain.GoalNodeRepository;
 import dev.myatlas.goals.domain.GoalRepository;
 import dev.myatlas.goals.domain.GoalTree;
+import dev.myatlas.goals.domain.NoteRepository;
 import dev.myatlas.goals.domain.Reward;
 import dev.myatlas.shared.OwnerId;
 import dev.myatlas.shared.error.AtlasException;
@@ -52,10 +54,13 @@ public class GoalReadModels implements GoalQueries {
 
 	private final GoalStateLoader loader;
 
-	GoalReadModels(GoalRepository goals, GoalNodeRepository nodes, GoalStateLoader loader) {
+	private final NoteRepository notes;
+
+	GoalReadModels(GoalRepository goals, GoalNodeRepository nodes, GoalStateLoader loader, NoteRepository notes) {
 		this.goals = goals;
 		this.nodes = nodes;
 		this.loader = loader;
+		this.notes = notes;
 	}
 
 	@Override
@@ -73,6 +78,22 @@ public class GoalReadModels implements GoalQueries {
 	@Override
 	public boolean hasNode(OwnerId owner, UUID goalId, UUID nodeId) {
 		return goals.findByIdAndOwnerId(goalId, owner.value()).isPresent() && nodes.existsByIdAndGoalId(nodeId, goalId);
+	}
+
+	@Override
+	public List<NoteSnapshot> notes(OwnerId owner, Collection<UUID> goalIds) {
+		if (goalIds.isEmpty()) {
+			return List.of();
+		}
+		List<UUID> owned = goals.findByOwnerIdAndIdIn(owner.value(), goalIds).stream().map(Goal::getId).toList();
+		if (owned.isEmpty()) {
+			return List.of();
+		}
+		return notes.findByGoalIdInOrderByCreatedAtAscIdAsc(owned)
+			.stream()
+			.map(note -> new NoteSnapshot(note.getId(), note.getGoalId(), note.getNodeId(), note.getBody(),
+					note.getFormat(), note.getCreatedAt()))
+			.toList();
 	}
 
 	/** {@code GET /api/v1/timeline}: {@code from}/{@code to} keep dated items whose period overlaps them. */

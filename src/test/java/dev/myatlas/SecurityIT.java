@@ -252,6 +252,19 @@ class SecurityIT extends GoalApiTest {
 	}
 
 	@Test
+	void exportsOnlyShowTheOwnersData() {
+		DocumentContext roadmap = getJson("/api/v1/exports/roadmap?goalId={g}&includeRewards=true&includeNotes=true"
+				+ "&includeFinancialImpacts=true&detailLevel=DETAILED", idsA.get("goalId"));
+		assertThat(roadmap.<List<Object>>read("$.goals")).isEmpty();
+		assertThat(roadmap.<List<Object>>read("$.context.areas")).isEmpty();
+		DocumentContext calendar = getJson("/api/v1/exports/calendar?goalId={g}&from=2027-06-01&to=2027-06-30"
+				+ "&includeRewards=true", idsA.get("goalId"));
+		assertThat(calendar.<List<Object>>read("$.months[*].entries[*]")).isEmpty();
+		assertThat(calendar.read("$.context.timezone", String.class)).isEqualTo("UTC");
+		assertThat(roadmap.jsonString() + calendar.jsonString()).doesNotContain("Owner A");
+	}
+
+	@Test
 	void collectionsAndReadModelsOnlyShowTheOwnersData() {
 		assertThat(getJson("/api/v1/goals").<List<String>>read("$.content[*].id")).isEmpty();
 		assertThat(getJson("/api/v1/timeline").<List<Object>>read("$.items")).isEmpty();
