@@ -3,8 +3,8 @@
 - Status: **Phase 3 implemented (2026-11-28).** The endpoints of §9.1–§9.7a exist; the binding contract is the
   committed OpenAPI snapshot [`docs/api/openapi.json`](../api/openapi.json) ([§11](#11-openapi-generation-implemented-phase-3)).
   Where the implementation differs from this draft, [§11.1](#111-published-snapshot-phase-3) lists it. §9.7b–§9.9
-  carry their own status; §9.10 (Career) is implemented in Phase 8; §9.11–§9.16 (extensions 2–7) are planned (2026-12-24) and are
-  marked implemented by each extension's exit item; §9.17 is still planned.
+  carry their own status; §9.10 (Career) is implemented in Phase 8; §9.11–§9.15 (extensions 2–6) are planned (2026-12-24) and are
+  marked implemented by each extension's exit item; §9.16 (Trading learning) is implemented; §9.17 is still planned.
 - Decision record: [ADR-0006](../adr/0006-rest-api-openapi-problem-details.md) (REST + OpenAPI + Problem
   Details). Authentication: [ADR-0005](../adr/0005-authentication-provider-neutral-oidc.md).
 - Source: `project-instruction.md` §3, §5, §7, §11.5–§11.6, §12.4, §13.4.
@@ -699,10 +699,39 @@ its extension's PR and filled in from its plan when it is implemented.
 `/api/v1/relationship`, tag `Relationship`: living plans with requirements, `GET …/impacts`. See
 [the plan](../implementation/phase-8/relationship.md) §3.
 
-### 9.16 Trading learning (Phase 8, extension 7, planned BE-8.61…BE-8.66)
+### 9.16 Trading learning (Phase 8, extension 7, implemented BE-8.61…BE-8.66)
 
-`/api/v1/trading`, tag `Trading learning`: topics, journal, trades with `GET /trading/trades/summary`, risk
-reviews. See [the plan](../implementation/phase-8/trading-learning.md) §3.
+| Method | Path | Purpose |
+|---|---|---|
+| `GET`/`POST` | `/api/v1/trading/topics` | Study topics (name unique per owner ignoring case, `area`, `status` default `TO_LEARN`, optional self-assessed level 1–5, goal/node link, `studyMinutes` summed from the journal); filters `status`, `area` (repeatable), `goalId`; default sort `area, name` |
+| `GET`/`PUT`/`DELETE` | `/api/v1/trading/topics/{tradingTopicId}` | Read/replace/delete a topic (`If-Match` on `PUT`/`DELETE`); deleting keeps journal entries and trades and clears their `tradingTopicId` |
+| `GET`/`POST` | `/api/v1/trading/journal` | Journal entries (`STUDY`, `REFLECTION`, `RULE_CHANGE`, `OTHER`; optional `studyMinutes` 1–1440, optional topic); filters `from`, `to`, `kind` (repeatable), `tradingTopicId`; default sort `occurredOn desc` |
+| `GET`/`PUT`/`DELETE` | `/api/v1/trading/journal/{journalEntryId}` | Read/replace/delete an entry |
+| `GET`/`POST` | `/api/v1/trading/trades` | Paper (default) or real trades as entered by the owner, with derived `open`, `result`, `resultPercent`, `initialRisk`, `rMultiple`; filters `mode`, `open`, `from`, `to` (on `openedOn`); default sort `openedOn desc` |
+| `GET` | `/api/v1/trading/trades/summary` | Per-currency statistics of closed trades (`mode` default `PAPER`, `from`/`to` on `openedOn`) with a fixed `disclaimer` |
+| `GET`/`PUT`/`DELETE` | `/api/v1/trading/trades/{paperTradeId}` | Read/replace/delete a trade |
+| `GET`/`POST` | `/api/v1/trading/risk-reviews` | Periodic risk reviews (`reviewedOn`, period, `rulesFollowed`, optional `maxRiskPerTradePercent` 0–100); default sort `reviewedOn desc` |
+| `GET`/`PUT`/`DELETE` | `/api/v1/trading/risk-reviews/{riskReviewId}` | Read/replace/delete a review |
+
+Rules:
+
+- **Learning and journalling only** (project-instruction §6.7): no signals, market data, automated trading,
+  leverage or advice. Trade results are information only and never become finance impacts; trading capital is
+  planned as a finance goal impact (§9.8) by the owner.
+- Goal references on topics are checked as in career (§9.10): unknown or another owner's goal/node → `404`,
+  `nodeId` without `goalId` → `400`, a new link to an archived goal → `422`; deleting a goal or nodes clears the
+  link and increases the topic's version. An unknown or another owner's `tradingTopicId` → `404`.
+- Dates (`occurredOn`, `openedOn`, `closedOn`, `reviewedOn`, the review period) must not be in the future
+  (`PastOrPresent`, today at UTC+14). List ranges with `to < from` → `400` (`InvalidRange`).
+- A trade is closed when `closedOn` and `exitPrice` are both set; one without the other → `400` (`NotNull` on the
+  missing field); `closedOn < openedOn` → `400`. A stop must be below the entry for `LONG` and above it for
+  `SHORT` (`400`, `InvalidRange`). Prices and quantity are positive decimal strings (13 integer, 6 fraction
+  digits); `fees` ≥ 0 (4 fraction digits); `currency` is ISO 4217.
+- `result = (exit − entry) × quantity × (±1 for LONG/SHORT) − fees`, `resultPercent = result / (entry × quantity)
+  × 100`, `initialRisk = |entry − stop| × quantity`, `rMultiple = result / initialRisk`; amounts at scale 4 shown
+  as money, ratios at 2 decimals, `HALF_EVEN`. The summary groups by currency (alphabetical): closed and open
+  counts, wins (`result > 0`), losses (`result < 0`), win rate, total and average result, and the average
+  R-multiple of closed trades with a stop. More than 10,000 matching trades → `422`.
 
 ### 9.17 Later families (not planned in detail yet)
 
@@ -795,7 +824,7 @@ Differences from the draft in §9, decided during implementation:
 | Freelance | Phase 8, planned: §9.13. Owner isolation in `FreelanceSecurityIT`. |
 | Property | Phase 8, planned: §9.14. Owner isolation in `PropertySecurityIT`. |
 | Relationship | Phase 8, planned: §9.15. Owner isolation in `RelationshipSecurityIT`. |
-| Trading learning | Phase 8, planned: §9.16. Owner isolation in `TradingLearningSecurityIT`. |
+| Trading learning | Phase 8: see the rules in §9.16. Another owner's topic, journal entry, trade or risk review, and references to another owner's goal or topic, answer `404` (`TradingLearningSecurityIT`). |
 
 ### 11.2 Publishing and breaking-change check (Phase 4, BE-4.1)
 
