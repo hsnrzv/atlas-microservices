@@ -31,6 +31,10 @@ class FitnessConstraintsIT extends AbstractConstraintsIT {
 			insert into atlas.fitness_metric_entry (id, owner_id, metric_id, measured_on, value, created_at)
 			values (?, ?, ?, date '2026-01-01', ?, now())""";
 
+	private static final String SESSION = """
+			insert into atlas.fitness_training_session (id, owner_id, occurred_on, kind, title, duration_minutes,
+			  perceived_effort, created_at, updated_at) values (?, ?, date '2026-01-01', ?, ?, ?, ?, now(), now())""";
+
 	private UUID owner;
 
 	@BeforeEach
@@ -114,6 +118,29 @@ class FitnessConstraintsIT extends AbstractConstraintsIT {
 		jdbc.update("delete from atlas.fitness_metric where id = ?", metric);
 		assertThat(jdbc.queryForObject("select count(*) from atlas.fitness_metric_entry where metric_id = ?",
 				Integer.class, metric)).isZero();
+	}
+
+	// V33 training sessions
+
+	@Test
+	void trainingSessionNeedsAnExistingOwnerAndRestrictsItsDeletion() {
+		assertViolates("fk_fitness_training_session_owner", SESSION, UUID.randomUUID(), UUID.randomUUID(), "CARDIO",
+				"Run", 30, null);
+		jdbc.update(SESSION, UUID.randomUUID(), owner, "CARDIO", "Run", 30, null);
+		assertOwnerDeletionRestricted("fk_fitness_training_session_owner", owner);
+	}
+
+	@Test
+	void trainingSessionValuesAreInRange() {
+		assertViolates("ck_fitness_training_session_kind", SESSION, UUID.randomUUID(), owner, "YOGA", "Run", 30, null);
+		assertViolates("ck_fitness_training_session_title_not_blank", SESSION, UUID.randomUUID(), owner, "CARDIO",
+				" ", 30, null);
+		assertViolates("ck_fitness_training_session_duration", SESSION, UUID.randomUUID(), owner, "CARDIO", "Run", 0,
+				null);
+		assertViolates("ck_fitness_training_session_duration", SESSION, UUID.randomUUID(), owner, "CARDIO", "Run",
+				1441, null);
+		assertViolates("ck_fitness_training_session_effort", SESSION, UUID.randomUUID(), owner, "CARDIO", "Run", 30,
+				11);
 	}
 
 	private UUID insertMetric(UUID ownerId, String name) {

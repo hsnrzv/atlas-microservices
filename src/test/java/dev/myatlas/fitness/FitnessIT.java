@@ -21,6 +21,14 @@ class FitnessIT extends GoalApiTest {
 
 	private static final String ENTRIES = "/api/v1/fitness/metrics/{id}/entries";
 
+	private static final String SESSIONS = "/api/v1/fitness/sessions";
+
+	private static final String SESSION = "/api/v1/fitness/sessions/{id}";
+
+	private static final String RUN = """
+			{ "occurredOn": "2026-03-02", "kind": "CARDIO", "title": "Easy run", "durationMinutes": 40,
+			  "perceivedEffort": 4 }""";
+
 	private static final String WEIGHT = """
 			{ "name": "Body weight", "kind": "BODY", "unit": "KG", "direction": "DECREASE", "targetValue": "75.50" }""";
 
@@ -224,6 +232,52 @@ class FitnessIT extends GoalApiTest {
 			.expectStatus().isOk()
 			.expectHeader().valueEquals("ETag", "\"" + expectedVersion + "\"")
 			.expectBody();
+	}
+
+	// BE-8.24 training sessions
+
+	@Test
+	void trainingSessionsAreLoggedFilteredAndReplaced() {
+		String run = read(post(SESSIONS).body(RUN).exchange()
+			.expectStatus().isCreated()
+			.expectHeader().valueEquals("ETag", "\"0\"")
+			.expectHeader().exists("Location")).read("$.id");
+		String gym = read(post(SESSIONS).body("""
+				{ "occurredOn": "2026-03-04", "kind": "STRENGTH", "title": " Upper body ", "durationMinutes": 60,
+				  "note": " " }""").exchange().expectStatus().isCreated()).read("$.id");
+		get(SESSION, gym).exchange().expectBody().json("""
+				{ "title": "Upper body", "perceivedEffort": null, "note": null, "version": 0 }""");
+		assertThat(getJson(SESSIONS).<List<String>>read("$.content[*].id")).containsExactly(gym, run);
+		assertThat(getJson(SESSIONS + "?kind=CARDIO").<List<String>>read("$.content[*].id")).containsExactly(run);
+		assertThat(getJson(SESSIONS + "?from=2026-03-03&to=2026-03-31").<List<String>>read("$.content[*].id"))
+			.containsExactly(gym);
+		get(SESSIONS + "?from=2026-03-31&to=2026-03-03").exchange().expectStatus().isBadRequest();
+
+		put(SESSION, run).body(RUN).exchange().expectStatus().isEqualTo(428);
+		put(SESSION, run).header(IF_MATCH, ifMatch(0)).body(RUN.replace("40", "45")).exchange()
+			.expectStatus().isOk()
+			.expectBody().json("{ \"durationMinutes\": 45, \"version\": 1 }");
+		delete(SESSION, run).header(IF_MATCH, ifMatch(0)).exchange().expectStatus().isEqualTo(412);
+		delete(SESSION, run).header(IF_MATCH, ifMatch(1)).exchange().expectStatus().isNoContent();
+		get(SESSION, run).exchange().expectStatus().isNotFound();
+	}
+
+	@Test
+	void invalidTrainingSessionsAreRejected() {
+		assertSessionFieldError(RUN.replace("2026-03-02", "2999-01-01"), "occurredOn", "PastOrPresent");
+		assertSessionFieldError(RUN.replace("40", "0"), "durationMinutes", "Min");
+		assertSessionFieldError(RUN.replace("40", "1441"), "durationMinutes", "Max");
+		assertSessionFieldError(RUN.replace(": 4 }", ": 11 }"), "perceivedEffort", "Max");
+		assertSessionFieldError(RUN.replace("Easy run", " "), "title", "NotBlank");
+		assertSessionFieldError(RUN.replace("CARDIO", "YOGA"), "kind", "InvalidEnum");
+	}
+
+	private void assertSessionFieldError(String body, String field, String code) {
+		post(SESSIONS).body(body).exchange()
+			.expectStatus().isBadRequest()
+			.expectBody()
+			.jsonPath("$.errors[0].field").isEqualTo(field)
+			.jsonPath("$.errors[0].code").isEqualTo(code);
 	}
 
 	private String createMetric(String body) {
