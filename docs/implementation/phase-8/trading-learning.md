@@ -1,6 +1,6 @@
 # Extension 7 — `tradinglearning` (BE-8.60…BE-8.69)
 
-- Status: **BE-8.60 plan done 2026-12-24; BE-8.61…BE-8.69 implemented** in worktree `feat/phase-8-trading-learning`.
+- Status: **implemented and merged 2026-12-23** (BE-8.60…BE-8.69, PR #41); Gate 8.7 met for the backend.
 - Spec: `project-instruction.md` §6.7 (trading education and journal: learning milestones per area, paper trading,
   optional journal, user-entered performance; **no buy/sell signals, automated trading, leverage recommendations,
   expected returns or market data**; a visible statement that results do not predict future performance), §12.2, §13.

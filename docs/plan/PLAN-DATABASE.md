@@ -224,7 +224,7 @@ also stores `label` and `scenario_name` (kept when the scenario is deleted; `sce
 | `career_learning_item` | FK owner, `kind` (`BOOK`, `COURSE`, `ARTICLE`, `VIDEO`, `CERTIFICATION`, `PRACTICE_PROJECT`, `OTHER`), `title`, `provider`, `url` (`http(s)`, user-supplied), `status` (`PLANNED`, `IN_PROGRESS`, `COMPLETED`, `DROPPED`), `completed_on` iff `COMPLETED`, `target_date` + precision (normalised), `cost_amount`/`cost_currency` (both or neither, ≥ 0; information only), `prerequisites`, `notes`, `goal_id`/`node_id` (logical); `uq (owner_id, id)` |
 | `career_learning_item_skill` | PK (`item_id`, `skill_id`), `owner_id`; composite FKs `(owner_id, item_id)` and `(owner_id, skill_id)` CASCADE, so an item can only reference its owner's skills |
 
-### 6.3b–6.3g Phase 8 tables: extensions 2–7 (planned 2026-12-24)
+### 6.3b–6.3g Phase 8 tables: extensions 2–7 (planned 2026-12-23)
 
 Each extension owns its section below and fills it in from its plan when it is implemented. Columns, checks and
 named constraints are in the plan files (§2 there); every table has `owner_id`, `created_at`, `updated_at`, and

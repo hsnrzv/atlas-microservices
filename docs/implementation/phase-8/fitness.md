@@ -1,7 +1,6 @@
 # Extension 3 — `fitness` (BE-8.20…BE-8.29)
 
-- Status: **BE-8.20 plan done 2026-12-24; BE-8.21…BE-8.29 implemented** in worktree
-  `feat/phase-8-fitness` (`./mvnw verify` green; snapshot additive only).
+- Status: **implemented and merged 2026-12-23** (BE-8.20…BE-8.29, PR #36); Gate 8.3 met for the backend.
 - Spec: `project-instruction.md` §6.5 (fitness and well-being: no medical advice, no derived health conclusions),
   §12.2, §13 (sensitive data). Shared rules: [README](README.md) §2–§4 (read first).
 - Package `dev.myatlas.fitness`, table prefix `fitness_`, path prefix `/api/v1/fitness`, OpenAPI tag `Fitness`,

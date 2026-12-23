@@ -1,6 +1,6 @@
 # Extension 2 — `hobbies` (BE-8.10…BE-8.19)
 
-- Status: **implemented 2026-12-23** (BE-8.10…BE-8.19) on branch `feat/phase-8-hobbies`; API in
+- Status: **implemented and merged 2026-12-23** (BE-8.10…BE-8.19, PR #38); Gate 8.2 met for the backend. API in
   API-CONTRACT §9.11, tables in PLAN-DATABASE §6.3b.
 - Spec: `project-instruction.md` §6.8 (hobbies and skills), §12.2 (future `hobby`, `hobby_level_assessment`,
   `hobby_practice_session`), §13. Shared rules: [README](README.md) §2–§4 (read first).

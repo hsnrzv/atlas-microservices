@@ -1,7 +1,6 @@
 # Extension 4 — `freelance` (BE-8.30…BE-8.39)
 
-- Status: **BE-8.30 plan done 2026-12-24; BE-8.31…BE-8.39 implemented** in worktree `feat/phase-8-freelance`
-  (Gate 8.4 met).
+- Status: **implemented and merged 2026-12-23** (BE-8.30…BE-8.39, PR #37); Gate 8.4 met for the backend.
 - Spec: `project-instruction.md` §6.6 (freelance and side projects: current side income, desired income and target
   date, desired project count and types, pipeline and milestones, weekly capacity and actual hours, expected vs actual
   income; realised payments recorded once in finance and linked to a project), §12.2.
