@@ -9,9 +9,10 @@
   **Phase 5 is complete and Gate 5 is met (2026-12-17):** BE-5.1 (`GET /api/v1/connections`, associations) was
   merged in PR #27, and BE-5.2 records that no other read model is needed. `atlas` reads Connections from the
   backend (`atlas` #45), and the test-stage e2e suite, with its `/connections` check (`atlas` #46), is green.
-  **Phase 6 (backend) is implemented (2026-12-18):** BE-6.00…BE-6.30 are done on `feat/phase-6-finance-capacity`
-  (one PR, one commit per item) and the Gate 6 backend criteria are covered by tests; the PR awaits review. The
-  finance and capacity screens are `atlas` work.
+  **Phase 6 is complete and Gate 6 is met (2026-12-23):** BE-6.00…BE-6.30 (finance and capacity) were merged in
+  PR #29 on 2026-12-21, and the Gate 6 backend criteria are covered by tests. `atlas` builds its Money and Time
+  screens on these endpoints (`atlas` #48), and the test-stage e2e suite, with its Money and Time checks
+  (`atlas` #49), is green.
 - **Stages (2026-12-01):** to reduce cost there are three stages: **local** (developer machine, demo data and
   development identity), **test** and **prod** (separate Azure environments in `atlas-infra`, ADR-0011, 2026-11-30: test
   PostgreSQL B1ms, prod PostgreSQL B2s; the backend configuration is the same, only the `SPRING_DATASOURCE_*` values
@@ -169,10 +170,12 @@ which read goals only through `GoalQueries`. Delivered as one PR with one commit
 scenario are modelled through the API without changing the actual baseline; every projection figure is traceable
 to its listed inputs; capacity conflicts are explained; every new endpoint is in the snapshot with 401, owner
 isolation and precondition tests; `MigrationIT`, `ConstraintCoverageIT` and `ModularityTests` are green. The finance
-and capacity screens are `atlas` work. **Met for the backend 2026-12-18** (pending the PR): `ProjectionIT` models both
+and capacity screens are `atlas` work. **Met for the backend 2026-12-18**, merged in PR #29 on 2026-12-21: `ProjectionIT` models both
 examples and checks the baseline is unchanged; every projection input lists its per-month amounts or exclusion
 reason; `CapacityIT` covers the conflict messages; `SecurityIT` covers the new endpoints; the full `./mvnw verify`
-is green.
+is green. **Met 2026-12-23:** `atlas` reads Money and Time from these endpoints (#48; visual and performance coverage
+in #50), and `npm run e2e:test-stage` with the Money and Time checks (`atlas` #49) passed on the owner's
+workstation against backend `main-ca1e197` and frontend `main-781aee7`.
 
 ### Phases 6–11 — Outline
 
@@ -180,7 +183,7 @@ IDs are assigned when a phase is planned in detail (one PR per item, as above).
 
 | Phase | Backend work | Depends on |
 |---|---|---|
-| 6 | Planned in detail above (BE-6.00…BE-6.30, implemented 2026-12-18): `finance` (baseline, impacts, realise, scenarios, projection, snapshots) and `capacity`; onboarding financial step (B-10); dashboard tiles; `POSSIBLE_IMPACT` entries in `GET /connections` (FQ-15) | Gate 4; PLAN-DATABASE §6.3 |
+| 6 | Done 2026-12-23 (BE-6.00…BE-6.30 above, PR #29; Gate 6 met): `finance` (baseline, impacts, realise, scenarios, projection, snapshots) and `capacity`; onboarding financial step (B-10); dashboard tiles; `POSSIBLE_IMPACT` entries in `GET /connections` (FQ-15) | Gate 4; PLAN-DATABASE §6.3 |
 | 7 | Export data endpoints | Phases 5–6 |
 | 8 | Domain extension modules, one at a time | Phase 6 |
 | 9 | BFF login under `/api/auth/**`, `GET /api/v1/me`, logout and CSRF cookie (answers FQ-22); production Entra External ID; Spring Session JDBC tables; account export/deletion; migrate-only mode for the PreSync Job (infra ADR-0008); tracing/metrics export; threat model | Gate 4; infra Phase 9 |
