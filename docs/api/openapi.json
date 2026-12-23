@@ -1477,6 +1477,153 @@
         "required" : [ "name" ],
         "type" : "object"
       },
+      "FreelanceSummary" : {
+        "properties" : {
+          "activeProjectCount" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "desiredProjectCount" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          },
+          "expectedMonthly" : {
+            "description" : "Per currency: monthly expected income (projects and unassigned) active in the period",
+            "items" : {
+              "$ref" : "#/components/schemas/Money"
+            },
+            "type" : "array"
+          },
+          "from" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "projects" : {
+            "description" : "Open projects, and closed ones with time or income in the period; pipeline order, then name",
+            "items" : {
+              "$ref" : "#/components/schemas/FreelanceSummaryProject"
+            },
+            "type" : "array"
+          },
+          "projectsByStage" : {
+            "additionalProperties" : {
+              "format" : "int64",
+              "type" : "integer"
+            },
+            "description" : "Number of projects per stage (every stage, in pipeline order)",
+            "type" : "object"
+          },
+          "realisedMonthly" : {
+            "description" : "Per currency: monthly realised income (projects and unassigned) active in the period",
+            "items" : {
+              "$ref" : "#/components/schemas/Money"
+            },
+            "type" : "array"
+          },
+          "targetDate" : {
+            "format" : "date",
+            "type" : [ "string", "null" ]
+          },
+          "targetMonthlyIncome" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/Money"
+            }, {
+              "type" : "null"
+            } ],
+            "description" : "The profile's target, as entered"
+          },
+          "to" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "unassignedIncome" : {
+            "description" : "INCOME impacts of the profile's goal that no project links",
+            "items" : {
+              "$ref" : "#/components/schemas/FreelanceSummaryIncome"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "activeProjectCount", "desiredProjectCount", "expectedMonthly", "from", "projects", "projectsByStage", "realisedMonthly", "targetDate", "targetMonthlyIncome", "to", "unassignedIncome" ],
+        "type" : "object"
+      },
+      "FreelanceSummaryIncome" : {
+        "properties" : {
+          "effectiveFrom" : {
+            "$ref" : "#/components/schemas/PlannedDate"
+          },
+          "effectiveTo" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/PlannedDate"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "frequency" : {
+            "enum" : [ "ONE_TIME", "WEEKLY", "MONTHLY", "QUARTERLY", "YEARLY", "CUSTOM" ],
+            "type" : "string"
+          },
+          "goalId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "impactId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "money" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "state" : {
+            "enum" : [ "PLANNED", "SCENARIO", "COMMITTED", "REALIZED" ],
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "effectiveFrom", "effectiveTo", "frequency", "goalId", "impactId", "money", "state", "title" ],
+        "type" : "object"
+      },
+      "FreelanceSummaryProject" : {
+        "properties" : {
+          "expected" : {
+            "description" : "Linked income not yet realised (PLANNED, SCENARIO, COMMITTED)",
+            "items" : {
+              "$ref" : "#/components/schemas/FreelanceSummaryIncome"
+            },
+            "type" : "array"
+          },
+          "goalId" : {
+            "format" : "uuid",
+            "type" : [ "string", "null" ]
+          },
+          "minutesInPeriod" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "projectId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "realised" : {
+            "description" : "Linked income already realised (REALIZED)",
+            "items" : {
+              "$ref" : "#/components/schemas/FreelanceSummaryIncome"
+            },
+            "type" : "array"
+          },
+          "stage" : {
+            "enum" : [ "LEAD", "PROPOSED", "ACTIVE", "PAUSED", "COMPLETED", "LOST" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "expected", "goalId", "minutesInPeriod", "name", "projectId", "realised", "stage" ],
+        "type" : "object"
+      },
       "FreelanceTimeEntry" : {
         "properties" : {
           "createdAt" : {
@@ -10046,6 +10193,73 @@
           }
         },
         "summary" : "Replace a time entry",
+        "tags" : [ "Freelance" ]
+      }
+    },
+    "/api/v1/freelance/summary" : {
+      "get" : {
+        "description" : "Income comes from finance INCOME goal impacts only (linked to a project, or of the profile's goal and unassigned), each listed once and split into expected and realised; monthly totals per currency. The estimated project value is never part of it.",
+        "operationId" : "getFreelanceSummary",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "from",
+          "required" : false,
+          "schema" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "to",
+          "required" : false,
+          "schema" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FreelanceSummary"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Malformed request or validation failed"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Authentication required"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected error (INTERNAL_ERROR, with traceId)"
+          }
+        },
+        "summary" : "The side business in a period: target, pipeline, time and income (default: the current month)",
         "tags" : [ "Freelance" ]
       }
     },

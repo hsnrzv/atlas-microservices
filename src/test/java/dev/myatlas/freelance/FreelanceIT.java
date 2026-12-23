@@ -2,6 +2,7 @@ package dev.myatlas.freelance;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.LocalDate;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -330,6 +331,56 @@ class FreelanceIT extends GoalApiTest {
 		get(PROFILE).exchange().expectBody().json("{ \"goalId\": null, \"nodeId\": null, \"version\": 3 }");
 		get(PROJECT, project).exchange().expectBody().json("{ \"goalId\": null, \"nodeId\": null, \"version\": 2 }");
 		get(PROJECT, untouched).exchange().expectBody().json("{ \"goalId\": null, \"nodeId\": null, \"version\": 1 }");
+	}
+
+	// BE-8.36 summary
+
+	@Test
+	void summaryShowsExpectedAndRealisedIncomeWithoutDoubleCounting() {
+		String goal = createGoal();
+		put(PROFILE).header(IF_MATCH, ifMatch(0)).body("""
+				{ "targetMonthlyIncome": { "amount": "2000", "currency": "EUR" }, "targetDate": "2027-06-30",
+				  "desiredProjectCount": 2, "goalId": "%s" }""".formatted(goal)).exchange().expectStatus().isOk();
+		String retainer = createImpact(goal, "Retainer", "INCOME", "COMMITTED", "1000", "MONTHLY", "2026-01-01");
+		String paid = createImpact(goal, "Maintenance", "INCOME", "COMMITTED", "300", "MONTHLY", "2026-01-01");
+		post("/api/v1/finance/goal-impacts/{id}/realize", paid).header("Idempotency-Key", randomId())
+			.header(IF_MATCH, ifMatch(0)).exchange().expectStatus().isOk();
+		String loose = createImpact(goal, "Workshop", "INCOME", "PLANNED", "250", "MONTHLY", "2026-03-01");
+		createImpact(goal, "Laptop", "EXPENSE", "PLANNED", "1500", "ONE_TIME", "2026-03-01");
+		String shop = createProject("""
+				{ "name": "Shop", "stage": "ACTIVE", "estimatedValue": { "amount": "99999", "currency": "EUR" },
+				  "incomeImpactIds": ["%s", "%s"] }""".formatted(retainer, paid));
+		createEntry(shop, "2026-03-02", 120, null);
+		createEntry(shop, "2026-02-27", 60, null);
+		createProject("{ \"name\": \"Lead\" }");
+		createProject("{ \"name\": \"Gone\", \"stage\": \"LOST\", \"closedOn\": \"2026-01-15\" }");
+
+		get("/api/v1/freelance/summary?from=2026-03-01&to=2026-03-31").exchange()
+			.expectStatus().isOk()
+			.expectBody().json("""
+					{ "from": "2026-03-01", "to": "2026-03-31",
+					  "targetMonthlyIncome": { "amount": "2000.00", "currency": "EUR" }, "targetDate": "2027-06-30",
+					  "desiredProjectCount": 2, "activeProjectCount": 1,
+					  "projectsByStage": { "LEAD": 1, "PROPOSED": 0, "ACTIVE": 1, "PAUSED": 0, "COMPLETED": 0, "LOST": 1 },
+					  "projects": [
+					    { "name": "Lead", "stage": "LEAD", "minutesInPeriod": 0, "expected": [], "realised": [] },
+					    { "projectId": "%s", "name": "Shop", "stage": "ACTIVE", "minutesInPeriod": 120,
+					      "expected": [ { "impactId": "%s", "title": "Retainer", "state": "COMMITTED",
+					                      "money": { "amount": "1000.00", "currency": "EUR" }, "frequency": "MONTHLY" } ],
+					      "realised": [ { "impactId": "%s", "state": "REALIZED" } ] } ],
+					  "unassignedIncome": [ { "impactId": "%s", "title": "Workshop" } ],
+					  "expectedMonthly": [ { "amount": "1250.00", "currency": "EUR" } ],
+					  "realisedMonthly": [ { "amount": "300.00", "currency": "EUR" } ] }"""
+				.formatted(shop, retainer, paid, loose));
+		get("/api/v1/freelance/summary?from=2026-03-01&to=2026-02-01").exchange()
+			.expectStatus().isBadRequest()
+			.expectBody().jsonPath("$.errors[0].field").isEqualTo("to");
+		LocalDate today = LocalDate.now();
+		get("/api/v1/freelance/summary").exchange()
+			.expectStatus().isOk()
+			.expectBody()
+			.jsonPath("$.from").isEqualTo(today.withDayOfMonth(1).toString())
+			.jsonPath("$.to").isEqualTo(today.withDayOfMonth(today.lengthOfMonth()).toString());
 	}
 
 	protected String createProject(String body) {
