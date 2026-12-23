@@ -23,6 +23,12 @@ packages). Phase numbers refer to `project-instruction.md` §18.
 | `dashboard` | `dev.myatlas.dashboard` | **No own business data.** Read-only aggregation of published module read models | Get dashboard view model; Connections read model (goal ↔ Life Dimension associations, Phase 5; possible finance impacts, Phase 6) | none (or `dashboard_` for a persisted read model, only if needed) | 3 (step 7), 5 |
 | `export` | `dev.myatlas.export` | **No own business data.** Read-only, filtered export data for the client-side renderers (§14): roadmap and calendar | Get roadmap export, get calendar export | none | 7 |
 | `career` | `dev.myatlas.career` | Professional development (Phase 8, first extension): current/target role, skills with dated self-assessments (current level and gap derived), learning items (books, courses, certifications, practice projects) with user-supplied links and cost estimates. Links to goals/nodes; no own goal system | Profile get/replace, skill CRUD + assessments, learning-item CRUD with filters | `career_` | 8 |
+| `hobbies` | `dev.myatlas.hobbies` | Extension 2 (planned, [plan](../implementation/phase-8/hobbies.md)): hobbies with priority, status, desired outcome, target level and session cadence; dated level self-assessments; practice-session log; week view against capacity plans. No money | Hobby CRUD + assessments, practice sessions, week view | `hobby_` | 8 |
+| `fitness` | `dev.myatlas.fitness` | Extension 3 (planned, [plan](../implementation/phase-8/fitness.md)): fitness profile (baseline and target cadence, rest days), user-defined metrics with targets and dated entries, training-session log, product notes (information-only cost). No health inference; sensitive | Profile get/replace, metric CRUD + entries, sessions, product notes, week view | `fitness_` | 8 |
+| `freelance` | `dev.myatlas.freelance` | Extension 4 (planned, [plan](../implementation/phase-8/freelance.md)): side-business profile (target income, desired projects), project pipeline, time entries, links from projects to finance `INCOME` impacts; expected vs realised summary read from finance | Profile get/replace, project CRUD, time entries, summary | `freelance_` | 8 |
+| `property` | `dev.myatlas.property` | Extension 5 (planned, [plan](../implementation/phase-8/property.md)): property candidates with cost items and financing options; deterministic, documented evaluation (no advice, no tax) | Candidate CRUD, evaluation | `property_` | 8 |
+| `relationship` | `dev.myatlas.relationship` | Extension 6 (planned, [plan](../implementation/phase-8/relationship.md)): living-arrangement plans with requirements; lists the finance impacts of the plan's goal. No data about other people; sensitive | Living-plan CRUD, impacts view | `relationship_` | 8 |
+| `tradinglearning` | `dev.myatlas.tradinglearning` | Extension 7 (planned, [plan](../implementation/phase-8/trading-learning.md)): study topics, journal, paper/real trade log with deterministic results, risk reviews. No signals, market data or advice | Topic, journal, trade and risk-review CRUD, trade summary | `trading_` | 8 |
 | Domain extensions | `career`, `hobbies`, `fitness`, `freelance`, `property`, `relationship`, `tradinglearning` | Typed details attached to goals/nodes and domain tracking records. **Never a second goal system** | Domain use cases and read models | `career_`, `hobby_`, `fitness_`, `freelance_`, `property_`, `relationship_`, `trading_` | 8 |
 | `ai` | `dev.myatlas.ai` | `AiPlanningPort`, provider adapters, versioned suggestion schemas, data-scope selection, suggestion audit and approval | Generate suggestion (dry-run), review, apply via normal use cases | `ai_` | 11 |
 
@@ -100,6 +106,12 @@ dependency fails `ModularityTests`.
 | `dashboard` | `shared`, `profile`, `ikigai`, `goals`, `finance`, `capacity` | (nothing depends on `dashboard`) | Read-only aggregation |
 | `export` | `shared`, `goals`, `ikigai`, `profile`, `finance` | (nothing depends on `export`) | Read-only; reads goals, notes and impacts only through `GoalQueries` and `FinanceQueries`, and private data only when asked for |
 | `career` (Phase 8) | `shared`, `goals` | other extensions, `finance`, `capacity`, `dashboard` | First extension: profile, skills, learning items. Validates goal/node references through `GoalQueries`; reacts to `GoalDeleted`/`GoalNodesDeleted`. Study time and money are planned in `capacity` and `finance` for the same goal, so `career` needs neither |
+| `hobbies` (Phase 8) | `shared`, `goals`, `capacity` | other extensions, `finance`, `dashboard` | Goal links through `GoalQueries`; week view reads `CapacityQueries`; clears references on `GoalDeleted`/`GoalNodesDeleted` |
+| `fitness` (Phase 8) | `shared`, `goals`, `capacity` | other extensions, `profile`, `finance`, `dashboard` | As `hobbies`; does not read the profile's height/weight |
+| `freelance` (Phase 8) | `shared`, `goals`, `finance` | other extensions, `capacity`, `dashboard` | Reads `FinanceQueries.goalImpacts` for income links and the summary; never writes finance |
+| `property` (Phase 8) | `shared`, `goals` | other extensions, `finance`, `capacity`, `dashboard` | Evaluation is local and creates no finance data |
+| `relationship` (Phase 8) | `shared`, `goals`, `finance` | other extensions, `capacity`, `dashboard` | Reads `FinanceQueries.goalImpacts` for the plan's goal |
+| `tradinglearning` (Phase 8) | `shared`, `goals` | other extensions, `finance`, `capacity`, `dashboard` | Trade results are information only |
 | extensions | `shared`, `goals`, `finance`, `capacity` | each other, `dashboard`, `ai` | Attach to core concepts only |
 | `ai` (later) | `shared` + published APIs of the modules it reads/applies | anything internal | Applies approved suggestions only through normal use cases (§8.1) |
 
@@ -166,7 +178,7 @@ note text.
 | `profile` | `OwnerRegistered`, `PreferencesChanged` (currency, timezone, week start) | `goals` demo-data seeding (B-11, only with `atlas.demo-data.enabled`); `dashboard` cache invalidation (if any) |
 | `onboarding` | `OnboardingCompleted`, `OnboardingReopened` | (frontend reads state; no backend consumer yet) |
 | `ikigai` | `IkigaiAreasChanged` | `dashboard` (if cached) |
-| `goals` | `GoalCreated`, `GoalUpdated`, `GoalArchived`, `GoalRestored`, `GoalDeleted`, `GoalNodesDeleted`, `GoalNodeCompleted`, `GoalNodeReopened`, `GoalDependencyChanged` | `finance`, `capacity` and `career` (reference clean-up on goal and node deletion), `dashboard`, later `ai` audit |
+| `goals` | `GoalCreated`, `GoalUpdated`, `GoalArchived`, `GoalRestored`, `GoalDeleted`, `GoalNodesDeleted`, `GoalNodeCompleted`, `GoalNodeReopened`, `GoalDependencyChanged` | `finance`, `capacity`, `career` and the extensions `hobbies`, `fitness`, `freelance`, `property`, `relationship`, `tradinglearning` (reference clean-up on goal and node deletion), `dashboard`, later `ai` audit |
 | `finance` | `FinancialBaselineChanged`, `GoalFinancialImpactChanged` | `dashboard` |
 | `capacity` | `TimeCapacityChanged` | `dashboard` |
 
@@ -178,7 +190,9 @@ listen synchronously to it and to `GoalDeleted`. Archiving keeps their data. `Fi
 `GoalFinancialImpactChanged` and `TimeCapacityChanged` are not published, because the dashboard reads
 `FinanceQueries` and `CapacityQueries` per request. Phase 8: `career` listens to `GoalDeleted` and
 `GoalNodesDeleted` in the same way, but clears its references instead of deleting its records (a skill or a book
-outlives the goal it served). It publishes no events yet.
+outlives the goal it served). It publishes no events yet. Extensions 2–7 (planned together, [phase-8](../implementation/phase-8/README.md)) follow
+the `career` pattern: they clear `goalId`/`nodeId` on these two events in the deleting transaction and publish no
+events.
 
 Delivery rules:
 

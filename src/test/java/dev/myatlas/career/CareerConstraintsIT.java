@@ -8,11 +8,16 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import dev.myatlas.AbstractConstraintsIT;
+import dev.myatlas.NotViolable;
 
 /**
  * Negative tests for every check, unique and foreign-key constraint of the career tables (V20–V22), plus the owner
  * {@code RESTRICT} and aggregate {@code CASCADE} behaviour (PLAN-DATABASE §10).
  */
+@NotViolable(value = "uq_career_skill_owner_id_id",
+		reason = "superset of the primary key; exists as the target of composite FKs")
+@NotViolable(value = "uq_career_learning_item_owner_id_id",
+		reason = "superset of the primary key; exists as the target of composite FKs")
 class CareerConstraintsIT extends AbstractConstraintsIT {
 
 	private static final String PROFILE = """
