@@ -8,6 +8,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.ZoneOffset;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -95,6 +96,11 @@ class DashboardTodayTest {
 			@Override
 			public boolean hasNode(OwnerId owner, UUID goalId, UUID nodeId) {
 				return false;
+			}
+
+			@Override
+			public List<NoteSnapshot> notes(OwnerId owner, Collection<UUID> goalIds) {
+				return List.of();
 			}
 
 		};

@@ -2,6 +2,7 @@ package dev.myatlas.goals;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -29,6 +30,12 @@ public interface GoalQueries {
 	/** Whether the node exists in the owner's goal. */
 	boolean hasNode(OwnerId owner, UUID goalId, UUID nodeId);
 
+	/**
+	 * The notes on the owner's given goals and their nodes, oldest first; ids of other owners' goals are ignored. For
+	 * exports that include notes only on the owner's explicit request (Phase 7).
+	 */
+	List<NoteSnapshot> notes(OwnerId owner, Collection<UUID> goalIds);
+
 	/** A goal reference for modules that store goal ids (finance, capacity). */
 	record GoalRef(UUID id, String title, GoalStatus status, Integer expectedWeeklyEffortMinutes) {
 	}
@@ -47,6 +54,10 @@ public interface GoalQueries {
 	record NodeSnapshot(UUID id, UUID parentId, int depth, NodeType nodeType, String title, NodeStatus status,
 			PlannedDate dueDate, AvailabilityState availability, Progress progress, GoalReward reward,
 			Instant completedAt, Instant updatedAt) {
+	}
+
+	/** A note on a goal ({@code nodeId} {@code null}) or node; Markdown is raw and sanitised when rendered. */
+	record NoteSnapshot(UUID id, UUID goalId, UUID nodeId, String body, NoteFormat format, Instant createdAt) {
 	}
 
 }

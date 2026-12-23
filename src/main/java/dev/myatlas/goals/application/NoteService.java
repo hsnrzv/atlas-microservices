@@ -12,10 +12,10 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import dev.myatlas.goals.NoteFormat;
 import dev.myatlas.goals.domain.Goal;
 import dev.myatlas.goals.domain.GoalNodeRepository;
 import dev.myatlas.goals.domain.Note;
-import dev.myatlas.goals.domain.NoteFormat;
 import dev.myatlas.goals.domain.NoteRepository;
 import dev.myatlas.shared.OwnerId;
 import dev.myatlas.shared.error.AtlasException;
