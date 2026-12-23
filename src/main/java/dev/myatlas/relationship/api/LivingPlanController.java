@@ -25,6 +25,8 @@ import dev.myatlas.relationship.application.LivingPlanRequest;
 import dev.myatlas.relationship.application.LivingPlanService;
 import dev.myatlas.relationship.application.LivingPlanService.PlanFilter;
 import dev.myatlas.relationship.application.LivingPlanView;
+import dev.myatlas.relationship.application.PlanImpactService;
+import dev.myatlas.relationship.application.PlanImpactView;
 import dev.myatlas.relationship.domain.LivingPlanStatus;
 import dev.myatlas.shared.CurrentOwner;
 import dev.myatlas.shared.web.ETags;
@@ -39,10 +41,13 @@ class LivingPlanController {
 
 	private final LivingPlanService plans;
 
+	private final PlanImpactService impacts;
+
 	private final CurrentOwner currentOwner;
 
-	LivingPlanController(LivingPlanService plans, CurrentOwner currentOwner) {
+	LivingPlanController(LivingPlanService plans, PlanImpactService impacts, CurrentOwner currentOwner) {
 		this.plans = plans;
+		this.impacts = impacts;
 		this.currentOwner = currentOwner;
 	}
 
@@ -86,6 +91,13 @@ class LivingPlanController {
 	void delete(@PathVariable UUID livingPlanId,
 			@RequestHeader(name = ETags.IF_MATCH, required = false) String ifMatch) {
 		plans.delete(currentOwner.get(), livingPlanId, ifMatch);
+	}
+
+	@GetMapping("/{livingPlanId}/impacts")
+	@Operation(operationId = "listRelationshipLivingPlanImpacts",
+			summary = "The finance impacts of the plan's goal, read only (empty without a goal)")
+	List<PlanImpactView> impacts(@PathVariable UUID livingPlanId) {
+		return impacts.impacts(currentOwner.get(), livingPlanId);
 	}
 
 }
