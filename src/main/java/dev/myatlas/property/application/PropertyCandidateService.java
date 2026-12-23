@@ -103,6 +103,35 @@ public class PropertyCandidateService {
 		candidates.flush();
 	}
 
+	/**
+	 * The evaluation with {@code financingOptionId}, or by default the selected option or none (BE-8.43). Reads only;
+	 * never creates or changes finance data.
+	 */
+	@Transactional(readOnly = true)
+	public PropertyEvaluationView evaluate(OwnerId owner, UUID candidateId, UUID financingOptionId) {
+		PropertyCandidate candidate = load(owner, candidateId);
+		FinancingOption option = candidate.getFinancingOptions()
+			.stream()
+			.filter(financingOptionId == null ? FinancingOption::isSelected
+					: o -> o.getId().equals(financingOptionId))
+			.findFirst()
+			.orElse(null);
+		if (financingOptionId != null && option == null) {
+			throw AtlasException.notFound("Financing option");
+		}
+		PropertyEvaluator.Loan loan = option == null ? null
+				: new PropertyEvaluator.Loan(option.getPrincipal(), option.getAnnualInterestPercent(),
+						option.getTermMonths(), option.getRepayment());
+		List<PropertyEvaluator.Cost> costs = candidate.getCostItems()
+			.stream()
+			.map(item -> new PropertyEvaluator.Cost(item.getKind(), item.getAmount()))
+			.toList();
+		PropertyEvaluator.Result result = PropertyEvaluator.evaluate(new PropertyEvaluator.Input(
+				candidate.getPurchasePrice(), candidate.getExpectedMonthlyRent(), candidate.getVacancyPercent(), costs,
+				loan));
+		return PropertyEvaluationView.of(candidate, option, result);
+	}
+
 	PropertyCandidate load(OwnerId owner, UUID candidateId) {
 		return candidates.findByIdAndOwnerId(candidateId, owner.value())
 			.orElseThrow(() -> AtlasException.notFound("Property candidate"));

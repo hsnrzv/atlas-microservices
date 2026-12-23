@@ -25,6 +25,7 @@ import dev.myatlas.property.application.PropertyCandidateRequest;
 import dev.myatlas.property.application.PropertyCandidateService;
 import dev.myatlas.property.application.PropertyCandidateService.CandidateFilter;
 import dev.myatlas.property.application.PropertyCandidateView;
+import dev.myatlas.property.application.PropertyEvaluationView;
 import dev.myatlas.property.domain.PropertyCandidateStage;
 import dev.myatlas.shared.CurrentOwner;
 import dev.myatlas.shared.web.ETags;
@@ -86,6 +87,15 @@ class PropertyCandidateController {
 	void delete(@PathVariable UUID propertyCandidateId,
 			@RequestHeader(name = ETags.IF_MATCH, required = false) String ifMatch) {
 		candidates.delete(currentOwner.get(), propertyCandidateId, ifMatch);
+	}
+
+	@GetMapping("/{propertyCandidateId}/evaluation")
+	@Operation(operationId = "evaluatePropertyCandidate",
+			summary = "A transparent, deterministic evaluation of the owner's assumptions (not advice, no tax)",
+			description = "Uses financingOptionId, or by default the selected option, or none. Creates no finance data.")
+	PropertyEvaluationView evaluate(@PathVariable UUID propertyCandidateId,
+			@RequestParam(required = false) UUID financingOptionId) {
+		return candidates.evaluate(currentOwner.get(), propertyCandidateId, financingOptionId);
 	}
 
 }
