@@ -265,9 +265,12 @@ named constraints are in the plan files (§2 there); every table has `owner_id`,
 | `property_cost_item` | Composite FK `(owner_id, candidate_id)` CASCADE, `position` (≥ 0), `label` (≤ 120), `kind` (`ONE_TIME`, `MONTHLY`, `YEARLY`), `amount` (≥ 0); part of the candidate (no own version, ≤ 50 by the service) |
 | `property_financing_option` | Composite FK `(owner_id, candidate_id)` CASCADE, `position`, `label`, `principal` (> 0), `annual_interest_percent NUMERIC(6,3)` (0–30), `term_months` (1–600), `repayment` (`ANNUITY`, `INTEREST_ONLY`), `selected`; `ux (candidate_id) WHERE selected` (at most one selected; ≤ 10 by the service) |
 
-#### 6.3f relationship (V60–V69, planned)
+#### 6.3f relationship (V100–V101, implemented; planned as V60–V69, renumbered after property merged as V90–V92)
 
-`relationship_living_plan`, `relationship_plan_requirement` (CASCADE) — [plan](../implementation/phase-8/relationship.md) §2.
+| Table | Key columns and rules |
+|---|---|
+| `relationship_living_plan` | FK owner, `title` (≤ 160, not blank), `current_arrangement`/`target_arrangement` (`LIVING_ALONE`, `WITH_PARTNER`, `WITH_FAMILY`, `SHARED_FLAT`, `OTHER`; different unless `OTHER`), `target_date` + precision (`DAY`/`MONTH`/`QUARTER`/`YEAR`, both or neither, normalised), `status` (`EXPLORING`, `PLANNED`, `IN_PROGRESS`, `DONE`, `DROPPED`), `goal_id`/`node_id` (logical; node needs goal), `notes` (≤ 4,000), `version`; `uq (owner_id, id)` for the requirement FK; `ix (owner_id, goal_id)` |
+| `relationship_plan_requirement` | PK (`plan_id`, `position` 0–49), `owner_id`; composite FK `(owner_id, plan_id)` CASCADE; `text` (≤ 300, not blank), `category` (`HOUSING`, `FINANCIAL`, `PRACTICAL`, `AGREEMENT`, `OTHER`), `met BOOLEAN NOT NULL DEFAULT FALSE`; replaced as a whole with the plan's `PUT`, at most 50 |
 
 #### 6.3g trading learning (V70–V79, planned)
 
