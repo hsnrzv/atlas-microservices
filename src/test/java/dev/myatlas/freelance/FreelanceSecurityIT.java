@@ -87,6 +87,11 @@ class FreelanceSecurityIT extends AbstractOwnerIsolationIT {
 		assertThat((Object) profile.read("$.desiredProjectCount")).isNull();
 		assertThat(profile.read("$.version", Integer.class)).isZero();
 		assertThat(getJson("/api/v1/freelance/projects").<List<Object>>read("$.content")).isEmpty();
+		DocumentContext summary = getJson("/api/v1/freelance/summary?from=2026-01-01&to=2026-12-31");
+		assertThat(summary.<List<Object>>read("$.projects")).isEmpty();
+		assertThat(summary.<List<Object>>read("$.unassignedIncome")).isEmpty();
+		assertThat(summary.<List<Object>>read("$.expectedMonthly")).isEmpty();
+		assertThat(summary.read("$.projectsByStage.ACTIVE", Integer.class)).isZero();
 	}
 
 }

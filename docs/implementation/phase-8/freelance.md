@@ -1,6 +1,7 @@
 # Extension 4 — `freelance` (BE-8.30…BE-8.39)
 
-- Status: **BE-8.30 plan done 2026-12-24**; BE-8.31…8.39 to do in worktree `feat/phase-8-freelance`.
+- Status: **BE-8.30 plan done 2026-12-24; BE-8.31…BE-8.39 implemented** in worktree `feat/phase-8-freelance`
+  (Gate 8.4 met).
 - Spec: `project-instruction.md` §6.6 (freelance and side projects: current side income, desired income and target
   date, desired project count and types, pipeline and milestones, weekly capacity and actual hours, expected vs actual
   income; realised payments recorded once in finance and linked to a project), §12.2.
@@ -53,7 +54,7 @@ through the project's `PUT` (`incomeImpactIds[]`, full replacement, max 50).
 | `GET`/`POST /freelance/projects` | Paged, sort `stage` (pipeline order), then `name`; filters `stage`, `goalId` |
 | `GET`/`PUT`/`DELETE /freelance/projects/{freelanceProjectId}` | Delete cascades time entries |
 | `GET`/`POST /freelance/projects/{freelanceProjectId}/time-entries` | Paged, sort `occurredOn desc`; filters `from`, `to` |
-| `PUT`/`DELETE /freelance/projects/{freelanceProjectId}/time-entries/{timeEntryId}` | |
+| `GET`/`PUT`/`DELETE /freelance/projects/{freelanceProjectId}/time-entries/{timeEntryId}` | `GET` added so the `201` `Location` resolves |
 | `GET /freelance/summary?from=&to=` | Read model, below (default: current calendar month via `Clock`) |
 
 Derived on `FreelanceProject`: `minutesLogged` (all time), `lastWorkedOn`, `incomeImpactIds` (stored links whose
@@ -92,13 +93,13 @@ Path variables: `{freelanceProjectId}`, `{timeEntryId}`.
 | ID | Item |
 |---|---|
 | BE-8.30 | Plan — done |
-| BE-8.31 | V40 profile; `GET`/`PUT /freelance/profile` |
-| BE-8.32 | V41 projects; CRUD, stages, filters; goal links |
-| BE-8.33 | V42 time entries; CRUD |
-| BE-8.34 | V43 project ↔ finance income links (`incomeImpactIds`), validated through `FinanceQueries` |
-| BE-8.35 | `GoalCleanup` listeners |
-| BE-8.36 | `GET /freelance/summary` (expected vs realised per project, unassigned income; no double counting) |
-| BE-8.39 | Exit: `FreelanceIT`, `FreelanceConstraintsIT`, `FreelanceSecurityIT`, calculator test, snapshot, docs |
+| BE-8.31 | V40 profile; `GET`/`PUT /freelance/profile` — done |
+| BE-8.32 | V41 projects; CRUD, stages, filters; goal links — done |
+| BE-8.33 | V42 time entries; CRUD — done |
+| BE-8.34 | V43 project ↔ finance income links (`incomeImpactIds`), validated through `FinanceQueries` — done |
+| BE-8.35 | `GoalCleanup` listeners — done |
+| BE-8.36 | `GET /freelance/summary` (expected vs realised per project, unassigned income; no double counting) — done |
+| BE-8.39 | Exit: `FreelanceIT`, `FreelanceConstraintsIT`, `FreelanceSecurityIT`, calculator test, snapshot, docs — done |
 
 ## 6. Gate 8.4
 

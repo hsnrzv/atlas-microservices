@@ -91,7 +91,7 @@ FKs except `owner_id` → `profile_app_user`.**
 | `career` | `career_` | `career_profile`, `career_skill`, `career_skill_assessment`, `career_learning_item`, `career_learning_item_skill` | 8 |
 | `hobbies` (planned) | `hobby_` | `hobby`, `hobby_level_assessment`, `hobby_practice_session` | 8 |
 | `fitness` (planned) | `fitness_` | `fitness_profile`, `fitness_metric`, `fitness_metric_entry`, `fitness_training_session`, `fitness_product_note` | 8 |
-| `freelance` (planned) | `freelance_` | `freelance_profile`, `freelance_project`, `freelance_time_entry`, `freelance_project_income` | 8 |
+| `freelance` | `freelance_` | `freelance_profile`, `freelance_project`, `freelance_time_entry`, `freelance_project_income` | 8 |
 | `property` (planned) | `property_` | `property_candidate`, `property_cost_item`, `property_financing_option` | 8 |
 | `relationship` (planned) | `relationship_` | `relationship_living_plan`, `relationship_plan_requirement` | 8 |
 | `tradinglearning` (planned) | `trading_` | `trading_topic`, `trading_journal_entry`, `trading_paper_trade`, `trading_risk_review` | 8 |
@@ -118,7 +118,7 @@ Logical cross-module references (no FK, indexed):
 | `capacity_time_plan.goal_id`, `.node_id` | `goal`, `goal_node` | Same; plans of deleted goals/nodes are removed |
 | `career_profile.goal_id`, `career_skill.goal_id`/`.node_id`, `career_learning_item.goal_id`/`.node_id` | `goal`, `goal_node` | Validated via `GoalQueries` on write; synchronous listeners on `GoalDeleted`/`GoalNodesDeleted` clear the reference (the career record stays) |
 | `goal_id`/`node_id` of the extension tables `hobby`, `fitness_profile`, `fitness_metric`, `freelance_profile`, `freelance_project`, `property_candidate`, `relationship_living_plan`, `trading_topic` (planned) | `goal`, `goal_node` | As career: validated via `GoalQueries` on write; listeners on `GoalDeleted`/`GoalNodesDeleted` clear the reference |
-| `freelance_project_income.impact_id` (planned) | `finance_goal_impact` | Validated via `FinanceQueries.goalImpacts` on write (`INCOME` only); finance publishes no deletion event, so links to deleted impacts are ignored on read and dropped on the next write |
+| `freelance_project_income.impact_id` | `finance_goal_impact` | Validated via `FinanceQueries.goalImpacts` on write (`INCOME` only); finance publishes no deletion event, so links to deleted impacts are ignored on read and dropped on the next write |
 | `goal_ikigai_area.area_key` | canonical Life Dimension keys | Fixed key list (`CHECK`); `ikigai` owns only per-owner display settings |
 
 ## 6. Data model
@@ -239,10 +239,14 @@ named constraints are in the plan files (§2 there); every table has `owner_id`,
 `fitness_profile`, `fitness_metric`, `fitness_metric_entry` (CASCADE), `fitness_training_session`,
 `fitness_product_note` — [plan](../implementation/phase-8/fitness.md) §2.
 
-#### 6.3d freelance (V40–V49, planned)
+#### 6.3d freelance (V40–V49; V40–V43 implemented)
 
-`freelance_profile`, `freelance_project`, `freelance_time_entry` (CASCADE), `freelance_project_income` (CASCADE,
-logical `impact_id`) — [plan](../implementation/phase-8/freelance.md) §2.
+| Table | Key columns and rules |
+|---|---|
+| `freelance_profile` | FK owner, one per owner (`ux_freelance_profile_owner`, created on the first `PUT`), `target_monthly_income_amount`/`_currency` (both or neither, ≥ 0), `target_date`, `desired_project_count SMALLINT` (1–100), `desired_project_types` (≤ 500, not blank), `goal_id`/`node_id` (logical; node needs goal), `notes`, `version` |
+| `freelance_project` | FK owner, `name` (≤ 160, not blank), `client_label`, `kind`, `stage` (`LEAD`, `PROPOSED`, `ACTIVE`, `PAUSED`, `COMPLETED`, `LOST`), `closed_on` iff `COMPLETED`/`LOST`, `estimated_value_amount`/`_currency` (both or neither, ≥ 0; information only), `expected_start`/`expected_end` (end ≥ start), `goal_id`/`node_id` (logical; node needs goal), `notes`, `version`; `uq (owner_id, id)` for the composite FKs; `ix (owner_id, stage)`, `ix (owner_id, goal_id)` |
+| `freelance_time_entry` | FK owner, composite FK `(owner_id, project_id)` CASCADE, `occurred_on DATE`, `duration_minutes` (1–1440), `note`, `version`; `ix (project_id, occurred_on DESC)` |
+| `freelance_project_income` | PK (`project_id`, `impact_id`), `owner_id`; composite FK `(owner_id, project_id)` CASCADE; `impact_id` is a logical reference to `finance_goal_impact`; `ux (owner_id, impact_id)`: one project per impact |
 
 #### 6.3e property (V50–V59, planned)
 
