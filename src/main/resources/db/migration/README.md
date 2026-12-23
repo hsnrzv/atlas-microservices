@@ -75,3 +75,10 @@ into the next free range above the highest version on `main` (`V80`+), because F
 ### relationship (V60–V69)
 
 ### trading learning (V70–V79)
+
+| Migration | Content |
+|---|---|
+| `V70__tradinglearning_create_topic.sql` | `trading_topic`: study topics (name unique per owner ignoring case, area, status, self-assessed level 1–5, logical goal/node link). |
+| `V71__tradinglearning_create_journal_entry.sql` | `trading_journal_entry`: dated study/reflection/rule-change entries with optional study minutes and an owner-checked topic FK (`SET NULL` on topic deletion). |
+| `V72__tradinglearning_create_paper_trade.sql` | `trading_paper_trade`: paper or real trades as entered (prices, quantity, stop, fees, currency, setup, rationale, lessons); results are derived, never stored. |
+| `V73__tradinglearning_create_risk_review.sql` | `trading_risk_review`: periodic reviews (period, rules followed, max risk per trade percent). |
