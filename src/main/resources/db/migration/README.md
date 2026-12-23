@@ -64,21 +64,61 @@ Each extension owns one version range and adds its rows under its own heading on
 (`docs/implementation/phase-8/README.md`). Ranges merge in this order; a PR that merges out of order renumbers
 into the next free range above the highest version on `main` (`V80`+), because Flyway runs without `outOfOrder`.
 
-### hobbies (V23–V29)
+### hobbies (V23–V29, renumbered to V80–V82)
+
+Merged after fitness and freelance, so the migrations moved into the next free range above them.
+
+| Version | Purpose |
+|---|---|
+| `V80__hobbies_create_hobby.sql` | `hobby`: name unique per owner ignoring case, priority, status, desired outcome, target level 1–5, sessions per week, time windows, logical goal/node link, notes. |
+| `V81__hobbies_create_level_assessment.sql` | `hobby_level_assessment`: dated self-assessed levels 1–5 (owner-checked composite FK, CASCADE with the hobby). |
+| `V82__hobbies_create_practice_session.sql` | `hobby_practice_session`: practice date, minutes 1–1440 and note (owner-checked composite FK, CASCADE with the hobby). |
 
 ### fitness (V30–V39)
 
+| Version | Purpose |
+|---|---|
+| `V30__fitness_create_profile.sql` | `fitness_profile`: one per owner, sessions per week today and as target, self-assessed strength, rest days, logical goal/node link, notes. |
+| `V31__fitness_create_metric.sql` | `fitness_metric`: tracked metrics (name unique per owner ignoring case, kind, fitness-local unit, direction, optional target, logical goal/node link). |
+| `V32__fitness_create_metric_entry.sql` | `fitness_metric_entry`: dated values of a metric (immutable, owner-checked composite FK, CASCADE with the metric). |
+| `V33__fitness_create_training_session.sql` | `fitness_training_session`: logged sessions (date, kind, title, 1–1440 minutes, perceived effort 1–10). |
+| `V34__fitness_create_product_note.sql` | `fitness_product_note`: supplement, equipment and nutrition notes with status and an information-only cost with frequency. |
+
 ### freelance (V40–V49)
 
-### property (V50–V59)
+| Version | Purpose |
+|---|---|
+| `V40__freelance_create_profile.sql` | `freelance_profile`: one per owner (`ux_freelance_profile_owner`), target monthly side income and date, desired project count (1–100) and types, logical goal/node link, notes. |
+| `V41__freelance_create_project.sql` | `freelance_project`: pipeline stage (`LEAD`…`LOST`), `closed_on` exactly for `COMPLETED`/`LOST`, free-text client label and kind, information-only estimated value, expected dates (`end >= start`), logical goal/node link; `uq_freelance_project_owner_id_id` is the target of the composite FKs of V42/V43. |
+| `V42__freelance_create_time_entry.sql` | `freelance_time_entry`: minutes (1–1440) on a day for one project of the same owner (`fk_freelance_time_entry_project` on (`owner_id`, `project_id`), `ON DELETE CASCADE`), optional note. |
+| `V43__freelance_create_project_income.sql` | `freelance_project_income`: links a project to the finance `INCOME` goal impacts it earns (`impact_id` is a logical reference, no FK across modules); PK (`project_id`, `impact_id`), cascades with the project, `ux_freelance_project_income_impact` (one project per impact). |
 
-### relationship (V60–V69)
+### property (V50–V59, renumbered to V90–V92)
 
-### trading learning (V70–V79)
+Merged after hobbies took V80–V82, so the migrations moved into the next free range above them.
+
+| Version | Purpose |
+|---|---|
+| `V90__property_create_candidate.sql` | `property_candidate`: a property the owner considers (stage, currency, price, area, rent, vacancy, estimate date, logical goal/node link); information only, never part of finance. |
+| `V91__property_create_cost_item.sql` | `property_cost_item`: one-time, monthly or yearly costs of a candidate (owner-checked composite FK, CASCADE). |
+| `V92__property_create_financing_option.sql` | `property_financing_option`: loan options of a candidate (principal, interest, term, annuity or interest only; at most one selected). |
+
+### relationship (V60–V69, renumbered to V100–V101)
+
+Merged after property took V90–V92, so the migrations moved into the next free range above them.
+
+| Version | Purpose |
+|---|---|
+| `V100__relationship_create_living_plan.sql` | `relationship_living_plan`: a planned change of living arrangement (current/target arrangement, target date, status, logical goal/node link, notes); sensitive, no data about other people. |
+| `V101__relationship_create_plan_requirement.sql` | `relationship_plan_requirement`: the plan's ordered requirements (text, category, met), owner-checked composite FK, CASCADE with the plan. |
+
+### trading learning (V70–V79, renumbered to V110–V113)
+
+Merged after relationship took V100–V101, so the migrations moved into the next free range above them.
 
 | Migration | Content |
 |---|---|
-| `V70__tradinglearning_create_topic.sql` | `trading_topic`: study topics (name unique per owner ignoring case, area, status, self-assessed level 1–5, logical goal/node link). |
-| `V71__tradinglearning_create_journal_entry.sql` | `trading_journal_entry`: dated study/reflection/rule-change entries with optional study minutes and an owner-checked topic FK (`SET NULL` on topic deletion). |
-| `V72__tradinglearning_create_paper_trade.sql` | `trading_paper_trade`: paper or real trades as entered (prices, quantity, stop, fees, currency, setup, rationale, lessons); results are derived, never stored. |
-| `V73__tradinglearning_create_risk_review.sql` | `trading_risk_review`: periodic reviews (period, rules followed, max risk per trade percent). |
+| `V110__tradinglearning_create_topic.sql` | `trading_topic`: study topics (name unique per owner ignoring case, area, status, self-assessed level 1–5, logical goal/node link). |
+| `V111__tradinglearning_create_journal_entry.sql` | `trading_journal_entry`: dated study/reflection/rule-change entries with optional study minutes and an owner-checked topic FK (`SET NULL` on topic deletion). |
+| `V112__tradinglearning_create_paper_trade.sql` | `trading_paper_trade`: paper or real trades as entered (prices, quantity, stop, fees, currency, setup, rationale, lessons); results are derived, never stored. |
+| `V113__tradinglearning_create_risk_review.sql` | `trading_risk_review`: periodic reviews (period, rules followed, max risk per trade percent). |

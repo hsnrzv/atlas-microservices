@@ -1,4 +1,4 @@
--- V72 trading learning: the trade log (project-instruction §6.7, BE-8.63): paper trades, or real trades written down
+-- V112 trading learning: the trade log (project-instruction §6.7, BE-8.63): paper trades, or real trades written down
 -- for review (mode REAL is a journal record only). The instrument is free text; prices, quantities and fees are what
 -- the owner entered; nothing is fetched or priced. Results are derived on read and are information only: they never
 -- enter finance, projections or the dashboard (phase-8 O-4). Deleting a topic only clears topic_id.

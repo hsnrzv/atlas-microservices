@@ -674,30 +674,169 @@ conventions apply unchanged; paths, tags and OpenAPI schema names are prefixed p
 unique across the API and never `{goalId}`; extension money fields are information only. Each section is owned by
 its extension's PR and filled in from its plan when it is implemented.
 
-### 9.11 Hobbies (Phase 8, extension 2, planned BE-8.11…BE-8.15)
+### 9.11 Hobbies (Phase 8, extension 2, implemented BE-8.11…BE-8.15)
 
-`/api/v1/hobbies`, tag `Hobbies`: hobby CRUD, `…/assessments`, `…/sessions`, `GET /hobbies/week`. See
-[the plan](../implementation/phase-8/hobbies.md) §3.
+Tag `Hobbies`; [plan](../implementation/phase-8/hobbies.md).
 
-### 9.12 Fitness (Phase 8, extension 3, planned BE-8.21…BE-8.26)
+| Method | Path | Purpose |
+|---|---|---|
+| `GET`/`POST` | `/api/v1/hobbies` | Hobbies (name unique per owner ignoring case, priority 1–5, status `ACTIVE`/`PAUSED`/`STOPPED`, desired outcome, target level 1–5, target sessions per week 1–14, time windows, goal/node link, notes); filters `status` (repeatable) and `goalId`; default sort `priority`, then `name` (also `createdAt`, `updatedAt`) |
+| `GET`/`PUT`/`DELETE` | `/api/v1/hobbies/{hobbyId}` | Read/replace/delete a hobby (`If-Match` on `PUT`/`DELETE`); `PUT` keeps assessments and sessions; `DELETE` removes them |
+| `POST` | `/api/v1/hobbies/{hobbyId}/assessments` | Record a dated self-assessment (level 1–5); answers `200` with the hobby and its new `ETag` |
+| `DELETE` | `/api/v1/hobbies/{hobbyId}/assessments/{hobbyAssessmentId}` | Remove an assessment (the hobby's `If-Match`) |
+| `GET`/`POST` | `/api/v1/hobbies/{hobbyId}/sessions` | Practice sessions (date, minutes 1–1440, note); filters `from`/`to`; default sort `occurredOn` desc, then `createdAt` desc (also `durationMinutes`) |
+| `GET`/`PUT`/`DELETE` | `/api/v1/hobbies/{hobbyId}/sessions/{practiceSessionId}` | Read/replace/delete a session (the session's own `If-Match`) |
+| `GET` | `/api/v1/hobbies/week?weekOf=2026-03-04` | `HobbyWeek`: per `ACTIVE` hobby the sessions and minutes of the ISO week vs. its cadence and the capacity plan of its goal; read-only |
 
-`/api/v1/fitness`, tag `Fitness`: profile, metrics with entries, training sessions, product notes,
-`GET /fitness/week`. See [the plan](../implementation/phase-8/fitness.md) §3.
+Rules:
 
-### 9.13 Freelance (Phase 8, extension 4, planned BE-8.31…BE-8.36)
+- Goal references, archived goals and clean-up on `GoalDeleted`/`GoalNodesDeleted` exactly as §9.10; the hobby,
+  its assessments and sessions stay. Planned weekly time is a capacity plan on the linked goal; equipment and
+  course costs are finance impacts — the module stores no money and no planned minutes.
+- `status` defaults to `ACTIVE`. New sessions only for `ACTIVE`/`PAUSED` hobbies (`422`); sessions of a `STOPPED`
+  hobby can still be corrected or deleted.
+- `currentLevel`/`lastAssessedOn` come from the latest assessment (by `assessedOn`, then entry order);
+  `levelGap` = `targetLevel − currentLevel` (negative above the target), `null` unless both are known. At most 200
+  assessments per hobby (`422`).
+- `assessedOn` and `occurredOn` must not be in the future (`400`, code `PastOrPresent`). The module does not know
+  the owner's timezone, so "today" is the latest calendar day anywhere (UTC+14). `from` after `to` is `400`
+  (`InvalidRange` on `to`).
+- Week: Monday–Sunday containing `weekOf` (default today, UTC); hobbies ordered by priority, then name.
+  `plannedMinutes` is the sum of the week's capacity plans (goal and node level) of the hobby's goal, `0` if that
+  goal has no plan this week and `null` without a goal; `capacityConflicts` are the week's conflict types from
+  `GET /capacity/summary`. Nothing is written.
 
-`/api/v1/freelance`, tag `Freelance`: profile, projects (with finance income links), time entries,
-`GET /freelance/summary`. See [the plan](../implementation/phase-8/freelance.md) §3.
+### 9.12 Fitness (Phase 8, extension 3, implemented BE-8.21…BE-8.26)
 
-### 9.14 Property (Phase 8, extension 5, planned BE-8.41…BE-8.44)
+Tag `Fitness`; [plan](../implementation/phase-8/fitness.md). Sensitive data (project-instruction §13).
 
-`/api/v1/property`, tag `Property`: candidates with cost items and financing options, `GET …/evaluation`. See
-[the plan](../implementation/phase-8/property.md) §3.
+| Method | Path | Purpose |
+|---|---|---|
+| `GET`/`PUT` | `/api/v1/fitness/profile` | Sessions per week today (0–14) and as target (1–14), self-assessed strength (1–5), rest days, the fitness goal (`goalId`/`nodeId`) and notes; one versioned singleton, `If-Match` on `PUT` (`"0"` before the first write) |
+| `GET`/`POST` | `/api/v1/fitness/metrics` | Metrics (name unique per owner ignoring case, kind, fitness-local `unit`, `direction`, optional target value/date, goal/node link) with their derived progress; filters `kind`, `goalId`, default sort `name` |
+| `GET`/`PUT`/`DELETE` | `/api/v1/fitness/metrics/{fitnessMetricId}` | Read/replace/delete a metric (`If-Match` on `PUT`/`DELETE`); `PUT` keeps the entries; `DELETE` removes them |
+| `GET` | `/api/v1/fitness/metrics/{fitnessMetricId}/entries` | The metric's entries, paged; filters `from`, `to`; default sort `measuredOn desc, createdAt desc` |
+| `POST` | `/api/v1/fitness/metrics/{fitnessMetricId}/entries` | Record a dated value in the metric's unit; answers `200` with the metric and its new `ETag` |
+| `DELETE` | `/api/v1/fitness/metrics/{fitnessMetricId}/entries/{metricEntryId}` | Remove an entry (the metric's `If-Match`) |
+| `GET`/`POST` | `/api/v1/fitness/sessions` | Training sessions (date, kind, title, 1–1440 minutes, perceived effort 1–10); filters `from`, `to`, `kind`; default sort `occurredOn desc` |
+| `GET`/`PUT`/`DELETE` | `/api/v1/fitness/sessions/{trainingSessionId}` | Read/replace/delete a session (`If-Match` on `PUT`/`DELETE`) |
+| `GET`/`POST` | `/api/v1/fitness/products` | Supplement, equipment and nutrition notes with status and optional cost; filter `status`; default sort `name` |
+| `GET`/`PUT`/`DELETE` | `/api/v1/fitness/products/{productNoteId}` | Read/replace/delete a product note (`If-Match` on `PUT`/`DELETE`) |
+| `GET` | `/api/v1/fitness/week?weekOf=` | `FitnessWeek`: sessions and minutes of the ISO week (Monday–Sunday) containing `weekOf` (default today in UTC) against `targetSessionsPerWeek`, the minutes planned in capacity for the profile's goal, and the week's capacity conflicts |
 
-### 9.15 Relationship (Phase 8, extension 6, planned BE-8.51…BE-8.52)
+Rules:
 
-`/api/v1/relationship`, tag `Relationship`: living plans with requirements, `GET …/impacts`. See
-[the plan](../implementation/phase-8/relationship.md) §3.
+- **No health inference** (project-instruction §6.5): no BMI, calories, recommendations or "healthy ranges". Body
+  weight, height and measurements are `BODY` metrics; the onboarding height/weight in the profile module is not
+  read. Fitness goals and milestones are goals and nodes; time per week is planned with
+  `PUT /capacity/plans/{goalId}` (§9.9).
+- Goal references on the profile and metrics follow §9.10 (`404`/`400`/`422`); deleting a goal clears
+  `goalId`/`nodeId`, deleting nodes clears `nodeId`, and the version increases.
+- Values are decimal strings with at most 3 decimals and are never negative on input; they travel as
+  `FitnessMeasuredValue` `{ "value": "72.5", "unit": "KG" }`. Units are never converted, so `unit` cannot change
+  once a metric has entries (`422`). At most 1000 entries per metric (`422`). Adding or deleting an entry increases
+  the metric's version.
+- Derived on `FitnessMetric`: `first` and `latest` (`{ measuredOn, value }`, by date then entry order), `change`
+  (`latest − first`), `remainingToTarget` (`target − latest`, sign as is), `targetReached` (`INCREASE`: latest ≥
+  target, `DECREASE`: latest ≤ target, `null` for `MAINTAIN`, without a target or without entries) and
+  `entryCount`. Entries are read through their own page, not embedded.
+- `measuredOn` and `occurredOn` must not be in the future, i.e. not after today in UTC+14 (`400`, `PastOrPresent`).
+  `from` after `to` → `400` (`to`, `InvalidRange`).
+- A product's `status` defaults to `USING`; `costFrequency` is required with a `cost` and must be `null` without
+  one (`400`). The cost is information only and never creates a finance item (O-4).
+- `GET /fitness/week`: `plannedMinutes` is the sum of the capacity plan entries of the profile's goal in effect in
+  the week (`0` if none or the goal is not active, `null` without a goal); `targetMet` is
+  `sessionCount ≥ targetSessionsPerWeek` (`null` without a target); `capacityConflicts` are the week's conflicts of
+  `GET /capacity/summary`.
+
+### 9.13 Freelance (Phase 8, extension 4, implemented BE-8.31…BE-8.36)
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET`/`PUT` | `/api/v1/freelance/profile` | Target monthly side income and date, desired project count (1–100) and types, the side-business goal/node (`goalId`, `nodeId`) and notes; one versioned singleton, `If-Match` on `PUT` (`"0"` before the first write) |
+| `GET`/`POST` | `/api/v1/freelance/projects` | Projects (name, client label, kind, stage, closing date, estimated value, expected dates, goal/node link, notes, `incomeImpactIds`); filters `stage` (repeatable), `goalId`; default sort `stage` in pipeline order, then `name` |
+| `GET`/`PUT`/`DELETE` | `/api/v1/freelance/projects/{freelanceProjectId}` | Read/replace/delete a project (`If-Match` on `PUT`/`DELETE`); `DELETE` removes its time entries and income links |
+| `GET`/`POST` | `/api/v1/freelance/projects/{freelanceProjectId}/time-entries` | Time logged on a project (`occurredOn`, `durationMinutes` 1–1440, note); filters `from`, `to`; default sort `occurredOn` descending |
+| `GET`/`PUT`/`DELETE` | `/api/v1/freelance/projects/{freelanceProjectId}/time-entries/{timeEntryId}` | Read/replace/delete a time entry (`If-Match` on `PUT`/`DELETE`) |
+| `GET` | `/api/v1/freelance/summary?from=&to=` | Read model for a period (default: the current calendar month): target, projects per stage, active vs desired count, minutes per project, expected and realised income per project, unassigned income, monthly totals per currency |
+
+Rules:
+
+- **Money that counts stays in finance** ([phase-8](../implementation/phase-8/README.md) O-5). Current side income
+  is the finance baseline income with `kind = FREELANCE`; a project's expected income is a finance `INCOME` goal
+  impact (`PLANNED`, `SCENARIO`, `COMMITTED`) and actual income is that impact after `/realize` (`REALIZED`).
+  Freelance stores only the links (`incomeImpactIds`) and never writes finance. `estimatedValue` is the owner's
+  estimate for reference only and is never summed.
+- Goal references follow §9.10: unknown or another owner's goal/node → `404`; `nodeId` without `goalId` → `400`;
+  a new link to an archived goal → `422`. Deleting a goal clears `goalId`/`nodeId` of the profile and projects;
+  deleting nodes clears `nodeId`; their version increases.
+- `stage` defaults to `LEAD` (`LEAD`, `PROPOSED`, `ACTIVE`, `PAUSED`, `COMPLETED`, `LOST`). `closedOn` is required
+  for `COMPLETED` and `LOST`, must be `null` otherwise and not be in the future (`400`); `expectedEnd` not before
+  `expectedStart` (`400`).
+- `incomeImpactIds` (full replacement, `null` = none, at most 50, no duplicates → `400`): every id must be one of
+  the owner's finance goal impacts (`404`), of category `INCOME` (`422`) and not linked to another project (`422`).
+  Finance publishes no deletion event: a link whose impact was deleted is left out of `incomeImpactIds` and dropped
+  on the project's next write.
+- Projects derive `minutesLogged` (all time) and `lastWorkedOn`. Time entries are refused on `LOST` projects
+  (`422`) and for future days (`400`); `from` after `to` → `400`.
+- Summary: `projects` are the open ones plus closed ones with time or income in the period, in pipeline order;
+  each project lists its linked `INCOME` impacts as finance returns them, split into `expected` and `realised`;
+  `unassignedIncome` are `INCOME` impacts of the profile's goal that no project links. Each impact appears once.
+  `expectedMonthly`/`realisedMonthly` sum, per currency, the `MONTHLY` impacts that apply to a day of the period;
+  other frequencies are listed only. Amounts are never converted between currencies.
+
+### 9.14 Property (Phase 8, extension 5, implemented BE-8.41…BE-8.44)
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET`/`POST` | `/api/v1/property/candidates` | Candidate properties (`PropertyCandidate`); filters `stage` (repeatable) and `goalId`, default sort `updatedAt desc`; sortable by `title`, `stage`, `createdAt`, `updatedAt`, `purchasePrice` |
+| `GET`/`PUT`/`DELETE` | `/api/v1/property/candidates/{propertyCandidateId}` | Read/replace/delete a candidate (`If-Match` on `PUT`/`DELETE`); the body embeds `costItems[]` and `financingOptions[]`, replaced with the candidate; `DELETE` removes them |
+| `GET` | `/api/v1/property/candidates/{propertyCandidateId}/evaluation?financingOptionId=` | `PropertyEvaluation`: deterministic, documented key figures; default option = the selected one, or none |
+
+Rules:
+
+- **Information only.** Every amount is the owner's own assumption in the candidate's `currency` (ISO 4217; the
+  number of decimals is limited by the currency, `Scale`), dated by `estimateDate`. Nothing is looked up, suggested
+  or taxed, and no stage (`IDEA`, `RESEARCHING`, `VIEWED`, `OFFER_MADE`, `PURCHASED`, `RENTED_OUT`, `REJECTED`;
+  changes are free) creates finance data; money that should count is a finance goal impact (§9.8) on the linked goal.
+- Goal references follow §9.10 (`404` for unknown or another owner's goal/node, `nodeId` needs `goalId`, a new link
+  to an archived goal is `422`); deleting the goal or nodes clears `goalId`/`nodeId` and increases the version.
+- **Children.** A cost item (`ONE_TIME`, `MONTHLY`, `YEARLY`; amount ≥ 0) or financing option (`principal` > 0,
+  `annualInterestPercent` 0–30 with ≤ 3 decimals, `termMonths` 1–600, `ANNUITY` or `INTEREST_ONLY`) with an `id`
+  updates that entry, one without is added, left-out entries are removed; an unknown `id` is `400` (`Unknown`), a
+  repeated one `400` (`Duplicate`). Errors carry the list path (`costItems[2].amount`). More than 50 cost items or
+  10 financing options is `422`; more than one `selected` option is `400` (`SingleSelection`). The candidate's
+  version increases once per write and is the only `ETag`.
+- **Evaluation** (`calculationVersion` `"1"`, decimal strings rounded half-even to 2 places at the end only):
+  `acquisitionCost` = price + one-time costs; `equity` = acquisition cost − principal; `monthlyPayment` = annuity
+  `P·r/(1−(1+r)^−n)` with `r` = annual/12/100 (`P/n` at 0 %) or interest only `P·r`, `0` without an option;
+  `monthlyOperatingCost` = monthly + yearly/12; `effectiveMonthlyRent` = rent × (1 − vacancy/100);
+  `monthlyCashFlowBeforeTax`, `grossYieldPercent` (rent × 12 / price) and `netYieldBeforeFinancingPercent`
+  ((effective rent − operating cost) × 12 / acquisition cost). A value whose input is missing is `null` and the
+  input is listed in `missingInputs`. `inputs` echoes what was used and `disclaimer` is a fixed text (owner's
+  assumptions, not advice, before tax). An unknown `financingOptionId` is `404`.
+
+### 9.15 Relationship (Phase 8, extension 6, implemented BE-8.51…BE-8.52)
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET`/`POST` | `/api/v1/relationship/living-plans` | Living plans (title, current and target arrangement, target date, status, goal/node link, notes, `requirements[]`); filters `status` (repeatable), `goalId`; default sort `updatedAt desc` |
+| `GET`/`PUT`/`DELETE` | `/api/v1/relationship/living-plans/{livingPlanId}` | Read/replace/delete a plan (`If-Match` on `PUT`/`DELETE`); `PUT` replaces the requirements in the given order; `DELETE` removes them |
+| `GET` | `/api/v1/relationship/living-plans/{livingPlanId}/impacts` | The finance impacts of the plan's goal (`RelationshipPlanImpact[]`, all categories and states, by effective date); empty without a goal; read only |
+
+Rules:
+
+- Private and optional: no partner profiles, contacts or data about other people, only the owner's own text. The
+  data is never logged, exported or shown on the dashboard.
+- `currentArrangement` and `targetArrangement` (`LIVING_ALONE`, `WITH_PARTNER`, `WITH_FAMILY`, `SHARED_FLAT`,
+  `OTHER`) must differ unless either is `OTHER` (`400`, field `targetArrangement`). `status` (`EXPLORING`,
+  `PLANNED`, `IN_PROGRESS`, `DONE`, `DROPPED`) defaults to `EXPLORING`. `targetDate` precision is `DAY`, `MONTH`,
+  `QUARTER` or `YEAR` (`APPROXIMATE` → `400`).
+- Requirements: `text` (≤ 300, not blank), `category` (`HOUSING`, `FINANCIAL`, `PRACTICAL`, `AGREEMENT`, `OTHER`),
+  `met` (default `false`); validated with field paths (`requirements[1].text`); more than 50 → `422`. Derived:
+  `requirementsMet`, `requirementsTotal`.
+- Goal references as §9.10. Steps are nodes of the linked goal; moving costs, deposit and rent are finance goal
+  impacts (§9.8) on that goal (phase-8 O-6). There is no write path into finance.
 
 ### 9.16 Trading learning (Phase 8, extension 7, implemented BE-8.61…BE-8.66)
 
@@ -819,10 +958,10 @@ Differences from the draft in §9, decided during implementation:
 | Phase 6 placeholders | Dashboard `moneySnapshot`/`timeCapacity` and Connections `impact` were published as `type: null` ("null until Phase 6"); BE-6.20/BE-6.21 changed them to `anyOf: [object, null]`. oasdiff reports this as breaking (a new `anyOf` subschema in a response), so the PR is labelled `api-breaking-change`. `v1` keeps it without `/api/v2`: the fields are still nullable, the contract announced them since Phase 3/5 (§9.1, §9.7b), the only client, `atlas` web, already treats them as optional objects, and no native client exists before Phase 10. |
 | Finance | Phase 6: see the implementation notes in §9.8. Another owner's impact, scenario or snapshot answers `404` (`SecurityIT`). |
 | Career | Phase 8: see the rules in §9.10. Another owner's skill, assessment or learning item, and references to another owner's goal or skill, answer `404` (`CareerSecurityIT`). |
-| Hobbies | Phase 8, planned: §9.11. Owner isolation in `HobbiesSecurityIT`. |
+| Hobbies | Phase 8, implemented: §9.11. Owner isolation in `HobbiesSecurityIT`. |
 | Fitness | Phase 8, planned: §9.12. Owner isolation in `FitnessSecurityIT`. |
-| Freelance | Phase 8, planned: §9.13. Owner isolation in `FreelanceSecurityIT`. |
-| Property | Phase 8, planned: §9.14. Owner isolation in `PropertySecurityIT`. |
+| Freelance | Phase 8: see the rules in §9.13. Another owner's project or time entry, and references to another owner's goal or finance impact, answer `404`; the summary only reads the owner's data (`FreelanceSecurityIT`). |
+| Property | Phase 8: see the rules in §9.14. Another owner's candidate (with its evaluation) and references to another owner's goal answer `404` (`PropertySecurityIT`). |
 | Relationship | Phase 8, planned: §9.15. Owner isolation in `RelationshipSecurityIT`. |
 | Trading learning | Phase 8: see the rules in §9.16. Another owner's topic, journal entry, trade or risk review, and references to another owner's goal or topic, answer `404` (`TradingLearningSecurityIT`). |
 

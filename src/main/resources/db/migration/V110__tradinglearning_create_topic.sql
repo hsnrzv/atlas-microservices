@@ -1,4 +1,4 @@
--- V70 trading learning: study topics (project-instruction §6.7, BE-8.61) with one current self-assessed level (1-5,
+-- V110 trading learning: study topics (project-instruction §6.7, BE-8.61) with one current self-assessed level (1-5,
 -- no history; phase-8 O-7). goal_id and node_id are logical references into the goals module; GoalDeleted /
 -- GoalNodesDeleted clear them in the deleting transaction. Nothing is fetched, priced or recommended.
 

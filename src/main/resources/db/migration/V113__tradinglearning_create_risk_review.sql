@@ -1,4 +1,4 @@
--- V73 trading learning: periodic risk reviews (project-instruction §6.7, BE-8.65): whether the owner followed their
+-- V113 trading learning: periodic risk reviews (project-instruction §6.7, BE-8.65): whether the owner followed their
 -- own rules over a period, and the maximum risk per trade the owner set for themselves. Nothing is recommended.
 
 CREATE TABLE trading_risk_review (

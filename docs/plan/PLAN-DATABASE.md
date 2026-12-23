@@ -89,10 +89,10 @@ FKs except `owner_id` → `profile_app_user`.**
 | `finance` | `finance_` | `finance_income_source`, `finance_expense`, `finance_saving_position`, `finance_goal_impact`, `finance_goal_impact_schedule_item`, `finance_scenario`, `finance_scenario_impact`, `finance_projection_snapshot`, `finance_idempotency_key` | 6 |
 | `capacity` | `capacity_` | `capacity_weekly_availability`, `capacity_time_commitment`, `capacity_time_plan` | 6 |
 | `career` | `career_` | `career_profile`, `career_skill`, `career_skill_assessment`, `career_learning_item`, `career_learning_item_skill` | 8 |
-| `hobbies` (planned) | `hobby_` | `hobby`, `hobby_level_assessment`, `hobby_practice_session` | 8 |
+| `hobbies` | `hobby_` | `hobby`, `hobby_level_assessment`, `hobby_practice_session` | 8 |
 | `fitness` (planned) | `fitness_` | `fitness_profile`, `fitness_metric`, `fitness_metric_entry`, `fitness_training_session`, `fitness_product_note` | 8 |
-| `freelance` (planned) | `freelance_` | `freelance_profile`, `freelance_project`, `freelance_time_entry`, `freelance_project_income` | 8 |
-| `property` (planned) | `property_` | `property_candidate`, `property_cost_item`, `property_financing_option` | 8 |
+| `freelance` | `freelance_` | `freelance_profile`, `freelance_project`, `freelance_time_entry`, `freelance_project_income` | 8 |
+| `property` | `property_` | `property_candidate`, `property_cost_item`, `property_financing_option` | 8 |
 | `relationship` (planned) | `relationship_` | `relationship_living_plan`, `relationship_plan_requirement` | 8 |
 | `tradinglearning` | `trading_` | `trading_topic`, `trading_journal_entry`, `trading_paper_trade`, `trading_risk_review` | 8 |
 | `dashboard` | `dashboard_` | none (computed per request, PLAN-BACKEND B-13) | — |
@@ -107,7 +107,7 @@ on `goal_node`) and `capacity_time_plan` (planned hours per week, owned by capac
 tables): `skill` → `career_skill`, `skill_assessment` → `career_skill_assessment`; `learning_resource`,
 `course_plan`, `certification_plan` and `practice_project` are one table `career_learning_item` with a `kind`
 (their dates, status and cost are the same shape; the plan itself is a goal with nodes, never a career table).
-Hobbies (§12.2 future tables, planned): `hobby`, `hobby_level_assessment`, `hobby_practice_session` keep their
+Hobbies (§12.2 future tables): `hobby`, `hobby_level_assessment`, `hobby_practice_session` keep their
 names; the other extensions' tables are designed in their plans ([phase-8](../implementation/phase-8/README.md)).
 
 Logical cross-module references (no FK, indexed):
@@ -117,8 +117,8 @@ Logical cross-module references (no FK, indexed):
 | `finance_goal_impact.goal_id`, `.node_id` | `goal`, `goal_node` | Validated via goals' published API on write; synchronous listener on `GoalDeleted` removes/blocks impacts (rule decided in Phase 6: delete planned impacts, keep realised baseline items and clear the link) |
 | `capacity_time_plan.goal_id`, `.node_id` | `goal`, `goal_node` | Same; plans of deleted goals/nodes are removed |
 | `career_profile.goal_id`, `career_skill.goal_id`/`.node_id`, `career_learning_item.goal_id`/`.node_id` | `goal`, `goal_node` | Validated via `GoalQueries` on write; synchronous listeners on `GoalDeleted`/`GoalNodesDeleted` clear the reference (the career record stays) |
-| `goal_id`/`node_id` of the extension tables `hobby`, `fitness_profile`, `fitness_metric`, `freelance_profile`, `freelance_project`, `property_candidate`, `relationship_living_plan`, `trading_topic` (implemented) | `goal`, `goal_node` | As career: validated via `GoalQueries` on write; listeners on `GoalDeleted`/`GoalNodesDeleted` clear the reference |
-| `freelance_project_income.impact_id` (planned) | `finance_goal_impact` | Validated via `FinanceQueries.goalImpacts` on write (`INCOME` only); finance publishes no deletion event, so links to deleted impacts are ignored on read and dropped on the next write |
+| `goal_id`/`node_id` of the extension tables `hobby`, `fitness_profile`, `fitness_metric`, `freelance_profile`, `freelance_project`, `property_candidate`, `relationship_living_plan`, `trading_topic` | `goal`, `goal_node` | As career: validated via `GoalQueries` on write; listeners on `GoalDeleted`/`GoalNodesDeleted` clear the reference |
+| `freelance_project_income.impact_id` | `finance_goal_impact` | Validated via `FinanceQueries.goalImpacts` on write (`INCOME` only); finance publishes no deletion event, so links to deleted impacts are ignored on read and dropped on the next write |
 | `goal_ikigai_area.area_key` | canonical Life Dimension keys | Fixed key list (`CHECK`); `ikigai` owns only per-owner display settings |
 
 ## 6. Data model
@@ -230,30 +230,49 @@ Each extension owns its section below and fills it in from its plan when it is i
 named constraints are in the plan files (§2 there); every table has `owner_id`, `created_at`, `updated_at`, and
 `version` where it is versioned.
 
-#### 6.3b hobbies (V23–V29, planned)
+#### 6.3b hobbies (V80–V82, implemented; planned as V23–V29, renumbered after fitness and freelance merged first)
 
-`hobby`, `hobby_level_assessment` (CASCADE), `hobby_practice_session` (CASCADE) — [plan](../implementation/phase-8/hobbies.md) §2.
+| Table | Columns and constraints |
+|---|---|
+| `hobby` | `name` (≤ 120, `ck_hobby_name_not_blank`, unique per owner ignoring case `ux_hobby_owner_name`), `priority` 1–5 (`ck_hobby_priority`), `status` (`ck_hobby_status`), `desired_outcome` (≤ 500), `target_level` 1–5 (`ck_hobby_target_level`), `target_sessions_per_week` 1–14 (`ck_hobby_target_sessions`), `time_windows` (≤ 500), logical `goal_id`/`node_id` (`ck_hobby_node_needs_goal`, index `ix_hobby_owner_goal`), `notes` (≤ 4000), `version`; `fk_hobby_owner` RESTRICT; `uq_hobby_owner_id_id` is the target of the composite FKs |
+| `hobby_level_assessment` | `assessed_on`, `level` 1–5 (`ck_hobby_level_assessment_level`), `note` (≤ 1000); no version; `fk_hobby_level_assessment_hobby` (`owner_id`, `hobby_id`) CASCADE |
+| `hobby_practice_session` | `occurred_on`, `duration_minutes` 1–1440 (`ck_hobby_practice_session_duration`), `note` (≤ 1000), `version`; `fk_hobby_practice_session_hobby` (`owner_id`, `hobby_id`) CASCADE; index (`hobby_id`, `occurred_on desc`) |
 
-#### 6.3c fitness (V30–V39, planned)
+#### 6.3c fitness (V30–V34, implemented; V35–V39 reserved)
 
-`fitness_profile`, `fitness_metric`, `fitness_metric_entry` (CASCADE), `fitness_training_session`,
-`fitness_product_note` — [plan](../implementation/phase-8/fitness.md) §2.
+| Table | Key columns and rules |
+|---|---|
+| `fitness_profile` | FK owner, one per owner (`ux (owner_id)`, created on the first `PUT`), `current_sessions_per_week SMALLINT NULL` (0–14), `target_sessions_per_week SMALLINT NULL` (1–14), `self_assessed_strength SMALLINT NULL` (1–5), `rest_days` (≤ 200), `goal_id`/`node_id` (logical; node needs goal), `notes` (≤ 4,000), `version` |
+| `fitness_metric` | FK owner, `name` (≤ 120, not blank; `ux (owner_id, lower(name))`), `kind` (`BODY`, `STRENGTH`, `ENDURANCE`, `MOBILITY`, `OTHER`), `unit` (fitness-local: `KG`, `LB`, `CM`, `IN`, `PERCENT`, `REPETITIONS`, `SECONDS`, `METERS`), `direction` (`INCREASE`, `DECREASE`, `MAINTAIN`), `target_value NUMERIC(12,3) NULL` (≥ 0), `target_date NULL`, `goal_id`/`node_id` (logical; node needs goal), `notes`, `version`; `uq (owner_id, id)` for the entry FK; `ix (owner_id, goal_id)` |
+| `fitness_metric_entry` | `owner_id`, `metric_id`; composite FK `(owner_id, metric_id)` → `fitness_metric` CASCADE; `measured_on DATE`, `value NUMERIC(12,3)` (≥ 0), `note` (≤ 1,000), `created_at`; immutable; at most 1000 per metric (service); `ix (metric_id, measured_on DESC)`. Progress (first, latest, change, remainder, reached) is derived, not stored |
+| `fitness_training_session` | FK owner, `occurred_on DATE`, `kind` (`STRENGTH`, `CARDIO`, `MOBILITY`, `SPORT`, `OTHER`), `title` (≤ 120, not blank), `duration_minutes` (1–1,440), `perceived_effort SMALLINT NULL` (1–10), `note` (≤ 1,000), `version`; `ix (owner_id, occurred_on DESC)` |
+| `fitness_product_note` | FK owner, `name` (≤ 120, not blank), `kind` (`SUPPLEMENT`, `EQUIPMENT`, `NUTRITION`, `OTHER`), `status` (`USING`, `CONSIDERING`, `STOPPED`), `cost_amount`/`cost_currency` (both or neither, ≥ 0; information only), `cost_frequency` (`ONE_TIME`, `MONTHLY`, `YEARLY`; set exactly when there is a cost), `note` (≤ 2,000), `version` |
 
-#### 6.3d freelance (V40–V49, planned)
+#### 6.3d freelance (V40–V43, implemented; V44–V49 reserved)
 
-`freelance_profile`, `freelance_project`, `freelance_time_entry` (CASCADE), `freelance_project_income` (CASCADE,
-logical `impact_id`) — [plan](../implementation/phase-8/freelance.md) §2.
+| Table | Key columns and rules |
+|---|---|
+| `freelance_profile` | FK owner, one per owner (`ux_freelance_profile_owner`, created on the first `PUT`), `target_monthly_income_amount`/`_currency` (both or neither, ≥ 0), `target_date`, `desired_project_count SMALLINT` (1–100), `desired_project_types` (≤ 500, not blank), `goal_id`/`node_id` (logical; node needs goal), `notes`, `version` |
+| `freelance_project` | FK owner, `name` (≤ 160, not blank), `client_label`, `kind`, `stage` (`LEAD`, `PROPOSED`, `ACTIVE`, `PAUSED`, `COMPLETED`, `LOST`), `closed_on` iff `COMPLETED`/`LOST`, `estimated_value_amount`/`_currency` (both or neither, ≥ 0; information only), `expected_start`/`expected_end` (end ≥ start), `goal_id`/`node_id` (logical; node needs goal), `notes`, `version`; `uq (owner_id, id)` for the composite FKs; `ix (owner_id, stage)`, `ix (owner_id, goal_id)` |
+| `freelance_time_entry` | FK owner, composite FK `(owner_id, project_id)` CASCADE, `occurred_on DATE`, `duration_minutes` (1–1440), `note`, `version`; `ix (project_id, occurred_on DESC)` |
+| `freelance_project_income` | PK (`project_id`, `impact_id`), `owner_id`; composite FK `(owner_id, project_id)` CASCADE; `impact_id` is a logical reference to `finance_goal_impact`; `ux (owner_id, impact_id)`: one project per impact |
 
-#### 6.3e property (V50–V59, planned)
+#### 6.3e property (V90–V92, implemented; planned as V50–V59, renumbered after hobbies merged as V80–V82)
 
-`property_candidate`, `property_cost_item` (CASCADE), `property_financing_option` (CASCADE, at most one selected) —
-[plan](../implementation/phase-8/property.md) §2.
+| Table | Key columns and rules |
+|---|---|
+| `property_candidate` | FK owner, `title` (≤ 160, not blank), `location_label` (≤ 200, not blank), `listing_url` (`http(s)`, user-supplied, never fetched), `stage` (`IDEA`, `RESEARCHING`, `VIEWED`, `OFFER_MADE`, `PURCHASED`, `RENTED_OUT`, `REJECTED`), `currency` (ISO 4217), `purchase_price` (≥ 0), `living_area_sqm` (> 0), `expected_monthly_rent` (≥ 0), `vacancy_percent` (0–100), `estimate_date`, `goal_id`/`node_id` (logical; node needs goal), `notes` (≤ 4,000), `version`; `uq (owner_id, id)` for the child FKs; `ix (owner_id, updated_at desc)`, `ix (owner_id, goal_id)` |
+| `property_cost_item` | Composite FK `(owner_id, candidate_id)` CASCADE, `position` (≥ 0), `label` (≤ 120), `kind` (`ONE_TIME`, `MONTHLY`, `YEARLY`), `amount` (≥ 0); part of the candidate (no own version, ≤ 50 by the service) |
+| `property_financing_option` | Composite FK `(owner_id, candidate_id)` CASCADE, `position`, `label`, `principal` (> 0), `annual_interest_percent NUMERIC(6,3)` (0–30), `term_months` (1–600), `repayment` (`ANNUITY`, `INTEREST_ONLY`), `selected`; `ux (candidate_id) WHERE selected` (at most one selected; ≤ 10 by the service) |
 
-#### 6.3f relationship (V60–V69, planned)
+#### 6.3f relationship (V100–V101, implemented; planned as V60–V69, renumbered after property merged as V90–V92)
 
-`relationship_living_plan`, `relationship_plan_requirement` (CASCADE) — [plan](../implementation/phase-8/relationship.md) §2.
+| Table | Key columns and rules |
+|---|---|
+| `relationship_living_plan` | FK owner, `title` (≤ 160, not blank), `current_arrangement`/`target_arrangement` (`LIVING_ALONE`, `WITH_PARTNER`, `WITH_FAMILY`, `SHARED_FLAT`, `OTHER`; different unless `OTHER`), `target_date` + precision (`DAY`/`MONTH`/`QUARTER`/`YEAR`, both or neither, normalised), `status` (`EXPLORING`, `PLANNED`, `IN_PROGRESS`, `DONE`, `DROPPED`), `goal_id`/`node_id` (logical; node needs goal), `notes` (≤ 4,000), `version`; `uq (owner_id, id)` for the requirement FK; `ix (owner_id, goal_id)` |
+| `relationship_plan_requirement` | PK (`plan_id`, `position` 0–49), `owner_id`; composite FK `(owner_id, plan_id)` CASCADE; `text` (≤ 300, not blank), `category` (`HOUSING`, `FINANCIAL`, `PRACTICAL`, `AGREEMENT`, `OTHER`), `met BOOLEAN NOT NULL DEFAULT FALSE`; replaced as a whole with the plan's `PUT`, at most 50 |
 
-#### 6.3g trading learning (V70–V73, implemented)
+#### 6.3g trading learning (V110–V113, implemented; planned as V70–V79, renumbered after relationship merged as V100–V101)
 
 `trading_topic` (name unique per owner ignoring case, `uq_trading_topic_owner_id_id` as composite FK target),
 `trading_journal_entry` and `trading_paper_trade` (owner-checked topic FK `(owner_id, topic_id)` with

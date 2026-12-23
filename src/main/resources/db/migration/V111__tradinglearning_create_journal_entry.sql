@@ -1,4 +1,4 @@
--- V71 trading learning: the journal (project-instruction §6.7, BE-8.62): study notes, reflections and rule changes,
+-- V111 trading learning: the journal (project-instruction §6.7, BE-8.62): study notes, reflections and rule changes,
 -- optionally with the minutes studied (phase-8 O-2) and the topic they belong to. Deleting a topic keeps its entries
 -- and only clears topic_id (ON DELETE SET NULL with a column list, PostgreSQL 15+); the entry's version is not
 -- increased because the topic reference is informational.

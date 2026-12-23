@@ -11,7 +11,7 @@ import dev.myatlas.AbstractConstraintsIT;
 import dev.myatlas.NotViolable;
 
 /**
- * Negative tests for every check, unique and foreign-key constraint of the trading-learning tables (V70–V73), plus
+ * Negative tests for every check, unique and foreign-key constraint of the trading-learning tables (V110–V113), plus
  * the owner {@code RESTRICT} and the topic {@code SET NULL} behaviour (PLAN-DATABASE §10).
  */
 @NotViolable(value = "uq_trading_topic_owner_id_id",
@@ -43,7 +43,7 @@ class TradingLearningConstraintsIT extends AbstractConstraintsIT {
 		owner = insertOwner();
 	}
 
-	// V70 topics
+	// V110 topics
 
 	@Test
 	void topicNeedsAnExistingOwner() {
@@ -87,7 +87,7 @@ class TradingLearningConstraintsIT extends AbstractConstraintsIT {
 		deleteOwner(owner);
 	}
 
-	// V71 journal
+	// V111 journal
 
 	@Test
 	void journalEntryNeedsAnExistingOwnerAndTheOwnersTopic() {
@@ -124,7 +124,7 @@ class TradingLearningConstraintsIT extends AbstractConstraintsIT {
 		assertOwnerDeletionRestricted("fk_trading_journal_entry_owner", owner);
 	}
 
-	// V72 trades
+	// V112 trades
 
 	@Test
 	void tradeNeedsAnExistingOwnerAndTheOwnersTopic() {
@@ -181,7 +181,7 @@ class TradingLearningConstraintsIT extends AbstractConstraintsIT {
 		assertOwnerDeletionRestricted("fk_trading_paper_trade_owner", owner);
 	}
 
-	// V73 risk reviews
+	// V113 risk reviews
 
 	@Test
 	void riskReviewNeedsAnOwnerAValidPeriodAndAPercentage() {

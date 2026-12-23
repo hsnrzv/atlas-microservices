@@ -6,7 +6,8 @@
   expected returns or market data**; a visible statement that results do not predict future performance), §12.2, §13.
   Shared rules: [README](README.md) §2–§4 (read first).
 - Package `dev.myatlas.tradinglearning`, table prefix `trading_`, path prefix `/api/v1/trading`, OpenAPI tag
-  `Trading learning`, Flyway **V70–V79** (uses V70–V73). Merges last.
+  `Trading learning`, Flyway **V110–V113**: planned as V70–V73, renumbered because relationship merged as V100–V101
+  before it and Flyway runs without `outOfOrder` (README §3).
 - Allowed dependencies: `shared`, `goals`.
 
 ## 1. Bounded context
@@ -20,20 +21,20 @@ Instruments are free text; nothing is fetched, priced or recommended. Every summ
 
 ## 2. Tables (PLAN-DATABASE §6.3g)
 
-**V70 `trading_topic`** — `name varchar(120) not null` (`ux_trading_topic_owner_name`, `lower(name)`),
+**V110 `trading_topic`** — `name varchar(120) not null` (`ux_trading_topic_owner_name`, `lower(name)`),
 `area varchar(24) not null` (`TECHNICAL_ANALYSIS`, `FUNDAMENTAL_ANALYSIS`, `MACRO`, `RISK_MANAGEMENT`,
 `PSYCHOLOGY`, `ROUTINE_AND_REVIEW`, `OTHER`), `status varchar(16) not null` (`TO_LEARN`, `LEARNING`, `PRACTISING`,
 `DONE`), `self_assessed_level smallint` (1–5), `goal_id`, `node_id`, `notes varchar(4000)`, `version`;
 `uq_trading_topic_owner_id_id` (FK target → `@NotViolable`).
 
-**V71 `trading_journal_entry`** — `occurred_on date not null`, `kind varchar(16) not null` (`STUDY`, `REFLECTION`,
+**V111 `trading_journal_entry`** — `occurred_on date not null`, `kind varchar(16) not null` (`STUDY`, `REFLECTION`,
 `RULE_CHANGE`, `OTHER`), `title varchar(160) not null`, `body varchar(8000)`, `study_minutes integer` (1–1440),
 `topic_id uuid` (FK `fk_trading_journal_entry_topic` (`owner_id, topic_id`) → `trading_topic (owner_id, id)`
 `on delete set null (topic_id)`, PostgreSQL 15+ column list, so deleting a topic keeps the entry; the entry's
 version is not increased by the database, which is acceptable because the topic reference is informational),
 `version`.
 
-**V72 `trading_paper_trade`** — `mode varchar(8) not null` (`PAPER`, `REAL`; `REAL` is a journal record only),
+**V112 `trading_paper_trade`** — `mode varchar(8) not null` (`PAPER`, `REAL`; `REAL` is a journal record only),
 `instrument varchar(60) not null` (free text), `direction varchar(8) not null` (`LONG`, `SHORT`),
 `opened_on date not null`, `closed_on date` (≥ opened), `entry_price numeric(19,6) not null` (`> 0`),
 `exit_price numeric(19,6)` (required iff closed), `quantity numeric(19,6) not null` (`> 0`),
@@ -42,7 +43,7 @@ version is not increased by the database, which is acceptable because the topic 
 `version`; index
 (`owner_id, opened_on desc`).
 
-**V73 `trading_risk_review`** — `reviewed_on date not null`, `period_from date not null`, `period_to date not
+**V113 `trading_risk_review`** — `reviewed_on date not null`, `period_from date not null`, `period_to date not
 null` (≥ from), `rules_followed boolean not null`, `max_risk_per_trade_percent numeric(5,2)` (0–100, the owner's
 rule), `notes varchar(4000)`, `version`.
 
@@ -85,11 +86,11 @@ Path variables: `{tradingTopicId}`, `{journalEntryId}`, `{paperTradeId}`, `{risk
 | ID | Item |
 |---|---|
 | BE-8.60 | Plan — done |
-| BE-8.61 | V70 topics; CRUD; goal links |
-| BE-8.62 | V71 journal; CRUD; topic reference and topic delete behaviour |
-| BE-8.63 | V72 paper trades; CRUD; `TradeResultCalculator` + unit test |
+| BE-8.61 | V110 topics; CRUD; goal links |
+| BE-8.62 | V111 journal; CRUD; topic reference and topic delete behaviour |
+| BE-8.63 | V112 paper trades; CRUD; `TradeResultCalculator` + unit test |
 | BE-8.64 | `GET /trading/trades/summary` |
-| BE-8.65 | V73 risk reviews; CRUD |
+| BE-8.65 | V113 risk reviews; CRUD |
 | BE-8.66 | `GoalCleanup` listeners |
 | BE-8.69 | Exit: `TradingLearningIT`, `TradingLearningConstraintsIT`, `TradingLearningSecurityIT`, snapshot, docs |
 
