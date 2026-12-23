@@ -17,7 +17,7 @@
 | 4 | `freelance` (`dev.myatlas.freelance`) | [freelance.md](freelance.md) | BE-8.30…8.39 | V40–V49 | `feat/phase-8-freelance` | 8.4 |
 | 5 | `property` (`dev.myatlas.property`) | [property.md](property.md) | BE-8.40…8.49 | V90–V92 (renumbered from V50–V59, merged after hobbies took V80–V82) | `feat/phase-8-property` | 8.5 |
 | 6 | `relationship` (`dev.myatlas.relationship`) | [relationship.md](relationship.md) | BE-8.50…8.59 | V100–V101 (renumbered from V60–V69, merged after property took V90–V92) | `feat/phase-8-relationship` | 8.6 |
-| 7 | `tradinglearning` (`dev.myatlas.tradinglearning`) | [trading-learning.md](trading-learning.md) | BE-8.60…8.69 | V70–V79 | `feat/phase-8-trading-learning` | 8.7 |
+| 7 | `tradinglearning` (`dev.myatlas.tradinglearning`) | [trading-learning.md](trading-learning.md) | BE-8.60…8.69 | V110–V113 (renumbered from V70–V79, merged after relationship took V100–V101) | `feat/phase-8-trading-learning` | 8.7 |
 
 Worktrees live next to the main checkout in `../atlas-microservices-worktrees/<module>` (one per branch). Each
 extension is **one PR with one commit per backlog item**, like `career` and Phase 6. `x0` is the plan (this

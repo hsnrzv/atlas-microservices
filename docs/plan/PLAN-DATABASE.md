@@ -94,7 +94,7 @@ FKs except `owner_id` → `profile_app_user`.**
 | `freelance` | `freelance_` | `freelance_profile`, `freelance_project`, `freelance_time_entry`, `freelance_project_income` | 8 |
 | `property` | `property_` | `property_candidate`, `property_cost_item`, `property_financing_option` | 8 |
 | `relationship` (planned) | `relationship_` | `relationship_living_plan`, `relationship_plan_requirement` | 8 |
-| `tradinglearning` (planned) | `trading_` | `trading_topic`, `trading_journal_entry`, `trading_paper_trade`, `trading_risk_review` | 8 |
+| `tradinglearning` | `trading_` | `trading_topic`, `trading_journal_entry`, `trading_paper_trade`, `trading_risk_review` | 8 |
 | `dashboard` | `dashboard_` | none (computed per request, PLAN-BACKEND B-13) | — |
 | framework | — | `flyway_schema_history` (Phase 1); `spring_session*` (Phase 9 BFF) and the Spring Modulith event publication table (PLAN-BACKEND B-5), both created by Flyway migrations, not by framework auto-initialisers | 1 / later |
 
@@ -117,7 +117,7 @@ Logical cross-module references (no FK, indexed):
 | `finance_goal_impact.goal_id`, `.node_id` | `goal`, `goal_node` | Validated via goals' published API on write; synchronous listener on `GoalDeleted` removes/blocks impacts (rule decided in Phase 6: delete planned impacts, keep realised baseline items and clear the link) |
 | `capacity_time_plan.goal_id`, `.node_id` | `goal`, `goal_node` | Same; plans of deleted goals/nodes are removed |
 | `career_profile.goal_id`, `career_skill.goal_id`/`.node_id`, `career_learning_item.goal_id`/`.node_id` | `goal`, `goal_node` | Validated via `GoalQueries` on write; synchronous listeners on `GoalDeleted`/`GoalNodesDeleted` clear the reference (the career record stays) |
-| `goal_id`/`node_id` of the extension tables `hobby`, `fitness_profile`, `fitness_metric`, `freelance_profile`, `freelance_project`, `property_candidate`, `relationship_living_plan`, `trading_topic` (planned) | `goal`, `goal_node` | As career: validated via `GoalQueries` on write; listeners on `GoalDeleted`/`GoalNodesDeleted` clear the reference |
+| `goal_id`/`node_id` of the extension tables `hobby`, `fitness_profile`, `fitness_metric`, `freelance_profile`, `freelance_project`, `property_candidate`, `relationship_living_plan`, `trading_topic` | `goal`, `goal_node` | As career: validated via `GoalQueries` on write; listeners on `GoalDeleted`/`GoalNodesDeleted` clear the reference |
 | `freelance_project_income.impact_id` | `finance_goal_impact` | Validated via `FinanceQueries.goalImpacts` on write (`INCOME` only); finance publishes no deletion event, so links to deleted impacts are ignored on read and dropped on the next write |
 | `goal_ikigai_area.area_key` | canonical Life Dimension keys | Fixed key list (`CHECK`); `ikigai` owns only per-owner display settings |
 
@@ -272,10 +272,13 @@ named constraints are in the plan files (§2 there); every table has `owner_id`,
 | `relationship_living_plan` | FK owner, `title` (≤ 160, not blank), `current_arrangement`/`target_arrangement` (`LIVING_ALONE`, `WITH_PARTNER`, `WITH_FAMILY`, `SHARED_FLAT`, `OTHER`; different unless `OTHER`), `target_date` + precision (`DAY`/`MONTH`/`QUARTER`/`YEAR`, both or neither, normalised), `status` (`EXPLORING`, `PLANNED`, `IN_PROGRESS`, `DONE`, `DROPPED`), `goal_id`/`node_id` (logical; node needs goal), `notes` (≤ 4,000), `version`; `uq (owner_id, id)` for the requirement FK; `ix (owner_id, goal_id)` |
 | `relationship_plan_requirement` | PK (`plan_id`, `position` 0–49), `owner_id`; composite FK `(owner_id, plan_id)` CASCADE; `text` (≤ 300, not blank), `category` (`HOUSING`, `FINANCIAL`, `PRACTICAL`, `AGREEMENT`, `OTHER`), `met BOOLEAN NOT NULL DEFAULT FALSE`; replaced as a whole with the plan's `PUT`, at most 50 |
 
-#### 6.3g trading learning (V70–V79, planned)
+#### 6.3g trading learning (V110–V113, implemented; planned as V70–V79, renumbered after relationship merged as V100–V101)
 
-`trading_topic`, `trading_journal_entry` and `trading_paper_trade` (topic FK `ON DELETE SET NULL (topic_id)`),
-`trading_risk_review` — [plan](../implementation/phase-8/trading-learning.md) §2.
+`trading_topic` (name unique per owner ignoring case, `uq_trading_topic_owner_id_id` as composite FK target),
+`trading_journal_entry` and `trading_paper_trade` (owner-checked topic FK `(owner_id, topic_id)` with
+`ON DELETE SET NULL (topic_id)`; trade checks for the closed pair, close after open, positive prices and the stop
+side), `trading_risk_review` (period and 0–100 percentage checks). Owner FKs are `RESTRICT`; every constraint has a
+negative test in `TradingLearningConstraintsIT` — [plan](../implementation/phase-8/trading-learning.md) §2.
 
 ### 6.4 Validated DDL sketch (goals)
 

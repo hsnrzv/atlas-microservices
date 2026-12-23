@@ -4575,6 +4575,66 @@
         "required" : [ "content", "page" ],
         "type" : "object"
       },
+      "PageResponseTradingJournalEntry" : {
+        "properties" : {
+          "content" : {
+            "items" : {
+              "$ref" : "#/components/schemas/TradingJournalEntry"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "$ref" : "#/components/schemas/PageMetadata"
+          }
+        },
+        "required" : [ "content", "page" ],
+        "type" : "object"
+      },
+      "PageResponseTradingPaperTrade" : {
+        "properties" : {
+          "content" : {
+            "items" : {
+              "$ref" : "#/components/schemas/TradingPaperTrade"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "$ref" : "#/components/schemas/PageMetadata"
+          }
+        },
+        "required" : [ "content", "page" ],
+        "type" : "object"
+      },
+      "PageResponseTradingRiskReview" : {
+        "properties" : {
+          "content" : {
+            "items" : {
+              "$ref" : "#/components/schemas/TradingRiskReview"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "$ref" : "#/components/schemas/PageMetadata"
+          }
+        },
+        "required" : [ "content", "page" ],
+        "type" : "object"
+      },
+      "PageResponseTradingTopic" : {
+        "properties" : {
+          "content" : {
+            "items" : {
+              "$ref" : "#/components/schemas/TradingTopic"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "$ref" : "#/components/schemas/PageMetadata"
+          }
+        },
+        "required" : [ "content", "page" ],
+        "type" : "object"
+      },
       "PersonalContext" : {
         "properties" : {
           "height" : {
@@ -6459,6 +6519,559 @@
           }
         },
         "required" : [ "areaKey", "date", "goalId", "goalTitle", "nodeId", "nodeType", "parentId", "progress", "status", "title" ],
+        "type" : "object"
+      },
+      "TradingJournalEntry" : {
+        "properties" : {
+          "body" : {
+            "type" : [ "string", "null" ]
+          },
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "kind" : {
+            "enum" : [ "STUDY", "REFLECTION", "RULE_CHANGE", "OTHER" ],
+            "type" : "string"
+          },
+          "occurredOn" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "studyMinutes" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "tradingTopicId" : {
+            "description" : "Cleared when the topic is deleted",
+            "format" : "uuid",
+            "type" : [ "string", "null" ]
+          },
+          "updatedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "version" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "body", "createdAt", "id", "kind", "occurredOn", "studyMinutes", "title", "tradingTopicId", "updatedAt", "version" ],
+        "type" : "object"
+      },
+      "TradingJournalEntryRequest" : {
+        "properties" : {
+          "body" : {
+            "maxLength" : 8000,
+            "minLength" : 0,
+            "type" : [ "string", "null" ]
+          },
+          "kind" : {
+            "enum" : [ "STUDY", "REFLECTION", "RULE_CHANGE", "OTHER" ],
+            "type" : "string"
+          },
+          "occurredOn" : {
+            "description" : "Not in the future",
+            "format" : "date",
+            "type" : "string"
+          },
+          "studyMinutes" : {
+            "description" : "Minutes studied on that day",
+            "format" : "int32",
+            "maximum" : 1440,
+            "minimum" : 1,
+            "type" : [ "integer", "null" ]
+          },
+          "title" : {
+            "example" : "Read about position sizing",
+            "maxLength" : 160,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "tradingTopicId" : {
+            "description" : "One of the owner's trading topics",
+            "format" : "uuid",
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "kind", "occurredOn", "title" ],
+        "type" : "object"
+      },
+      "TradingPaperTrade" : {
+        "properties" : {
+          "closedOn" : {
+            "format" : "date",
+            "type" : [ "string", "null" ]
+          },
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "direction" : {
+            "enum" : [ "LONG", "SHORT" ],
+            "type" : "string"
+          },
+          "entryPrice" : {
+            "description" : "Decimal in plain notation, sent as a JSON string",
+            "example" : "1250.00",
+            "pattern" : "^-?\\d{1,13}(\\.\\d{1,4})?$",
+            "type" : "string"
+          },
+          "exitPrice" : {
+            "description" : "Decimal in plain notation, sent as a JSON string",
+            "example" : "1250.00",
+            "pattern" : "^-?\\d{1,13}(\\.\\d{1,4})?$",
+            "type" : [ "string", "null" ]
+          },
+          "fees" : {
+            "description" : "Decimal in plain notation, sent as a JSON string",
+            "example" : "1250.00",
+            "pattern" : "^-?\\d{1,13}(\\.\\d{1,4})?$",
+            "type" : [ "string", "null" ]
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "initialRisk" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/Money"
+            }, {
+              "type" : "null"
+            } ],
+            "description" : "|entry - stop| x quantity; null without a stop"
+          },
+          "instrument" : {
+            "type" : "string"
+          },
+          "lessons" : {
+            "type" : [ "string", "null" ]
+          },
+          "mode" : {
+            "enum" : [ "PAPER", "REAL" ],
+            "type" : "string"
+          },
+          "open" : {
+            "description" : "closedOn is null",
+            "type" : "boolean"
+          },
+          "openedOn" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "quantity" : {
+            "description" : "Decimal in plain notation, sent as a JSON string",
+            "example" : "1250.00",
+            "pattern" : "^-?\\d{1,13}(\\.\\d{1,4})?$",
+            "type" : "string"
+          },
+          "rMultiple" : {
+            "description" : "result / initialRisk, 2 decimals; null while open or without a stop",
+            "example" : "1.07",
+            "pattern" : "^-?\\d{1,13}(\\.\\d{1,4})?$",
+            "type" : [ "string", "null" ]
+          },
+          "rationale" : {
+            "type" : [ "string", "null" ]
+          },
+          "result" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/Money"
+            }, {
+              "type" : "null"
+            } ],
+            "description" : "(exit - entry) x quantity x (+1 LONG / -1 SHORT) - fees; null while open"
+          },
+          "resultPercent" : {
+            "description" : "result / (entry x quantity) x 100, 2 decimals; null while open",
+            "example" : "1.75",
+            "pattern" : "^-?\\d{1,13}(\\.\\d{1,4})?$",
+            "type" : [ "string", "null" ]
+          },
+          "setup" : {
+            "type" : [ "string", "null" ]
+          },
+          "stopPrice" : {
+            "description" : "Decimal in plain notation, sent as a JSON string",
+            "example" : "1250.00",
+            "pattern" : "^-?\\d{1,13}(\\.\\d{1,4})?$",
+            "type" : [ "string", "null" ]
+          },
+          "tradingTopicId" : {
+            "description" : "Cleared when the topic is deleted",
+            "format" : "uuid",
+            "type" : [ "string", "null" ]
+          },
+          "updatedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "version" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "closedOn", "createdAt", "currency", "direction", "entryPrice", "exitPrice", "fees", "id", "initialRisk", "instrument", "lessons", "mode", "open", "openedOn", "quantity", "rMultiple", "rationale", "result", "resultPercent", "setup", "stopPrice", "tradingTopicId", "updatedAt", "version" ],
+        "type" : "object"
+      },
+      "TradingPaperTradeRequest" : {
+        "properties" : {
+          "closedOn" : {
+            "description" : "Not before openedOn, not in the future; together with exitPrice or not at all",
+            "format" : "date",
+            "type" : [ "string", "null" ]
+          },
+          "currency" : {
+            "example" : "EUR",
+            "pattern" : "^[A-Z]{3}$",
+            "type" : "string"
+          },
+          "direction" : {
+            "enum" : [ "LONG", "SHORT" ],
+            "type" : "string"
+          },
+          "entryPrice" : {
+            "description" : "> 0, at most 6 decimals",
+            "example" : "18250.5",
+            "pattern" : "^-?\\d{1,13}(\\.\\d{1,4})?$",
+            "type" : "string"
+          },
+          "exitPrice" : {
+            "description" : "> 0; required iff closedOn is set",
+            "example" : "18410",
+            "pattern" : "^-?\\d{1,13}(\\.\\d{1,4})?$",
+            "type" : [ "string", "null" ]
+          },
+          "fees" : {
+            "description" : ">= 0 in the trade currency, at most 4 decimals",
+            "example" : "4.50",
+            "pattern" : "^-?\\d{1,13}(\\.\\d{1,4})?$",
+            "type" : [ "string", "null" ]
+          },
+          "instrument" : {
+            "description" : "Free text; never looked up or priced",
+            "example" : "DAX",
+            "maxLength" : 60,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "lessons" : {
+            "maxLength" : 4000,
+            "minLength" : 0,
+            "type" : [ "string", "null" ]
+          },
+          "mode" : {
+            "description" : "Default PAPER; REAL is a journal record of a real trade only",
+            "enum" : [ "PAPER", "REAL" ],
+            "type" : [ "string", "null" ]
+          },
+          "openedOn" : {
+            "description" : "Not in the future",
+            "format" : "date",
+            "type" : "string"
+          },
+          "quantity" : {
+            "description" : "> 0, at most 6 decimals",
+            "example" : "2",
+            "pattern" : "^-?\\d{1,13}(\\.\\d{1,4})?$",
+            "type" : "string"
+          },
+          "rationale" : {
+            "maxLength" : 4000,
+            "minLength" : 0,
+            "type" : [ "string", "null" ]
+          },
+          "setup" : {
+            "maxLength" : 160,
+            "minLength" : 0,
+            "type" : [ "string", "null" ]
+          },
+          "stopPrice" : {
+            "description" : "The owner's stop: below the entry for LONG, above it for SHORT",
+            "example" : "18100",
+            "pattern" : "^-?\\d{1,13}(\\.\\d{1,4})?$",
+            "type" : [ "string", "null" ]
+          },
+          "tradingTopicId" : {
+            "description" : "One of the owner's trading topics",
+            "format" : "uuid",
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "currency", "direction", "entryPrice", "instrument", "openedOn", "quantity" ],
+        "type" : "object"
+      },
+      "TradingRiskReview" : {
+        "properties" : {
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "maxRiskPerTradePercent" : {
+            "description" : "Decimal in plain notation, sent as a JSON string",
+            "example" : "1250.00",
+            "pattern" : "^-?\\d{1,13}(\\.\\d{1,4})?$",
+            "type" : [ "string", "null" ]
+          },
+          "notes" : {
+            "type" : [ "string", "null" ]
+          },
+          "periodFrom" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "periodTo" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "reviewedOn" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "rulesFollowed" : {
+            "type" : "boolean"
+          },
+          "updatedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "version" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "createdAt", "id", "maxRiskPerTradePercent", "notes", "periodFrom", "periodTo", "reviewedOn", "rulesFollowed", "updatedAt", "version" ],
+        "type" : "object"
+      },
+      "TradingRiskReviewRequest" : {
+        "properties" : {
+          "maxRiskPerTradePercent" : {
+            "description" : "The owner's own rule for the maximum risk per trade, in percent; never suggested",
+            "example" : "1.5",
+            "maximum" : 100,
+            "minimum" : 0,
+            "pattern" : "^-?\\d{1,13}(\\.\\d{1,4})?$",
+            "type" : [ "string", "null" ]
+          },
+          "notes" : {
+            "maxLength" : 4000,
+            "minLength" : 0,
+            "type" : [ "string", "null" ]
+          },
+          "periodFrom" : {
+            "description" : "Not in the future",
+            "format" : "date",
+            "type" : "string"
+          },
+          "periodTo" : {
+            "description" : "Not before periodFrom, not in the future",
+            "format" : "date",
+            "type" : "string"
+          },
+          "reviewedOn" : {
+            "description" : "Not in the future",
+            "format" : "date",
+            "type" : "string"
+          },
+          "rulesFollowed" : {
+            "description" : "Whether the owner followed their own rules in the period",
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "periodFrom", "periodTo", "reviewedOn", "rulesFollowed" ],
+        "type" : "object"
+      },
+      "TradingTopic" : {
+        "properties" : {
+          "area" : {
+            "$ref" : "#/components/schemas/TradingTopicArea"
+          },
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "goalId" : {
+            "format" : "uuid",
+            "type" : [ "string", "null" ]
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "nodeId" : {
+            "format" : "uuid",
+            "type" : [ "string", "null" ]
+          },
+          "notes" : {
+            "type" : [ "string", "null" ]
+          },
+          "selfAssessedLevel" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          },
+          "status" : {
+            "enum" : [ "TO_LEARN", "LEARNING", "PRACTISING", "DONE" ],
+            "type" : "string"
+          },
+          "studyMinutes" : {
+            "description" : "Sum of studyMinutes of the journal entries linked to the topic",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "updatedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "version" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "area", "createdAt", "goalId", "id", "name", "nodeId", "notes", "selfAssessedLevel", "status", "studyMinutes", "updatedAt", "version" ],
+        "type" : "object"
+      },
+      "TradingTopicArea" : {
+        "enum" : [ "TECHNICAL_ANALYSIS", "FUNDAMENTAL_ANALYSIS", "MACRO", "RISK_MANAGEMENT", "PSYCHOLOGY", "ROUTINE_AND_REVIEW", "OTHER" ],
+        "type" : "string"
+      },
+      "TradingTopicRequest" : {
+        "properties" : {
+          "area" : {
+            "$ref" : "#/components/schemas/TradingTopicArea"
+          },
+          "goalId" : {
+            "format" : "uuid",
+            "type" : [ "string", "null" ]
+          },
+          "name" : {
+            "example" : "Position sizing",
+            "maxLength" : 120,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "nodeId" : {
+            "description" : "A node of goalId, e.g. the learning milestone",
+            "format" : "uuid",
+            "type" : [ "string", "null" ]
+          },
+          "notes" : {
+            "maxLength" : 4000,
+            "minLength" : 0,
+            "type" : [ "string", "null" ]
+          },
+          "selfAssessedLevel" : {
+            "description" : "The owner's own judgement: 1 beginner to 5 expert",
+            "format" : "int32",
+            "maximum" : 5,
+            "minimum" : 1,
+            "type" : [ "integer", "null" ]
+          },
+          "status" : {
+            "description" : "Default TO_LEARN",
+            "enum" : [ "TO_LEARN", "LEARNING", "PRACTISING", "DONE" ],
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "area", "name" ],
+        "type" : "object"
+      },
+      "TradingTradeSummary" : {
+        "properties" : {
+          "currencies" : {
+            "description" : "One entry per currency of the selected trades, ordered by currency",
+            "items" : {
+              "$ref" : "#/components/schemas/TradingTradeSummaryCurrency"
+            },
+            "type" : "array"
+          },
+          "disclaimer" : {
+            "type" : "string"
+          },
+          "from" : {
+            "description" : "Earliest openedOn included, as requested",
+            "format" : "date",
+            "type" : [ "string", "null" ]
+          },
+          "mode" : {
+            "enum" : [ "PAPER", "REAL" ],
+            "type" : "string"
+          },
+          "to" : {
+            "description" : "Latest openedOn included, as requested",
+            "format" : "date",
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "currencies", "disclaimer", "from", "mode", "to" ],
+        "type" : "object"
+      },
+      "TradingTradeSummaryCurrency" : {
+        "properties" : {
+          "averageRMultiple" : {
+            "description" : "Mean R-multiple of the closed trades with a stop, 2 decimals; null if none",
+            "example" : "0.85",
+            "pattern" : "^-?\\d{1,13}(\\.\\d{1,4})?$",
+            "type" : [ "string", "null" ]
+          },
+          "averageResult" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/Money"
+            }, {
+              "type" : "null"
+            } ],
+            "description" : "totalResult / closedTrades; null without closed trades"
+          },
+          "closedTrades" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "currency" : {
+            "example" : "EUR",
+            "type" : "string"
+          },
+          "losses" : {
+            "description" : "Closed trades with result < 0",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "openTrades" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalResult" : {
+            "$ref" : "#/components/schemas/Money",
+            "description" : "Sum of the closed trades' results"
+          },
+          "winRatePercent" : {
+            "description" : "wins / closedTrades x 100, 2 decimals; null without closed trades",
+            "example" : "60.00",
+            "pattern" : "^-?\\d{1,13}(\\.\\d{1,4})?$",
+            "type" : [ "string", "null" ]
+          },
+          "wins" : {
+            "description" : "Closed trades with result > 0",
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "averageRMultiple", "averageResult", "closedTrades", "currency", "losses", "openTrades", "totalResult", "winRatePercent", "wins" ],
         "type" : "object"
       },
       "UnlockConditionRequest" : {
@@ -20823,6 +21436,1975 @@
         },
         "summary" : "Goals and nodes with their planned dates; from/to filter dated items only (FQ-14)",
         "tags" : [ "Timeline and rewards" ]
+      }
+    },
+    "/api/v1/trading/journal" : {
+      "get" : {
+        "operationId" : "listTradingJournalEntries",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "from",
+          "required" : false,
+          "schema" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "to",
+          "required" : false,
+          "schema" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "kind",
+          "required" : false,
+          "schema" : {
+            "items" : {
+              "enum" : [ "STUDY", "REFLECTION", "RULE_CHANGE", "OTHER" ],
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        }, {
+          "in" : "query",
+          "name" : "tradingTopicId",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "sort",
+          "required" : false,
+          "schema" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseTradingJournalEntry"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Malformed request or validation failed"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Authentication required"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected error (INTERNAL_ERROR, with traceId)"
+          }
+        },
+        "summary" : "The owner's trading journal (default sort: occurredOn desc; from/to inclusive)",
+        "tags" : [ "Trading learning" ]
+      },
+      "post" : {
+        "operationId" : "createTradingJournalEntry",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TradingJournalEntryRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TradingJournalEntry"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Malformed request or validation failed"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Authentication required"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflict with the current state"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Business rule violated"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected error (INTERNAL_ERROR, with traceId)"
+          }
+        },
+        "summary" : "Add a study note, reflection or rule change",
+        "tags" : [ "Trading learning" ]
+      }
+    },
+    "/api/v1/trading/journal/{journalEntryId}" : {
+      "delete" : {
+        "operationId" : "deleteTradingJournalEntry",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "journalEntryId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "If-Match",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Malformed request or validation failed"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Authentication required"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Resource not found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflict with the current state"
+          },
+          "412" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Stale If-Match (VERSION_CONFLICT); the current ETag is returned"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Business rule violated"
+          },
+          "428" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Missing If-Match (PRECONDITION_REQUIRED)"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected error (INTERNAL_ERROR, with traceId)"
+          }
+        },
+        "summary" : "Delete a journal entry",
+        "tags" : [ "Trading learning" ]
+      },
+      "get" : {
+        "operationId" : "getTradingJournalEntry",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "journalEntryId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TradingJournalEntry"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Malformed request or validation failed"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Authentication required"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Resource not found"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected error (INTERNAL_ERROR, with traceId)"
+          }
+        },
+        "summary" : "A journal entry",
+        "tags" : [ "Trading learning" ]
+      },
+      "put" : {
+        "operationId" : "replaceTradingJournalEntry",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "journalEntryId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "If-Match",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TradingJournalEntryRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TradingJournalEntry"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Malformed request or validation failed"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Authentication required"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Resource not found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflict with the current state"
+          },
+          "412" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Stale If-Match (VERSION_CONFLICT); the current ETag is returned"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Business rule violated"
+          },
+          "428" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Missing If-Match (PRECONDITION_REQUIRED)"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected error (INTERNAL_ERROR, with traceId)"
+          }
+        },
+        "summary" : "Replace a journal entry",
+        "tags" : [ "Trading learning" ]
+      }
+    },
+    "/api/v1/trading/risk-reviews" : {
+      "get" : {
+        "operationId" : "listTradingRiskReviews",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "sort",
+          "required" : false,
+          "schema" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseTradingRiskReview"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Malformed request or validation failed"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Authentication required"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected error (INTERNAL_ERROR, with traceId)"
+          }
+        },
+        "summary" : "The owner's risk reviews (default sort: reviewedOn desc)",
+        "tags" : [ "Trading learning" ]
+      },
+      "post" : {
+        "operationId" : "createTradingRiskReview",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TradingRiskReviewRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TradingRiskReview"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Malformed request or validation failed"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Authentication required"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflict with the current state"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Business rule violated"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected error (INTERNAL_ERROR, with traceId)"
+          }
+        },
+        "summary" : "Record a review of the owner's own risk rules",
+        "tags" : [ "Trading learning" ]
+      }
+    },
+    "/api/v1/trading/risk-reviews/{riskReviewId}" : {
+      "delete" : {
+        "operationId" : "deleteTradingRiskReview",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "riskReviewId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "If-Match",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Malformed request or validation failed"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Authentication required"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Resource not found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflict with the current state"
+          },
+          "412" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Stale If-Match (VERSION_CONFLICT); the current ETag is returned"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Business rule violated"
+          },
+          "428" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Missing If-Match (PRECONDITION_REQUIRED)"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected error (INTERNAL_ERROR, with traceId)"
+          }
+        },
+        "summary" : "Delete a risk review",
+        "tags" : [ "Trading learning" ]
+      },
+      "get" : {
+        "operationId" : "getTradingRiskReview",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "riskReviewId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TradingRiskReview"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Malformed request or validation failed"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Authentication required"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Resource not found"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected error (INTERNAL_ERROR, with traceId)"
+          }
+        },
+        "summary" : "A risk review",
+        "tags" : [ "Trading learning" ]
+      },
+      "put" : {
+        "operationId" : "replaceTradingRiskReview",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "riskReviewId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "If-Match",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TradingRiskReviewRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TradingRiskReview"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Malformed request or validation failed"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Authentication required"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Resource not found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflict with the current state"
+          },
+          "412" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Stale If-Match (VERSION_CONFLICT); the current ETag is returned"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Business rule violated"
+          },
+          "428" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Missing If-Match (PRECONDITION_REQUIRED)"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected error (INTERNAL_ERROR, with traceId)"
+          }
+        },
+        "summary" : "Replace a risk review",
+        "tags" : [ "Trading learning" ]
+      }
+    },
+    "/api/v1/trading/topics" : {
+      "get" : {
+        "operationId" : "listTradingTopics",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "status",
+          "required" : false,
+          "schema" : {
+            "items" : {
+              "enum" : [ "TO_LEARN", "LEARNING", "PRACTISING", "DONE" ],
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        }, {
+          "in" : "query",
+          "name" : "area",
+          "required" : false,
+          "schema" : {
+            "items" : {
+              "$ref" : "#/components/schemas/TradingTopicArea"
+            },
+            "type" : "array"
+          }
+        }, {
+          "in" : "query",
+          "name" : "goalId",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "sort",
+          "required" : false,
+          "schema" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseTradingTopic"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Malformed request or validation failed"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Authentication required"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected error (INTERNAL_ERROR, with traceId)"
+          }
+        },
+        "summary" : "The owner's trading topics (default sort: area, name)",
+        "tags" : [ "Trading learning" ]
+      },
+      "post" : {
+        "operationId" : "createTradingTopic",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TradingTopicRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TradingTopic"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Malformed request or validation failed"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Authentication required"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflict with the current state"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Business rule violated"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected error (INTERNAL_ERROR, with traceId)"
+          }
+        },
+        "summary" : "Add a trading topic to study",
+        "tags" : [ "Trading learning" ]
+      }
+    },
+    "/api/v1/trading/topics/{tradingTopicId}" : {
+      "delete" : {
+        "operationId" : "deleteTradingTopic",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "tradingTopicId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "If-Match",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Malformed request or validation failed"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Authentication required"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Resource not found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflict with the current state"
+          },
+          "412" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Stale If-Match (VERSION_CONFLICT); the current ETag is returned"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Business rule violated"
+          },
+          "428" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Missing If-Match (PRECONDITION_REQUIRED)"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected error (INTERNAL_ERROR, with traceId)"
+          }
+        },
+        "summary" : "Delete a trading topic; its journal entries and trades stay without the topic",
+        "tags" : [ "Trading learning" ]
+      },
+      "get" : {
+        "operationId" : "getTradingTopic",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "tradingTopicId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TradingTopic"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Malformed request or validation failed"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Authentication required"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Resource not found"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected error (INTERNAL_ERROR, with traceId)"
+          }
+        },
+        "summary" : "A trading topic",
+        "tags" : [ "Trading learning" ]
+      },
+      "put" : {
+        "operationId" : "replaceTradingTopic",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "tradingTopicId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "If-Match",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TradingTopicRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TradingTopic"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Malformed request or validation failed"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Authentication required"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Resource not found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflict with the current state"
+          },
+          "412" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Stale If-Match (VERSION_CONFLICT); the current ETag is returned"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Business rule violated"
+          },
+          "428" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Missing If-Match (PRECONDITION_REQUIRED)"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected error (INTERNAL_ERROR, with traceId)"
+          }
+        },
+        "summary" : "Replace a trading topic",
+        "tags" : [ "Trading learning" ]
+      }
+    },
+    "/api/v1/trading/trades" : {
+      "get" : {
+        "operationId" : "listTradingPaperTrades",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "mode",
+          "required" : false,
+          "schema" : {
+            "enum" : [ "PAPER", "REAL" ],
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "open",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean"
+          }
+        }, {
+          "in" : "query",
+          "name" : "from",
+          "required" : false,
+          "schema" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "to",
+          "required" : false,
+          "schema" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "sort",
+          "required" : false,
+          "schema" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseTradingPaperTrade"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Malformed request or validation failed"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Authentication required"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected error (INTERNAL_ERROR, with traceId)"
+          }
+        },
+        "summary" : "The owner's trade log (default sort: openedOn desc; from/to apply to openedOn, inclusive)",
+        "tags" : [ "Trading learning" ]
+      },
+      "post" : {
+        "operationId" : "createTradingPaperTrade",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TradingPaperTradeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TradingPaperTrade"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Malformed request or validation failed"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Authentication required"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflict with the current state"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Business rule violated"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected error (INTERNAL_ERROR, with traceId)"
+          }
+        },
+        "summary" : "Log a paper trade, or a real trade written down for review",
+        "tags" : [ "Trading learning" ]
+      }
+    },
+    "/api/v1/trading/trades/summary" : {
+      "get" : {
+        "operationId" : "getTradingTradeSummary",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "mode",
+          "required" : false,
+          "schema" : {
+            "enum" : [ "PAPER", "REAL" ],
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "from",
+          "required" : false,
+          "schema" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "to",
+          "required" : false,
+          "schema" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TradingTradeSummary"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Malformed request or validation failed"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Authentication required"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected error (INTERNAL_ERROR, with traceId)"
+          }
+        },
+        "summary" : "Deterministic summary per currency (mode defaults to PAPER; from/to apply to openedOn); a learning record, not advice",
+        "tags" : [ "Trading learning" ]
+      }
+    },
+    "/api/v1/trading/trades/{paperTradeId}" : {
+      "delete" : {
+        "operationId" : "deleteTradingPaperTrade",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "paperTradeId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "If-Match",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Malformed request or validation failed"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Authentication required"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Resource not found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflict with the current state"
+          },
+          "412" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Stale If-Match (VERSION_CONFLICT); the current ETag is returned"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Business rule violated"
+          },
+          "428" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Missing If-Match (PRECONDITION_REQUIRED)"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected error (INTERNAL_ERROR, with traceId)"
+          }
+        },
+        "summary" : "Delete a logged trade",
+        "tags" : [ "Trading learning" ]
+      },
+      "get" : {
+        "operationId" : "getTradingPaperTrade",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "paperTradeId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TradingPaperTrade"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Malformed request or validation failed"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Authentication required"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Resource not found"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected error (INTERNAL_ERROR, with traceId)"
+          }
+        },
+        "summary" : "A logged trade with its derived result",
+        "tags" : [ "Trading learning" ]
+      },
+      "put" : {
+        "operationId" : "replaceTradingPaperTrade",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "paperTradeId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "If-Match",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TradingPaperTradeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TradingPaperTrade"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Malformed request or validation failed"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Authentication required"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Resource not found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflict with the current state"
+          },
+          "412" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Stale If-Match (VERSION_CONFLICT); the current ETag is returned"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Business rule violated"
+          },
+          "428" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Missing If-Match (PRECONDITION_REQUIRED)"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected error (INTERNAL_ERROR, with traceId)"
+          }
+        },
+        "summary" : "Replace a logged trade",
+        "tags" : [ "Trading learning" ]
       }
     }
   },

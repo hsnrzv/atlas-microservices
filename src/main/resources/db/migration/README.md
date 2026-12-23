@@ -112,4 +112,13 @@ Merged after property took V90–V92, so the migrations moved into the next free
 | `V100__relationship_create_living_plan.sql` | `relationship_living_plan`: a planned change of living arrangement (current/target arrangement, target date, status, logical goal/node link, notes); sensitive, no data about other people. |
 | `V101__relationship_create_plan_requirement.sql` | `relationship_plan_requirement`: the plan's ordered requirements (text, category, met), owner-checked composite FK, CASCADE with the plan. |
 
-### trading learning (V70–V79)
+### trading learning (V70–V79, renumbered to V110–V113)
+
+Merged after relationship took V100–V101, so the migrations moved into the next free range above them.
+
+| Migration | Content |
+|---|---|
+| `V110__tradinglearning_create_topic.sql` | `trading_topic`: study topics (name unique per owner ignoring case, area, status, self-assessed level 1–5, logical goal/node link). |
+| `V111__tradinglearning_create_journal_entry.sql` | `trading_journal_entry`: dated study/reflection/rule-change entries with optional study minutes and an owner-checked topic FK (`SET NULL` on topic deletion). |
+| `V112__tradinglearning_create_paper_trade.sql` | `trading_paper_trade`: paper or real trades as entered (prices, quantity, stop, fees, currency, setup, rationale, lessons); results are derived, never stored. |
+| `V113__tradinglearning_create_risk_review.sql` | `trading_risk_review`: periodic reviews (period, rules followed, max risk per trade percent). |
