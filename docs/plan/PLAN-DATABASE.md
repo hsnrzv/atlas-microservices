@@ -92,7 +92,7 @@ FKs except `owner_id` → `profile_app_user`.**
 | `hobbies` | `hobby_` | `hobby`, `hobby_level_assessment`, `hobby_practice_session` | 8 |
 | `fitness` (planned) | `fitness_` | `fitness_profile`, `fitness_metric`, `fitness_metric_entry`, `fitness_training_session`, `fitness_product_note` | 8 |
 | `freelance` | `freelance_` | `freelance_profile`, `freelance_project`, `freelance_time_entry`, `freelance_project_income` | 8 |
-| `property` (planned) | `property_` | `property_candidate`, `property_cost_item`, `property_financing_option` | 8 |
+| `property` | `property_` | `property_candidate`, `property_cost_item`, `property_financing_option` | 8 |
 | `relationship` (planned) | `relationship_` | `relationship_living_plan`, `relationship_plan_requirement` | 8 |
 | `tradinglearning` (planned) | `trading_` | `trading_topic`, `trading_journal_entry`, `trading_paper_trade`, `trading_risk_review` | 8 |
 | `dashboard` | `dashboard_` | none (computed per request, PLAN-BACKEND B-13) | — |
@@ -257,10 +257,13 @@ named constraints are in the plan files (§2 there); every table has `owner_id`,
 | `freelance_time_entry` | FK owner, composite FK `(owner_id, project_id)` CASCADE, `occurred_on DATE`, `duration_minutes` (1–1440), `note`, `version`; `ix (project_id, occurred_on DESC)` |
 | `freelance_project_income` | PK (`project_id`, `impact_id`), `owner_id`; composite FK `(owner_id, project_id)` CASCADE; `impact_id` is a logical reference to `finance_goal_impact`; `ux (owner_id, impact_id)`: one project per impact |
 
-#### 6.3e property (V50–V59, planned)
+#### 6.3e property (V90–V92, implemented; planned as V50–V59, renumbered after hobbies merged as V80–V82)
 
-`property_candidate`, `property_cost_item` (CASCADE), `property_financing_option` (CASCADE, at most one selected) —
-[plan](../implementation/phase-8/property.md) §2.
+| Table | Key columns and rules |
+|---|---|
+| `property_candidate` | FK owner, `title` (≤ 160, not blank), `location_label` (≤ 200, not blank), `listing_url` (`http(s)`, user-supplied, never fetched), `stage` (`IDEA`, `RESEARCHING`, `VIEWED`, `OFFER_MADE`, `PURCHASED`, `RENTED_OUT`, `REJECTED`), `currency` (ISO 4217), `purchase_price` (≥ 0), `living_area_sqm` (> 0), `expected_monthly_rent` (≥ 0), `vacancy_percent` (0–100), `estimate_date`, `goal_id`/`node_id` (logical; node needs goal), `notes` (≤ 4,000), `version`; `uq (owner_id, id)` for the child FKs; `ix (owner_id, updated_at desc)`, `ix (owner_id, goal_id)` |
+| `property_cost_item` | Composite FK `(owner_id, candidate_id)` CASCADE, `position` (≥ 0), `label` (≤ 120), `kind` (`ONE_TIME`, `MONTHLY`, `YEARLY`), `amount` (≥ 0); part of the candidate (no own version, ≤ 50 by the service) |
+| `property_financing_option` | Composite FK `(owner_id, candidate_id)` CASCADE, `position`, `label`, `principal` (> 0), `annual_interest_percent NUMERIC(6,3)` (0–30), `term_months` (1–600), `repayment` (`ANNUITY`, `INTEREST_ONLY`), `selected`; `ux (candidate_id) WHERE selected` (at most one selected; ≤ 10 by the service) |
 
 #### 6.3f relationship (V60–V69, planned)
 

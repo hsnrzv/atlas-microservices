@@ -785,10 +785,36 @@ Rules:
   `expectedMonthly`/`realisedMonthly` sum, per currency, the `MONTHLY` impacts that apply to a day of the period;
   other frequencies are listed only. Amounts are never converted between currencies.
 
-### 9.14 Property (Phase 8, extension 5, planned BE-8.41…BE-8.44)
+### 9.14 Property (Phase 8, extension 5, implemented BE-8.41…BE-8.44)
 
-`/api/v1/property`, tag `Property`: candidates with cost items and financing options, `GET …/evaluation`. See
-[the plan](../implementation/phase-8/property.md) §3.
+| Method | Path | Purpose |
+|---|---|---|
+| `GET`/`POST` | `/api/v1/property/candidates` | Candidate properties (`PropertyCandidate`); filters `stage` (repeatable) and `goalId`, default sort `updatedAt desc`; sortable by `title`, `stage`, `createdAt`, `updatedAt`, `purchasePrice` |
+| `GET`/`PUT`/`DELETE` | `/api/v1/property/candidates/{propertyCandidateId}` | Read/replace/delete a candidate (`If-Match` on `PUT`/`DELETE`); the body embeds `costItems[]` and `financingOptions[]`, replaced with the candidate; `DELETE` removes them |
+| `GET` | `/api/v1/property/candidates/{propertyCandidateId}/evaluation?financingOptionId=` | `PropertyEvaluation`: deterministic, documented key figures; default option = the selected one, or none |
+
+Rules:
+
+- **Information only.** Every amount is the owner's own assumption in the candidate's `currency` (ISO 4217; the
+  number of decimals is limited by the currency, `Scale`), dated by `estimateDate`. Nothing is looked up, suggested
+  or taxed, and no stage (`IDEA`, `RESEARCHING`, `VIEWED`, `OFFER_MADE`, `PURCHASED`, `RENTED_OUT`, `REJECTED`;
+  changes are free) creates finance data; money that should count is a finance goal impact (§9.8) on the linked goal.
+- Goal references follow §9.10 (`404` for unknown or another owner's goal/node, `nodeId` needs `goalId`, a new link
+  to an archived goal is `422`); deleting the goal or nodes clears `goalId`/`nodeId` and increases the version.
+- **Children.** A cost item (`ONE_TIME`, `MONTHLY`, `YEARLY`; amount ≥ 0) or financing option (`principal` > 0,
+  `annualInterestPercent` 0–30 with ≤ 3 decimals, `termMonths` 1–600, `ANNUITY` or `INTEREST_ONLY`) with an `id`
+  updates that entry, one without is added, left-out entries are removed; an unknown `id` is `400` (`Unknown`), a
+  repeated one `400` (`Duplicate`). Errors carry the list path (`costItems[2].amount`). More than 50 cost items or
+  10 financing options is `422`; more than one `selected` option is `400` (`SingleSelection`). The candidate's
+  version increases once per write and is the only `ETag`.
+- **Evaluation** (`calculationVersion` `"1"`, decimal strings rounded half-even to 2 places at the end only):
+  `acquisitionCost` = price + one-time costs; `equity` = acquisition cost − principal; `monthlyPayment` = annuity
+  `P·r/(1−(1+r)^−n)` with `r` = annual/12/100 (`P/n` at 0 %) or interest only `P·r`, `0` without an option;
+  `monthlyOperatingCost` = monthly + yearly/12; `effectiveMonthlyRent` = rent × (1 − vacancy/100);
+  `monthlyCashFlowBeforeTax`, `grossYieldPercent` (rent × 12 / price) and `netYieldBeforeFinancingPercent`
+  ((effective rent − operating cost) × 12 / acquisition cost). A value whose input is missing is `null` and the
+  input is listed in `missingInputs`. `inputs` echoes what was used and `disclaimer` is a fixed text (owner's
+  assumptions, not advice, before tax). An unknown `financingOptionId` is `404`.
 
 ### 9.15 Relationship (Phase 8, extension 6, planned BE-8.51…BE-8.52)
 
@@ -889,7 +915,7 @@ Differences from the draft in §9, decided during implementation:
 | Hobbies | Phase 8, implemented: §9.11. Owner isolation in `HobbiesSecurityIT`. |
 | Fitness | Phase 8, planned: §9.12. Owner isolation in `FitnessSecurityIT`. |
 | Freelance | Phase 8: see the rules in §9.13. Another owner's project or time entry, and references to another owner's goal or finance impact, answer `404`; the summary only reads the owner's data (`FreelanceSecurityIT`). |
-| Property | Phase 8, planned: §9.14. Owner isolation in `PropertySecurityIT`. |
+| Property | Phase 8: see the rules in §9.14. Another owner's candidate (with its evaluation) and references to another owner's goal answer `404` (`PropertySecurityIT`). |
 | Relationship | Phase 8, planned: §9.15. Owner isolation in `RelationshipSecurityIT`. |
 | Trading learning | Phase 8, planned: §9.16. Owner isolation in `TradingLearningSecurityIT`. |
 
