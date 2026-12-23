@@ -679,10 +679,48 @@ its extension's PR and filled in from its plan when it is implemented.
 `/api/v1/hobbies`, tag `Hobbies`: hobby CRUD, `…/assessments`, `…/sessions`, `GET /hobbies/week`. See
 [the plan](../implementation/phase-8/hobbies.md) §3.
 
-### 9.12 Fitness (Phase 8, extension 3, planned BE-8.21…BE-8.26)
+### 9.12 Fitness (Phase 8, extension 3, implemented BE-8.21…BE-8.26)
 
-`/api/v1/fitness`, tag `Fitness`: profile, metrics with entries, training sessions, product notes,
-`GET /fitness/week`. See [the plan](../implementation/phase-8/fitness.md) §3.
+Tag `Fitness`; [plan](../implementation/phase-8/fitness.md). Sensitive data (project-instruction §13).
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET`/`PUT` | `/api/v1/fitness/profile` | Sessions per week today (0–14) and as target (1–14), self-assessed strength (1–5), rest days, the fitness goal (`goalId`/`nodeId`) and notes; one versioned singleton, `If-Match` on `PUT` (`"0"` before the first write) |
+| `GET`/`POST` | `/api/v1/fitness/metrics` | Metrics (name unique per owner ignoring case, kind, fitness-local `unit`, `direction`, optional target value/date, goal/node link) with their derived progress; filters `kind`, `goalId`, default sort `name` |
+| `GET`/`PUT`/`DELETE` | `/api/v1/fitness/metrics/{fitnessMetricId}` | Read/replace/delete a metric (`If-Match` on `PUT`/`DELETE`); `PUT` keeps the entries; `DELETE` removes them |
+| `GET` | `/api/v1/fitness/metrics/{fitnessMetricId}/entries` | The metric's entries, paged; filters `from`, `to`; default sort `measuredOn desc, createdAt desc` |
+| `POST` | `/api/v1/fitness/metrics/{fitnessMetricId}/entries` | Record a dated value in the metric's unit; answers `200` with the metric and its new `ETag` |
+| `DELETE` | `/api/v1/fitness/metrics/{fitnessMetricId}/entries/{metricEntryId}` | Remove an entry (the metric's `If-Match`) |
+| `GET`/`POST` | `/api/v1/fitness/sessions` | Training sessions (date, kind, title, 1–1440 minutes, perceived effort 1–10); filters `from`, `to`, `kind`; default sort `occurredOn desc` |
+| `GET`/`PUT`/`DELETE` | `/api/v1/fitness/sessions/{trainingSessionId}` | Read/replace/delete a session (`If-Match` on `PUT`/`DELETE`) |
+| `GET`/`POST` | `/api/v1/fitness/products` | Supplement, equipment and nutrition notes with status and optional cost; filter `status`; default sort `name` |
+| `GET`/`PUT`/`DELETE` | `/api/v1/fitness/products/{productNoteId}` | Read/replace/delete a product note (`If-Match` on `PUT`/`DELETE`) |
+| `GET` | `/api/v1/fitness/week?weekOf=` | `FitnessWeek`: sessions and minutes of the ISO week (Monday–Sunday) containing `weekOf` (default today in UTC) against `targetSessionsPerWeek`, the minutes planned in capacity for the profile's goal, and the week's capacity conflicts |
+
+Rules:
+
+- **No health inference** (project-instruction §6.5): no BMI, calories, recommendations or "healthy ranges". Body
+  weight, height and measurements are `BODY` metrics; the onboarding height/weight in the profile module is not
+  read. Fitness goals and milestones are goals and nodes; time per week is planned with
+  `PUT /capacity/plans/{goalId}` (§9.9).
+- Goal references on the profile and metrics follow §9.10 (`404`/`400`/`422`); deleting a goal clears
+  `goalId`/`nodeId`, deleting nodes clears `nodeId`, and the version increases.
+- Values are decimal strings with at most 3 decimals and are never negative on input; they travel as
+  `FitnessMeasuredValue` `{ "value": "72.5", "unit": "KG" }`. Units are never converted, so `unit` cannot change
+  once a metric has entries (`422`). At most 1000 entries per metric (`422`). Adding or deleting an entry increases
+  the metric's version.
+- Derived on `FitnessMetric`: `first` and `latest` (`{ measuredOn, value }`, by date then entry order), `change`
+  (`latest − first`), `remainingToTarget` (`target − latest`, sign as is), `targetReached` (`INCREASE`: latest ≥
+  target, `DECREASE`: latest ≤ target, `null` for `MAINTAIN`, without a target or without entries) and
+  `entryCount`. Entries are read through their own page, not embedded.
+- `measuredOn` and `occurredOn` must not be in the future, i.e. not after today in UTC+14 (`400`, `PastOrPresent`).
+  `from` after `to` → `400` (`to`, `InvalidRange`).
+- A product's `status` defaults to `USING`; `costFrequency` is required with a `cost` and must be `null` without
+  one (`400`). The cost is information only and never creates a finance item (O-4).
+- `GET /fitness/week`: `plannedMinutes` is the sum of the capacity plan entries of the profile's goal in effect in
+  the week (`0` if none or the goal is not active, `null` without a goal); `targetMet` is
+  `sessionCount ≥ targetSessionsPerWeek` (`null` without a target); `capacityConflicts` are the week's conflicts of
+  `GET /capacity/summary`.
 
 ### 9.13 Freelance (Phase 8, extension 4, planned BE-8.31…BE-8.36)
 

@@ -234,10 +234,15 @@ named constraints are in the plan files (§2 there); every table has `owner_id`,
 
 `hobby`, `hobby_level_assessment` (CASCADE), `hobby_practice_session` (CASCADE) — [plan](../implementation/phase-8/hobbies.md) §2.
 
-#### 6.3c fitness (V30–V39, planned)
+#### 6.3c fitness (V30–V34, implemented; V35–V39 reserved)
 
-`fitness_profile`, `fitness_metric`, `fitness_metric_entry` (CASCADE), `fitness_training_session`,
-`fitness_product_note` — [plan](../implementation/phase-8/fitness.md) §2.
+| Table | Key columns and rules |
+|---|---|
+| `fitness_profile` | FK owner, one per owner (`ux (owner_id)`, created on the first `PUT`), `current_sessions_per_week SMALLINT NULL` (0–14), `target_sessions_per_week SMALLINT NULL` (1–14), `self_assessed_strength SMALLINT NULL` (1–5), `rest_days` (≤ 200), `goal_id`/`node_id` (logical; node needs goal), `notes` (≤ 4,000), `version` |
+| `fitness_metric` | FK owner, `name` (≤ 120, not blank; `ux (owner_id, lower(name))`), `kind` (`BODY`, `STRENGTH`, `ENDURANCE`, `MOBILITY`, `OTHER`), `unit` (fitness-local: `KG`, `LB`, `CM`, `IN`, `PERCENT`, `REPETITIONS`, `SECONDS`, `METERS`), `direction` (`INCREASE`, `DECREASE`, `MAINTAIN`), `target_value NUMERIC(12,3) NULL` (≥ 0), `target_date NULL`, `goal_id`/`node_id` (logical; node needs goal), `notes`, `version`; `uq (owner_id, id)` for the entry FK; `ix (owner_id, goal_id)` |
+| `fitness_metric_entry` | `owner_id`, `metric_id`; composite FK `(owner_id, metric_id)` → `fitness_metric` CASCADE; `measured_on DATE`, `value NUMERIC(12,3)` (≥ 0), `note` (≤ 1,000), `created_at`; immutable; at most 1000 per metric (service); `ix (metric_id, measured_on DESC)`. Progress (first, latest, change, remainder, reached) is derived, not stored |
+| `fitness_training_session` | FK owner, `occurred_on DATE`, `kind` (`STRENGTH`, `CARDIO`, `MOBILITY`, `SPORT`, `OTHER`), `title` (≤ 120, not blank), `duration_minutes` (1–1,440), `perceived_effort SMALLINT NULL` (1–10), `note` (≤ 1,000), `version`; `ix (owner_id, occurred_on DESC)` |
+| `fitness_product_note` | FK owner, `name` (≤ 120, not blank), `kind` (`SUPPLEMENT`, `EQUIPMENT`, `NUTRITION`, `OTHER`), `status` (`USING`, `CONSIDERING`, `STOPPED`), `cost_amount`/`cost_currency` (both or neither, ≥ 0; information only), `cost_frequency` (`ONE_TIME`, `MONTHLY`, `YEARLY`; set exactly when there is a cost), `note` (≤ 2,000), `version` |
 
 #### 6.3d freelance (V40–V49, planned)
 

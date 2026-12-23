@@ -68,6 +68,14 @@ into the next free range above the highest version on `main` (`V80`+), because F
 
 ### fitness (V30–V39)
 
+| Version | Purpose |
+|---|---|
+| `V30__fitness_create_profile.sql` | `fitness_profile`: one per owner, sessions per week today and as target, self-assessed strength, rest days, logical goal/node link, notes. |
+| `V31__fitness_create_metric.sql` | `fitness_metric`: tracked metrics (name unique per owner ignoring case, kind, fitness-local unit, direction, optional target, logical goal/node link). |
+| `V32__fitness_create_metric_entry.sql` | `fitness_metric_entry`: dated values of a metric (immutable, owner-checked composite FK, CASCADE with the metric). |
+| `V33__fitness_create_training_session.sql` | `fitness_training_session`: logged sessions (date, kind, title, 1–1440 minutes, perceived effort 1–10). |
+| `V34__fitness_create_product_note.sql` | `fitness_product_note`: supplement, equipment and nutrition notes with status and an information-only cost with frequency. |
+
 ### freelance (V40–V49)
 
 ### property (V50–V59)

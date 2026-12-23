@@ -1,6 +1,7 @@
 # Extension 3 — `fitness` (BE-8.20…BE-8.29)
 
-- Status: **BE-8.20 plan done 2026-12-24**; BE-8.21…8.29 to do in worktree `feat/phase-8-fitness`.
+- Status: **BE-8.20 plan done 2026-12-24; BE-8.21…BE-8.29 implemented** in worktree
+  `feat/phase-8-fitness` (`./mvnw verify` green; snapshot additive only).
 - Spec: `project-instruction.md` §6.5 (fitness and well-being: no medical advice, no derived health conclusions),
   §12.2, §13 (sensitive data). Shared rules: [README](README.md) §2–§4 (read first).
 - Package `dev.myatlas.fitness`, table prefix `fitness_`, path prefix `/api/v1/fitness`, OpenAPI tag `Fitness`,
@@ -95,13 +96,13 @@ Path variables: `{fitnessMetricId}`, `{metricEntryId}`, `{trainingSessionId}`, `
 | ID | Item |
 |---|---|
 | BE-8.20 | Plan — done |
-| BE-8.21 | V30 profile; `GET`/`PUT /fitness/profile`; goal link |
-| BE-8.22 | V31 metrics; CRUD; goal links |
-| BE-8.23 | V32 entries; derived progress (`MetricProgressCalculator` + unit test); unit-change rule; limit |
-| BE-8.24 | V33 training sessions; CRUD and filters |
-| BE-8.25 | V34 product notes; CRUD |
-| BE-8.26 | `GoalCleanup` listeners; `GET /fitness/week` |
-| BE-8.29 | Exit: `FitnessIT`, `FitnessConstraintsIT`, `FitnessSecurityIT`, snapshot, docs |
+| BE-8.21 | V30 profile; `GET`/`PUT /fitness/profile`; goal link — done |
+| BE-8.22 | V31 metrics; CRUD; goal links — done |
+| BE-8.23 | V32 entries; derived progress (`MetricProgressCalculator` + unit test); unit-change rule; limit — done |
+| BE-8.24 | V33 training sessions; CRUD and filters — done |
+| BE-8.25 | V34 product notes; CRUD — done |
+| BE-8.26 | `GoalCleanup` listeners; `GET /fitness/week` — done |
+| BE-8.29 | Exit: `FitnessIT`, `FitnessConstraintsIT`, `FitnessSecurityIT`, snapshot, docs — done |
 
 ## 6. Gate 8.3
 
@@ -109,3 +110,14 @@ Fitness goals are goals with nodes; profile and metrics link to them; metric pro
 owner's entries with no health inference; training sessions and products are logged; no amount reaches finance;
 deleting the goal clears links; no fitness value appears in logs, exports or the dashboard. Every new endpoint is in
 the snapshot with 401, owner isolation and precondition tests; constraint, modularity and layering tests are green.
+
+## 7. Implementation notes
+
+- "Not in the future" means not after today in UTC+14, the earliest time zone, because the owner's time zone is
+  not read (`400`, `PastOrPresent`).
+- Extra schema `FitnessMetricReading` (`{ measuredOn, value }`) for `first`/`latest`. `FitnessWeek` has
+  `weekStart`, `weekEnd`, `targetSessionsPerWeek`, `sessionCount`, `sessionMinutes`, `targetMet`, `goalId`,
+  `plannedMinutes` and `capacityConflicts` (the `CapacitySummaryConflict` items of the week).
+- Spring bean names are global, so the goal-link helpers are `FitnessGoalLinks` and `FitnessGoalCleanup`.
+- The profile row is created on the first `PUT` (`insert … on conflict do nothing`); `GET /fitness/profile` before
+  it answers empty fields with `ETag "0"`.
