@@ -639,14 +639,15 @@ with the coverage gates. Contract deviations found during implementation are lis
 - [x] **BE-4.4** Demo data switch per B-11 (guarded, uses normal use cases). Done: `DemoDataSeeder` in `goals`
   listens to `OwnerRegistered` (DOMAIN-MODULES §4), `DemoDataIT`; the optional thesis keeps weight 1 because
   weights must be positive. 2026-12-01: local stage only, on by default in `application-local.yaml`.
-- [ ] **BE-4.5** Test-stage readiness with `atlas-infra` (formerly "staging"): JWT issuer/audience environment
+- [x] **BE-4.5** Test-stage readiness with `atlas-infra` (formerly "staging"): JWT issuer/audience environment
   variables, database credentials from secrets, access model per R-2; e2e run green in the test stage. Backend
   side done: start-up fails without an issuer (outside `local`) or without an audience; README "Test-stage
-  readiness". Test stage live 2026-12-03 (INF-3.7) and R-2 decided 2026-12-03; open: the e2e client registration and
-  an e2e run green in the test stage.
-- [ ] **BE-4.6** Performance check of dashboard and tree endpoints against the §12 target; record
-  results. `scripts/perf-check.sh` is ready; local reference (not the test stage) p95 30 ms dashboard, 20 ms
-  tree. Blocked on INF-4.2.
+  readiness". Test stage live 2026-12-03 (INF-3.7) and R-2 decided 2026-12-03. Done 2026-12-11: the client
+  `atlas-e2e-test` exists and the e2e run is green in the test stage.
+- [x] **BE-4.6** Performance check of dashboard and tree endpoints against the §12 target; record
+  results. `scripts/perf-check.sh`; local reference (not the test stage) p95 30 ms dashboard, 20 ms
+  tree. Done 2026-12-23: the owner ran it against the test stage with the `atlas-e2e-test` client; green
+  (both p95 values within 300 ms).
 
 ### Later phases (outline only)
 
