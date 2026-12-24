@@ -11,6 +11,8 @@ import java.security.interfaces.RSAPrivateKey;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.Date;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.UUID;
 
 import com.nimbusds.jose.JOSEException;
@@ -94,6 +96,8 @@ public final class TestJwt {
 
 		private boolean foreignKey;
 
+		private final Map<String, Object> extraClaims = new LinkedHashMap<>();
+
 		public Builder issuer(String issuer) {
 			this.issuer = issuer;
 			return this;
@@ -114,6 +118,12 @@ public final class TestJwt {
 			return this;
 		}
 
+		/** An additional claim, for example {@code oid} or {@code name}. */
+		public Builder claim(String name, Object value) {
+			this.extraClaims.put(name, value);
+			return this;
+		}
+
 		public Builder signedWithForeignKey() {
 			this.foreignKey = true;
 			return this;
@@ -131,6 +141,7 @@ public final class TestJwt {
 			if (subject != null) {
 				claims.subject(subject);
 			}
+			this.extraClaims.forEach(claims::claim);
 			SignedJWT jwt = new SignedJWT(new JWSHeader(JWSAlgorithm.RS256), claims.build());
 			try {
 				jwt.sign(new RSASSASigner((RSAPrivateKey) (foreignKey ? OTHER_KEYS : KEYS).getPrivate()));

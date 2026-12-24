@@ -26,17 +26,17 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * OAuth2 resource server for {@code /api/**} (ADR-0005): stateless, JWT validated for signature, issuer, audience
- * and expiry by Boot's {@code spring.security.oauth2.resourceserver.jwt.*} properties; {@code sub} and {@code iss}
- * are mandatory. Health, info and the OpenAPI document stay public. No scope is required yet: the single owner
+ * and expiry by Boot's {@code spring.security.oauth2.resourceserver.jwt.*} properties; {@code iss} and the configured
+ * subject claim ({@link AtlasSecurityProperties#subjectClaim()}) are mandatory. Health, info and the OpenAPI document stay public. No scope is required yet: the single owner
  * scope arrives with the provider choice (ADR-0005 §2, Phase 9); the {@code 403} handler is already in place.
  */
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties(DevIdentityProperties.class)
+@EnableConfigurationProperties({ DevIdentityProperties.class, AtlasSecurityProperties.class })
 class SecurityConfiguration {
 
 	@Bean
 	SecurityFilterChain apiSecurity(HttpSecurity http, JsonMapper jsonMapper, DevIdentityProperties devIdentity,
-			Environment environment, Clock clock) throws Exception {
+			AtlasSecurityProperties atlasSecurity, Environment environment, Clock clock) throws Exception {
 		DevIdentityGuard.check(devIdentity, environment);
 		ResourceServerGuard.check(devIdentity, environment);
 		ProblemResponses problems = new ProblemResponses(jsonMapper);
@@ -56,15 +56,16 @@ class SecurityConfiguration {
 			.exceptionHandling(exceptions -> exceptions.authenticationEntryPoint(problems)
 				.accessDeniedHandler(problems));
 		if (devIdentity.enabled()) {
-			http.addFilterBefore(new DevIdentityFilter(devIdentity, clock), BearerTokenAuthenticationFilter.class);
+			http.addFilterBefore(new DevIdentityFilter(devIdentity, atlasSecurity.subjectClaim(), clock), BearerTokenAuthenticationFilter.class);
 		}
 		return http.build();
 	}
 
-	/** Every token must name its subject; Boot adds these validators to its decoder. */
+	/** Every token must carry the subject claim; Boot adds these validators to its decoder. */
 	@Bean
-	OAuth2TokenValidator<Jwt> subjectRequired() {
-		return new JwtClaimValidator<String>(JwtClaimNames.SUB, StringUtils::hasText);
+	OAuth2TokenValidator<Jwt> subjectRequired(AtlasSecurityProperties atlasSecurity) {
+		return new JwtClaimValidator<Object>(atlasSecurity.subjectClaim(),
+				subject -> subject != null && StringUtils.hasText(subject.toString()));
 	}
 
 	@Bean

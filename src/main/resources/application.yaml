@@ -1,7 +1,8 @@
 # Common configuration for every stage (local, test, prod) and tests.
 # Environment-specific values come from environment variables, never from this file:
 #   SPRING_PROFILES_ACTIVE, SPRING_DATASOURCE_URL, SPRING_DATASOURCE_USERNAME, SPRING_DATASOURCE_PASSWORD,
-#   SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI, SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_AUDIENCES
+#   SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI, SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_AUDIENCES,
+#   ATLAS_SECURITY_SUBJECT_CLAIM
 # See README.md#configuration.
 spring:
   application:
@@ -66,6 +67,9 @@ management:
 
 atlas:
   security:
+    # Claim that identifies the owner together with `iss` (ADR-0005 §5): `oid` for Entra on test and prod, whose
+    # `sub` differs per application (bff-session.md §2.2, BFF-1).
+    subject-claim: sub
     dev-identity:
       # Fixed local identity for development without an identity provider; only 'local' and tests (ADR-0005 §6).
       enabled: false

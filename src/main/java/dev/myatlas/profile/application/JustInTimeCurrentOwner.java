@@ -18,9 +18,10 @@ import dev.myatlas.shared.CurrentOwner;
 import dev.myatlas.shared.Ids;
 import dev.myatlas.shared.OwnerId;
 import dev.myatlas.shared.security.AuthenticatedSubject;
+import dev.myatlas.shared.security.CurrentSubject;
 
 /**
- * Maps the authenticated {@code (iss, sub)} to the owner and creates the owner with default preferences on the
+ * Maps the authenticated {@code (iss, subject claim)} to the owner and creates the owner with default preferences on the
  * first request (ADR-0005 §5). Creation runs in its own transaction with {@code ON CONFLICT DO NOTHING}, so two
  * concurrent first requests end with one owner.
  */
@@ -37,9 +38,12 @@ class JustInTimeCurrentOwner implements CurrentOwner {
 
 	private final Clock clock;
 
+	private final CurrentSubject currentSubject;
+
 	JustInTimeCurrentOwner(AppUserRepository users, JdbcClient jdbc, PlatformTransactionManager transactionManager,
-			ApplicationEventPublisher events, Clock clock) {
+			ApplicationEventPublisher events, Clock clock, CurrentSubject currentSubject) {
 		this.users = users;
+		this.currentSubject = currentSubject;
 		this.jdbc = jdbc;
 		this.events = events;
 		this.clock = clock;
@@ -49,7 +53,7 @@ class JustInTimeCurrentOwner implements CurrentOwner {
 
 	@Override
 	public OwnerId get() {
-		AuthenticatedSubject subject = AuthenticatedSubject.current();
+		AuthenticatedSubject subject = currentSubject.get();
 		return users.findIdByIssuerAndSubject(subject.issuer(), subject.subject())
 			.map(OwnerId::of)
 			.orElseGet(() -> register(subject));
