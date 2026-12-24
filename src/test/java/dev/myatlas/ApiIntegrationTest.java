@@ -1,5 +1,6 @@
 package dev.myatlas;
 
+import java.util.Map;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -11,6 +12,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.session.SessionRepository;
 import org.springframework.test.web.servlet.client.RestTestClient;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
@@ -30,6 +32,9 @@ public abstract class ApiIntegrationTest {
 	@Autowired
 	protected JdbcTemplate jdbc;
 
+	@Autowired
+	protected SessionRepository<?> sessionRepository;
+
 	/** Token subject and bearer token of this test's owner. */
 	protected String subject;
 
@@ -44,6 +49,11 @@ public abstract class ApiIntegrationTest {
 	/** Internal id of this test's owner (exists after the first API request). */
 	protected UUID ownerId() {
 		return jdbc.queryForObject("select id from atlas.profile_app_user where subject = ?", UUID.class, subject);
+	}
+
+	/** A browser session of this test's owner (the BFF's state after sign-in), as a {@code Cookie} header value. */
+	protected String sessionCookie() {
+		return TestSessions.signedIn(sessionRepository, "sub", Map.of("sub", subject));
 	}
 
 	protected RestTestClient.RequestHeadersSpec<?> get(String uri, Object... vars) {
