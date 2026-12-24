@@ -91,6 +91,11 @@ atlas:
     # Claim that identifies the owner together with `iss` (ADR-0005 §5): `oid` for Entra on test and prod, whose
     # `sub` differs per application (bff-session.md §2.2, BFF-1).
     subject-claim: sub
+    session:
+      # Browser sessions end after this regardless of activity (BFF-3, ASVS 3.3.2); idle: spring.session.timeout.
+      absolute-timeout: 12h
+      # Idle timeout of a session that only carries a started sign-in (BFF-9).
+      pre-login-timeout: 10m
     dev-identity:
       # Fixed local identity for development without an identity provider; only 'local' and tests (ADR-0005 §6).
       enabled: false

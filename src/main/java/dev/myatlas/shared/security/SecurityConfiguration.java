@@ -28,6 +28,7 @@ import org.springframework.security.oauth2.jwt.JwtClaimNames;
 import org.springframework.security.oauth2.jwt.JwtClaimValidator;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
@@ -124,6 +125,8 @@ class SecurityConfiguration {
 				.anyRequest().permitAll())
 			.exceptionHandling(exceptions -> exceptions.authenticationEntryPoint(problems)
 				.accessDeniedHandler(problems));
+		http.addFilterBefore(new SessionLifetimeFilter(atlasSecurity.session().absoluteTimeout(), clock),
+				SecurityContextHolderFilter.class);
 		if (devIdentity.enabled()) {
 			http.addFilterBefore(new DevIdentityFilter(devIdentity, atlasSecurity.subjectClaim(), clock),
 					CsrfFilter.class);

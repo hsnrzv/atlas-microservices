@@ -39,7 +39,8 @@ class BffLoginIT extends BffIntegrationTest {
 					ownerId().toString());
 		}
 		assertThat(browser.get("/api/v1/profile").statusCode()).isEqualTo(200);
-		assertThat(sessionAttributes()).doesNotContain("stub-access-").doesNotContain("stub-refresh-")
+		assertThat(sessionAttributes()).doesNotContain(StubOidcProvider.ACCESS_TOKEN_PREFIX)
+			.doesNotContain(StubOidcProvider.REFRESH_TOKEN_PREFIX)
 			.doesNotContain("goals/7");
 	}
 

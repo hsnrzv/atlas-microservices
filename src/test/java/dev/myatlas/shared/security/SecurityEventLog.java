@@ -10,16 +10,40 @@ import ch.qos.logback.core.read.ListAppender;
 import org.slf4j.LoggerFactory;
 import org.slf4j.event.KeyValuePair;
 
-/** Captures the {@link SecurityEvents} log while a test runs; {@link #close()} detaches it. */
+/**
+ * Captures the {@link SecurityEvents} log (or, with {@link #everything()}, every log event) while a test runs;
+ * {@link #close()} detaches it.
+ */
 final class SecurityEventLog implements AutoCloseable {
 
-	private final Logger logger = (Logger) LoggerFactory.getLogger(SecurityEvents.class);
+	private final Logger logger;
 
 	private final ListAppender<ILoggingEvent> appender = new ListAppender<>();
 
 	SecurityEventLog() {
+		this((Logger) LoggerFactory.getLogger(SecurityEvents.class));
+	}
+
+	private SecurityEventLog(Logger logger) {
+		this.logger = logger;
 		appender.start();
 		logger.addAppender(appender);
+	}
+
+	static SecurityEventLog everything() {
+		return new SecurityEventLog((Logger) LoggerFactory.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME));
+	}
+
+	/** Everything logged so far, including key-value pairs and exception messages. */
+	String text() {
+		StringBuilder text = new StringBuilder();
+		for (ILoggingEvent event : appender.list) {
+			text.append(event.getFormattedMessage()).append(' ').append(event.getKeyValuePairs()).append('\n');
+			for (var thrown = event.getThrowableProxy(); thrown != null; thrown = thrown.getCause()) {
+				text.append(thrown.getClassName()).append(": ").append(thrown.getMessage()).append('\n');
+			}
+		}
+		return text.toString();
 	}
 
 	/** Messages and key-value pairs of the events logged so far, as {@code message -> fields}. */

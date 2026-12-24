@@ -34,6 +34,10 @@ public final class StubOidcProvider {
 
 	public static final String CLIENT_SECRET = "atlas-web-secret";
 
+	public static final String ACCESS_TOKEN_PREFIX = "stub-access-";
+
+	public static final String REFRESH_TOKEN_PREFIX = "stub-refresh-";
+
 	private static StubOidcProvider instance;
 
 	private final HttpServer server;
@@ -55,6 +59,8 @@ public final class StubOidcProvider {
 	private volatile String tokenErrorDescription;
 
 	private volatile String lastIdToken;
+
+	private volatile String lastCode;
 
 	private StubOidcProvider() throws IOException {
 		server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
@@ -91,6 +97,7 @@ public final class StubOidcProvider {
 		tokenError = null;
 		tokenErrorDescription = null;
 		lastIdToken = null;
+		lastCode = null;
 	}
 
 	/** Claims of the next ID tokens; {@code sub} defaults to a random value, a {@code null} value omits the claim. */
@@ -111,6 +118,11 @@ public final class StubOidcProvider {
 
 	public Map<String, String> lastAuthorizeRequest() {
 		return authorizeRequests.getLast();
+	}
+
+	/** The authorization code most recently issued. */
+	public String lastCode() {
+		return lastCode;
 	}
 
 	/** The ID token most recently issued. */
@@ -150,6 +162,7 @@ public final class StubOidcProvider {
 		}
 		else {
 			String code = UUID.randomUUID().toString();
+			lastCode = code;
 			codes.put(code, new Grant(redirect, params.get("code_challenge"), params.get("nonce"), nextClaims));
 			location = redirect + "?code=" + code + "&state=" + state;
 		}
@@ -193,10 +206,10 @@ public final class StubOidcProvider {
 			idToken.claim("nonce", grant.nonce());
 		}
 		Map<String, Object> response = new LinkedHashMap<>();
-		response.put("access_token", "stub-access-" + UUID.randomUUID());
+		response.put("access_token", ACCESS_TOKEN_PREFIX + UUID.randomUUID());
 		response.put("token_type", "Bearer");
 		response.put("expires_in", 3600);
-		response.put("refresh_token", "stub-refresh-" + UUID.randomUUID());
+		response.put("refresh_token", REFRESH_TOKEN_PREFIX + UUID.randomUUID());
 		response.put("scope", "openid profile");
 		lastIdToken = idToken.sign();
 		response.put("id_token", lastIdToken);

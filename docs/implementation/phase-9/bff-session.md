@@ -181,7 +181,7 @@ identity, or no session), `logoutUrl` is `null`. Logout is idempotent.
   short-lived rows, which the per-minute clean-up deletes.
 - Security events are logged without tokens, codes or names (§13.2): `auth.sign-in.succeeded` with the owner ID,
   `auth.sign-in.failed` with the `authError` code and the provider's error code (for example `AADSTS7000222`, an
-  expired client secret), and `auth.signed-out`.
+  expired client secret), `auth.signed-out`, and `auth.session.expired` when the absolute lifetime ends a session.
 
 ### 2.8 Configuration and start-up guards
 
@@ -376,6 +376,14 @@ browser check passed). This approves BFF-1…BFF-10 as recommended above.
   `SignOutHandlers` appends it. Spring Session expires the `__Host-` cookie with its configured attributes when the
   session is invalidated; Spring Security's `CsrfLogoutHandler` drops the old `XSRF-TOKEN`, and the response sets a
   new one.
+- **Lifetime (BE-9.07).** `SessionLifetimeFilter` runs in the browser chain before the security context is loaded
+  and compares the session's creation time plus `atlas.security.session.absolute-timeout` with the `Clock` bean; an
+  expired session is invalidated, so the request continues anonymous (`401`) and Spring Session deletes the row and
+  expires the cookie. Because the creation time is stored, `SessionLifetimeIT` ages the row (as for the idle timeout)
+  rather than moving a fixed `Clock`. A started sign-in whose pre-login session has expired ends with
+  `authError=sign_in_failed` (the authorization request is gone). A capture of the whole log over sign-up, sign-out
+  and a failed token request shows no ID token, code, access or refresh token, client secret, display name or
+  provider error description.
 - **Still open for BE-9.08 (test tenant):** `prompt=create` opens the sign-up form, and a new account's ID token
   carries `name` and `oid`; Entra's `end_session_endpoint` with `id_token_hint` and `post_logout_redirect_uri`.
 
@@ -392,7 +400,7 @@ One PR (`feat/phase-9-bff-session`), one commit per item, as in Phases 6 and 7. 
 | BE-9.04 | Sign-in and sign-up (§2.3, §2.9, §3.1): `GET /api/auth/login` and `GET /api/auth/signup` (`prompt=create`), `returnTo` validation, PKCE S256, callback, ID rotation, `authError` redirects, no-op authorized-client repository, `BffGuard`, `server.forward-headers-strategy: native` | `BffLoginIT` against the stub provider: full flow for both entry points (the stub records `prompt=create` only for sign-up), PKCE and `nonce` checked by the stub, open-redirect cases, failure codes, `https` `redirect_uri` behind `X-Forwarded-Proto`; `BffGuardTest` |
 | BE-9.05 | `GET /api/v1/me` (§3.2) in `profile` | `MeIT` (session, bearer, development identity, `401`, just-in-time owner); snapshot updated (additive); `SecurityIT` covers it through the snapshot |
 | BE-9.06 | Logout (§2.6, §3.3): JSON success handler built on Spring's OIDC client-initiated logout URL builder | `LogoutIT`: row deleted, cookies expired, `logoutUrl` with `id_token_hint` and `post_logout_redirect_uri`, `null` without an IdP session, `403` without the header, idempotent |
-| BE-9.07 | Lifetime and limits (§2.7): idle and absolute timeouts, pre-login 10 min, security event logs | `SessionLifetimeIT` with a fixed `Clock`; a log assertion that no token or code is logged |
+| BE-9.07 | Lifetime and limits (§2.7): idle and absolute timeouts, pre-login 10 min, security event logs | `SessionLifetimeIT` (stored session aged in the database); a log assertion that no token or code is logged |
 | BE-9.08 | Configuration and rollout: README "Configuration" and "Sign-in (BFF)"; infra hand-off values (§7); the owner verifies on test after the infra overlay change | On `test.myatlas.dev`: a new account signs up from `/sign-in` (email code, password, display name) and lands in onboarding; sign out, then sign in again with the same account and get the same data; password reset works; `/me` shows the display name; a write succeeds with XSRF; logout ends the Entra session; `npm run e2e:test-stage` (bearer) still green; app-only `oid` equals `sub`, or the e2e owner is recreated (§2.2) |
 | BE-9.09 | Exit: docs and gate | ADR-0005 amendment (BFF-1…BFF-13); API-CONTRACT §1, §4 (`CSRF_REJECTED`), new §9.0 "Session and identity", §12–§13; PLAN-BACKEND §4.5, §10 (replicas now share sessions) and B-8; PLAN-DATABASE (V120, framework tables); DOMAIN-MODULES (`/me` in `profile`); roadmap |
 
