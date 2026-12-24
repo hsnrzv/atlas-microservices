@@ -371,6 +371,11 @@ browser check passed). This approves BFF-1…BFF-10 as recommended above.
   (`event.action`, `atlas.owner_id`, `atlas.auth_error`, `error.code`, `atlas.provider_error`). The provider's error
   description is never logged, only an `AADSTS…` code found in it. The guard refuses `prod` without the client, so the
   infra `prod` overlay must set the client values (INF-9.x) before this backend version reaches `prod`.
+- **Sign-out (BE-9.06).** Spring Security's `OidcClientInitiatedLogoutSuccessHandler` builds the URL from the
+  discovered `end_session_endpoint` with `id_token_hint` and `post_logout_redirect_uri`, but without `client_id`, so
+  `SignOutHandlers` appends it. Spring Session expires the `__Host-` cookie with its configured attributes when the
+  session is invalidated; Spring Security's `CsrfLogoutHandler` drops the old `XSRF-TOKEN`, and the response sets a
+  new one.
 - **Still open for BE-9.08 (test tenant):** `prompt=create` opens the sign-up form, and a new account's ID token
   carries `name` and `oid`; Entra's `end_session_endpoint` with `id_token_hint` and `post_logout_redirect_uri`.
 

@@ -16,6 +16,7 @@ import org.springframework.core.annotation.Order;
 import org.springframework.core.env.Environment;
 import org.springframework.core.type.AnnotatedTypeMetadata;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
@@ -82,7 +83,6 @@ class SecurityConfiguration {
 			.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 			.httpBasic(basic -> basic.disable())
 			.formLogin(form -> form.disable())
-			.logout(logout -> logout.disable())
 			.requestCache(cache -> cache.disable())
 			.anonymous(anonymous -> anonymous.disable())
 			.authorizeHttpRequests(requests -> requests.anyRequest().authenticated())
@@ -115,7 +115,6 @@ class SecurityConfiguration {
 		})
 			.httpBasic(basic -> basic.disable())
 			.formLogin(form -> form.disable())
-			.logout(logout -> logout.disable())
 			.requestCache(cache -> cache.disable())
 			.authorizeHttpRequests(requests -> requests
 				.requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
@@ -130,6 +129,11 @@ class SecurityConfiguration {
 					CsrfFilter.class);
 		}
 		ClientRegistrationRepository registrations = client.getIfAvailable();
+		SignOutHandlers signOut = new SignOutHandlers(jsonMapper, csrfTokens, currentOwner, registrations);
+		http.logout(logout -> logout
+			.logoutRequestMatcher(PathPatternRequestMatcher.pathPattern(HttpMethod.POST, SignOutHandlers.LOGOUT_PATH))
+			.addLogoutHandler(signOut)
+			.logoutSuccessHandler(signOut));
 		if (registrations != null) {
 			Duration idleTimeout = environment.getProperty("spring.session.timeout", Duration.class,
 					Duration.ofMinutes(30));

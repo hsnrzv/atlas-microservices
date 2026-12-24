@@ -54,6 +54,8 @@ public final class StubOidcProvider {
 
 	private volatile String tokenErrorDescription;
 
+	private volatile String lastIdToken;
+
 	private StubOidcProvider() throws IOException {
 		server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
 		issuer = "http://127.0.0.1:" + server.getAddress().getPort();
@@ -88,6 +90,7 @@ public final class StubOidcProvider {
 		authorizeError = null;
 		tokenError = null;
 		tokenErrorDescription = null;
+		lastIdToken = null;
 	}
 
 	/** Claims of the next ID tokens; {@code sub} defaults to a random value, a {@code null} value omits the claim. */
@@ -108,6 +111,11 @@ public final class StubOidcProvider {
 
 	public Map<String, String> lastAuthorizeRequest() {
 		return authorizeRequests.getLast();
+	}
+
+	/** The ID token most recently issued. */
+	public String lastIdToken() {
+		return lastIdToken;
 	}
 
 	public List<Map<String, String>> tokenRequests() {
@@ -190,7 +198,8 @@ public final class StubOidcProvider {
 		response.put("expires_in", 3600);
 		response.put("refresh_token", "stub-refresh-" + UUID.randomUUID());
 		response.put("scope", "openid profile");
-		response.put("id_token", idToken.sign());
+		lastIdToken = idToken.sign();
+		response.put("id_token", lastIdToken);
 		send(exchange, 200, JSONObjectUtils.toJSONString(response));
 	}
 
