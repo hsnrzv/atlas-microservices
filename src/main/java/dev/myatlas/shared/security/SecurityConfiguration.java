@@ -1,8 +1,10 @@
 package dev.myatlas.shared.security;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.util.Set;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionOutcome;
 import org.springframework.boot.autoconfigure.condition.SpringBootCondition;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -16,6 +18,8 @@ import org.springframework.core.type.AnnotatedTypeMetadata;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
+import org.springframework.security.oauth2.client.web.OAuth2AuthorizedClientRepository;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
 import org.springframework.security.oauth2.jwt.BadJwtException;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -31,6 +35,8 @@ import org.springframework.security.web.util.matcher.NegatedRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.util.StringUtils;
 import tools.jackson.databind.json.JsonMapper;
+
+import dev.myatlas.shared.CurrentOwner;
 
 /**
  * Two filter chains, chosen per request (bff-session.md §2.1):
@@ -90,7 +96,10 @@ class SecurityConfiguration {
 	@Bean
 	@Order(2)
 	SecurityFilterChain browser(HttpSecurity http, JsonMapper jsonMapper, DevIdentityProperties devIdentity,
-			AtlasSecurityProperties atlasSecurity, Clock clock) throws Exception {
+			AtlasSecurityProperties atlasSecurity, Environment environment, Clock clock, CurrentOwner currentOwner,
+			ObjectProvider<ClientRegistrationRepository> client,
+			ObjectProvider<OAuth2AuthorizedClientRepository> authorizedClients) throws Exception {
+		BffGuard.check(environment, devIdentity);
 		ProblemResponses problems = new ProblemResponses(jsonMapper);
 		CookieCsrfTokenRepository csrfTokens = CookieCsrfTokenRepository.withHttpOnlyFalse();
 		csrfTokens.setCookiePath("/");
@@ -119,6 +128,24 @@ class SecurityConfiguration {
 		if (devIdentity.enabled()) {
 			http.addFilterBefore(new DevIdentityFilter(devIdentity, atlasSecurity.subjectClaim(), clock),
 					CsrfFilter.class);
+		}
+		ClientRegistrationRepository registrations = client.getIfAvailable();
+		if (registrations != null) {
+			Duration idleTimeout = environment.getProperty("spring.session.timeout", Duration.class,
+					Duration.ofMinutes(30));
+			SignInHandlers handlers = new SignInHandlers(currentOwner, idleTimeout);
+			http.oauth2Login(login -> login.loginPage(SignInHandlers.SIGN_IN_PAGE)
+				.clientRegistrationRepository(registrations)
+				.authorizedClientRepository(authorizedClients.getObject())
+				.authorizationEndpoint(endpoint -> endpoint.baseUri(BffAuthorizationRequestResolver.BASE_URI)
+					.authorizationRequestResolver(new BffAuthorizationRequestResolver(registrations,
+							atlasSecurity.session().preLoginTimeout())))
+				.redirectionEndpoint(endpoint -> endpoint.baseUri("/api/auth/login/oauth2/code/*"))
+				.userInfoEndpoint(userInfo -> userInfo.oidcUserService(
+						new IdTokenUserService(atlasSecurity.subjectClaim())))
+				.authenticationDetailsSource(request -> null)
+				.successHandler(handlers)
+				.failureHandler(handlers));
 		}
 		return http.build();
 	}

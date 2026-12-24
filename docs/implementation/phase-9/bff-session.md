@@ -190,9 +190,9 @@ identity, or no session), `logoutUrl` is `null`. Logout is idempotent.
 | `spring.security.oauth2.client.registration.oidc.client-id` (`SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_OIDC_CLIENT_ID`) | Client ID of `atlas-web-test` / `atlas-web` | infra overlay (not secret) |
 | `…registration.oidc.client-secret` (`SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_OIDC_CLIENT_SECRET`) | Key Vault `atlas-web-client-secret` | ExternalSecret |
 | `spring.security.oauth2.client.provider.oidc.issuer-uri` (`SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_OIDC_ISSUER_URI`) | Same value as the resource server's issuer | infra overlay |
-| `…registration.oidc.scope` | `openid,profile` | `application.yaml` |
-| `…registration.oidc.redirect-uri` | `{baseUrl}/api/auth/login/oauth2/code/{registrationId}` | `application.yaml` |
-| `…provider.oidc.user-name-attribute` | `${atlas.security.subject-claim}` (so `principal_name` holds the owner key) | `application.yaml` |
+| `…registration.oidc.scope` | `openid,profile` | code (`BffClientConfiguration`; not configurable) |
+| `…registration.oidc.redirect-uri` | `{baseUrl}/api/auth/login/oauth2/code/{registrationId}` | code (`BffClientConfiguration`; not configurable) |
+| `…provider.oidc.user-name-attribute` | the value of `atlas.security.subject-claim` (so `principal_name` holds the owner key) | code (`BffClientConfiguration`) |
 | `atlas.security.subject-claim` (`ATLAS_SECURITY_SUBJECT_CLAIM`) | `oid` on test and prod, `sub` by default | infra overlay |
 | `server.forward-headers-strategy` | `native` (explicit; Traefik ends TLS, so `{baseUrl}` must be `https://<host>`) | `application.yaml` |
 
@@ -202,7 +202,8 @@ Start-up fails (`BffGuard`, next to `ResourceServerGuard`) in these cases:
 - a registration other than `oidc`;
 - a client issuer that differs from the resource-server issuer;
 - the development identity enabled together with a client registration;
-- a `__Host-` session cookie that is not `Secure`.
+- a client registration without `provider.oidc.issuer-uri`;
+- a `__Host-` session cookie that is not `Secure`, has a path other than `/` or sets a domain.
 
 `test` runs without the client until the infra overlay sets it.
 
@@ -363,6 +364,13 @@ browser check passed). This approves BFF-1…BFF-10 as recommended above.
 - **Corrupted row and stored tokens:** the HTTP-level checks (`401` for an unreadable row, no access or refresh token
   in the row) need the session chain and the sign-in flow, so they run in BE-9.04 (`BffLoginIT`); BE-9.02 covers the
   repository level (`SessionStoreIT`).
+- **Sign-in (BE-9.04).** Spring Security applies PKCE by itself only to public clients, so the authorization request
+  resolver adds it (S256) for our confidential client and adds `prompt=create` for sign-up. With
+  `forward-headers-strategy: native`, Tomcat trusts `X-Forwarded-Proto` only from internal addresses (Traefik), and
+  `{baseUrl}` becomes `https://<host>` without a port. Logs use the SLF4J key-value API; ECS output nests the keys
+  (`event.action`, `atlas.owner_id`, `atlas.auth_error`, `error.code`, `atlas.provider_error`). The provider's error
+  description is never logged, only an `AADSTS…` code found in it. The guard refuses `prod` without the client, so the
+  infra `prod` overlay must set the client values (INF-9.x) before this backend version reaches `prod`.
 - **Still open for BE-9.08 (test tenant):** `prompt=create` opens the sign-up form, and a new account's ID token
   carries `name` and `oid`; Entra's `end_session_endpoint` with `id_token_hint` and `post_logout_redirect_uri`.
 

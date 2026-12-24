@@ -182,6 +182,16 @@ class SecurityIT extends GoalApiTest {
 	}
 
 	@Test
+	void signInIsNotFoundWithoutAWebClientAndCreatesNoSession() {
+		for (String entry : List.of("/api/auth/login", "/api/auth/signup", "/api/auth/oauth2/authorization/oidc")) {
+			http.get().uri(entry).exchange()
+				.expectStatus().isNotFound()
+				.expectHeader().value(HttpHeaders.SET_COOKIE,
+						cookie -> assertThat(cookie).doesNotStartWith(TestSessions.COOKIE));
+		}
+	}
+
+	@Test
 	void aWriteWithoutASessionIsUnauthenticatedNotACsrfFailure() {
 		http.post().uri("/api/v1/goals").header(HttpHeaders.COOKIE, TestSessions.cookie("unknown-session"))
 			.contentType(MediaType.APPLICATION_JSON).body("{}").exchange()

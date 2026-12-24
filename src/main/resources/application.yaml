@@ -2,7 +2,8 @@
 # Environment-specific values come from environment variables, never from this file:
 #   SPRING_PROFILES_ACTIVE, SPRING_DATASOURCE_URL, SPRING_DATASOURCE_USERNAME, SPRING_DATASOURCE_PASSWORD,
 #   SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI, SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_AUDIENCES,
-#   ATLAS_SECURITY_SUBJECT_CLAIM
+#   ATLAS_SECURITY_SUBJECT_CLAIM, and for the web sign-in (BFF) SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_OIDC_CLIENT_ID,
+#   SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_OIDC_CLIENT_SECRET, SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_OIDC_ISSUER_URI
 # See README.md#configuration.
 spring:
   application:
@@ -61,6 +62,8 @@ spring:
 server:
   port: 8080
   shutdown: graceful
+  # Traefik ends TLS: X-Forwarded-Proto makes the OIDC redirect_uri https and cookies Secure (bff-session.md §2.8).
+  forward-headers-strategy: native
   servlet:
     session:
       # The BFF session cookie (bff-session.md §3.4): `__Host-` keeps sibling subdomains from overwriting it, and
@@ -105,6 +108,8 @@ springdoc:
   writer-with-order-by-keys: true
   writer-with-default-pretty-printer: true
   paths-to-match: /api/**
+  # Sign-in navigation endpoints answer with redirects and are documented in API-CONTRACT instead (BFF-8).
+  paths-to-exclude: /api/auth/**
 
 logging:
   structured:

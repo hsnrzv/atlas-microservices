@@ -9,7 +9,8 @@ import dev.myatlas.ApiIntegrationTest;
 
 /**
  * With the development identity (local), a request naming its owner in {@code X-Atlas-Dev-User} needs no CSRF token
- * (local e2e); without the header the local identity is an ambient credential and gets the real CSRF check.
+ * (local e2e); without the header the local identity is an ambient credential and gets the real CSRF check. The
+ * browser counts as signed in, so the sign-in entry points send it straight back.
  */
 @TestPropertySource(properties = "atlas.security.dev-identity.enabled=true")
 class DevIdentityCsrfIT extends ApiIntegrationTest {
@@ -31,6 +32,16 @@ class DevIdentityCsrfIT extends ApiIntegrationTest {
 		http.post().uri("/api/v1/goals").header(HttpHeaders.COOKIE, "XSRF-TOKEN=t").header("X-XSRF-TOKEN", "t")
 			.contentType(MediaType.APPLICATION_JSON).body(GOAL).exchange()
 			.expectStatus().isCreated();
+	}
+
+	@Test
+	void signInReturnsAtOnceBecauseTheBrowserIsSignedIn() {
+		http.get().uri("/api/auth/login?returnTo=/goals").exchange()
+			.expectStatus().isFound()
+			.expectHeader().location("/goals");
+		http.get().uri("/api/auth/signup?returnTo=//evil.example").exchange()
+			.expectStatus().isFound()
+			.expectHeader().location("/");
 	}
 
 }
