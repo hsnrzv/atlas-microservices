@@ -65,7 +65,9 @@ class BffLoginIT extends BffIntegrationTest {
 
 		assertThat(provider.lastAuthorizeRequest()).containsEntry("prompt", "create");
 		assertThat(callback.headers().firstValue("Location")).hasValue("/onboarding");
-		assertThat(browser.get("/api/v1/profile").statusCode()).isEqualTo(200);
+		HttpResponse<String> me = browser.get("/api/v1/me");
+		assertThat(me.statusCode()).isEqualTo(200);
+		assertThat(me.body()).isEqualTo("{\"displayName\":\"" + DISPLAY_NAME + "\"}");
 	}
 
 	@Test

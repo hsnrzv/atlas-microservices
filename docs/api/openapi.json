@@ -3847,6 +3847,16 @@
         "required" : [ "prerequisiteNodeId", "status", "title" ],
         "type" : "object"
       },
+      "Me" : {
+        "properties" : {
+          "displayName" : {
+            "maxLength" : 200,
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "displayName" ],
+        "type" : "object"
+      },
       "Money" : {
         "description" : "An amount in one ISO 4217 currency. Entered amounts are never negative; the direction comes from the category. Calculated results (e.g. net cash flow) can be negative.",
         "properties" : {
@@ -19782,6 +19792,55 @@
         },
         "summary" : "Rename, recolour, reorder, hide or focus a Life Dimension",
         "tags" : [ "Ikigai" ]
+      }
+    },
+    "/api/v1/me" : {
+      "get" : {
+        "operationId" : "getMe",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Me"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Malformed request or validation failed"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Authentication required"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected error (INTERNAL_ERROR, with traceId)"
+          }
+        },
+        "summary" : "The signed-in user: display name from the identity provider",
+        "tags" : [ "Profile" ]
       }
     },
     "/api/v1/onboarding" : {
