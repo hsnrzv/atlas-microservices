@@ -75,6 +75,11 @@
 			<artifactId>spring-boot-starter-security-oauth2-client</artifactId>
 		</dependency>
 		<dependency>
+			<!-- Browser sessions in PostgreSQL, shared by every replica (BFF, BE-9.02) -->
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-session-jdbc</artifactId>
+		</dependency>
+		<dependency>
 			<!-- OpenAPI 3.1 document generated from code (ADR-0006, BE-3.05); no UI is bundled -->
 			<groupId>org.springdoc</groupId>
 			<artifactId>springdoc-openapi-starter-webmvc-api</artifactId>

@@ -1,6 +1,7 @@
 # Phase 9, part 1 — public accounts and web sign-in through the backend (BFF) (BE-9.00…BE-9.09)
 
-- Status: **Planned 2026-12-23.** No code yet. Revised the same day for public sign-up (§2.9). The owner decided
+- Status: **In progress since 2026-12-24** (BE-9.00…BE-9.07 on `feat/phase-9-bff-session`; findings in §4a).
+  Planned 2026-12-23. Revised the same day for public sign-up (§2.9). The owner decided
   BFF-11…BFF-13 on 2026-12-23 and asked to keep the first working version simple:
   - Entra's hosted pages;
   - email with password only;
@@ -9,7 +10,7 @@
   - automated e2e with an owner-created e2e user;
   - legal texts later.
 
-  BFF-1…BFF-10 await approval (§4).
+  BFF-1…BFF-10 approved with the recommended defaults on 2026-12-24 (§4, §4a).
 - Product requirement (owner, 2026-12-23): Atlas is published on the web, the App Store and Google Play, so **anyone
   can create an account**, then sign in and sign out. This replaces B-8 ("sign-up disabled, the owner account is
   created by an admin"). Data stays private per owner, and there is still no sharing between users.
@@ -335,6 +336,35 @@ or `{"logoutUrl": null}`. Without the header, or with a wrong one, it answers `4
 | BFF-11 | Public sign-up and its forms (§2.9; revises B-8) | **Decided 2026-12-23 (owner).** Self-service sign-up enabled in the Entra user flow; Microsoft-hosted, Atlas-branded sign-up, sign-in and password-reset pages; `GET /api/auth/signup` adds `prompt=create` | Own forms through Entra's native authentication API: in-app look, but Atlas code then handles passwords and one-time codes, browser apps need a verified custom URL domain behind Azure Front Door (a paid reverse proxy), and the BFF and native apps each need their own form flows. Sign-up stays disabled: every user created by hand, which rules out a public store app |
 | BFF-12 | Sign-in methods at launch | **Decided 2026-12-23 (owner).** Email with password (plus password reset); no social login, so App Store guideline 4.8 does not apply | Email one-time code only (no password): simpler for users, but every sign-in waits for an email. Google or Apple login: fewer passwords, but Sign in with Apple becomes mandatory with any other social provider, and each provider is another app registration and secret to rotate |
 | BFF-13 | Account deletion scope | **Decided 2026-12-23 (owner):** the last step before the first store submission. In-app deletion plus a web deletion link; deletes Atlas data, sessions and the Entra user (Graph, isolated credential), planned in BE-9.1x | Delete only Atlas data and leave the Entra user: no Graph permission, but the email stays at the provider and signing in again creates an empty account |
+
+### 4a. Findings (BE-9.00, 2026-12-24)
+
+The owner started implementation on 2026-12-24 after finishing the Entra test-tenant setup (runbook §2.1 and §2.2,
+browser check passed). This approves BFF-1…BFF-10 as recommended above.
+
+- **JSON round trip through `jsonb`: works, with two allow-list additions.** `SecurityJacksonModules` round-trips
+  `SecurityContextImpl` with an `OAuth2AuthenticationToken`/`DefaultOidcUser` and an `OAuth2AuthorizationRequest`.
+  Spring Security's type allow-list rejects two value types that real ID tokens carry: the `iss` claim is a
+  `java.net.URL` (`OidcIdTokenDecoderFactory` converts it), and claims built with `List.of`/`Map.of` are
+  `java.util.ImmutableCollections$…`. `JsonSessionAttributes` adds exactly these two; everything else outside the
+  allow-list still reads as absent (`JsonSessionAttributesTest`).
+- **Spring Session JDBC on Flyway tables: works.** V120 creates lowercase tables with the PLAN-DATABASE names and
+  `attribute_bytes jsonb`. The insert and update queries wrap the parameter in `convert_from(?, 'UTF8')::jsonb`; reads
+  need no change. Boot's own customizer resets the queries when it sets the table name, so ours runs last
+  (`@Order(LOWEST_PRECEDENCE)`).
+- **Expiry uses the system clock.** `JdbcIndexedSessionRepository` checks expiry and cleans up with `Instant.now()`,
+  not a `Clock` bean. Idle-timeout tests therefore age rows in the database; only the absolute timeout (our own filter)
+  uses the `Clock` bean.
+- **Client registration built in code.** Boot maps `spring.security.oauth2.client.*` but cannot express the callback
+  path, scopes and name attribute without defaults in `application.yaml`. A `ClientRegistrationRepository` bean (same
+  condition as Boot's) takes Boot's mapped registration and fixes `redirect_uri`, `openid profile` and the subject
+  claim, so the environment supplies only the client ID, secret and issuer. The user-info call is switched off: the
+  ID token carries every claim Atlas needs.
+- **Corrupted row and stored tokens:** the HTTP-level checks (`401` for an unreadable row, no access or refresh token
+  in the row) need the session chain and the sign-in flow, so they run in BE-9.04 (`BffLoginIT`); BE-9.02 covers the
+  repository level (`SessionStoreIT`).
+- **Still open for BE-9.08 (test tenant):** `prompt=create` opens the sign-up form, and a new account's ID token
+  carries `name` and `oid`; Entra's `end_session_endpoint` with `id_token_hint` and `post_logout_redirect_uri`.
 
 ## 5. Items
 

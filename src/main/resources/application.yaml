@@ -49,10 +49,28 @@ spring:
   # them, and without the local identity, the application does not start; nor with an issuer but no audience.
   lifecycle:
     timeout-per-shutdown-phase: 20s
+  session:
+    # Browser sessions of the web BFF (bff-session.md §2.4, §2.7): idle timeout; the absolute lifetime is
+    # atlas.security.session.absolute-timeout. Only sign-in creates a session; bearer requests never do.
+    timeout: 30m
+    jdbc:
+      # Flyway owns the tables (V120); clean-up of expired sessions runs every minute (default cron).
+      initialize-schema: never
+      table-name: spring_session
 
 server:
   port: 8080
   shutdown: graceful
+  servlet:
+    session:
+      # The BFF session cookie (bff-session.md §3.4): `__Host-` keeps sibling subdomains from overwriting it, and
+      # `Lax` lets it accompany the provider's redirect back to the callback. No Max-Age: it ends with the browser.
+      cookie:
+        name: __Host-atlas-session
+        http-only: true
+        secure: true
+        same-site: lax
+        path: /
 
 management:
   endpoints:

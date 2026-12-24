@@ -26,6 +26,8 @@ cross-repository licence policy (allowed classes, rules for exceptions) lives in
 | `org.springframework.boot:spring-boot-starter-flyway` | 4.2.0 | compile | Apache-2.0 | Flyway auto-configuration (schema migrations) |
 | `org.flywaydb:flyway-database-postgresql` | 12.11.0 | compile | Apache-2.0 | Flyway PostgreSQL support (required since Flyway 10) |
 | `org.springframework.modulith:spring-modulith-starter-core` | 2.2.0 | compile | Apache-2.0 | Module model, boundary verification, events infrastructure |
+| `org.springframework.boot:spring-boot-starter-security-oauth2-client` | 4.2.0 | compile | Apache-2.0 | Web sign-in through the backend (BFF): OIDC Authorization Code + PKCE, ID token validation |
+| `org.springframework.boot:spring-boot-starter-session-jdbc` | 4.2.0 | compile | Apache-2.0 | Browser sessions in PostgreSQL (Spring Session JDBC), shared by every replica |
 | `org.postgresql:postgresql` | 42.7.14 | runtime | BSD-2-Clause | PostgreSQL JDBC driver |
 | `org.springframework.boot:spring-boot-docker-compose` | 4.2.0 | runtime, optional (not in the jar) | Apache-2.0 | Starts `compose.yaml` for the `local` profile |
 | `org.springframework.boot:spring-boot-starter-webmvc-test` | 4.2.0 | test | Apache-2.0 | JUnit Jupiter, AssertJ, Mockito, `RestTestClient` |
@@ -53,6 +55,10 @@ The packaged jar (`target/atlas-backend.jar`) contains 89 libraries. The most re
 | SLF4J API, `jul-to-slf4j` | 2.0.20 | MIT |
 | Log4j API / `log4j-to-slf4j` (bridge only) | 2.26.1 | Apache-2.0 |
 | Spring Modulith `api`, `core`, `moments` | 2.2.0 | Apache-2.0 |
+| Spring Security `oauth2-client`, `oauth2-jose`, `oauth2-core` | 7.2.0 | Apache-2.0 |
+| Spring Session `core`, `jdbc` | 4.2.0 | Apache-2.0 |
+| Nimbus `oauth2-oidc-sdk`, `nimbus-jose-jwt`, `content-type`, `lang-tag` | 11.38.2, 10.9.1, 2.3, 1.7 | Apache-2.0 |
+| `json-smart`, `accessors-smart` (Nimbus OIDC SDK) | 2.6.1 | Apache-2.0 |
 | ArchUnit (used by Spring Modulith core) | 1.5.1 | Apache-2.0 |
 | jMolecules (`jmolecules-events`, `jstereotype`) | 2.0.1 | Apache-2.0 |
 | Byte Buddy | 1.18.17 | Apache-2.0 |
