@@ -28,8 +28,8 @@
 		<!-- Keep in sync with distributionUrl in .mvn/wrapper/maven-wrapper.properties -->
 		<maven.version.required>3.10.1</maven.version.required>
 		<jacoco.version>0.8.16</jacoco.version>
-		<springdoc.version>3.2.1</springdoc.version>
-		<license-maven-plugin.version>2.10.0</license-maven-plugin.version>
+		<springdoc.version>3.3.0</springdoc.version>
+		<license-maven-plugin.version>2.10.1</license-maven-plugin.version>
 		<!-- Set by the JaCoCo agents and extended (not replaced) by the surefire/failsafe argLine below -->
 		<argLine/>
 	</properties>
