@@ -1,7 +1,9 @@
 # Common configuration for every stage (local, test, prod) and tests.
 # Environment-specific values come from environment variables, never from this file:
 #   SPRING_PROFILES_ACTIVE, SPRING_DATASOURCE_URL, SPRING_DATASOURCE_USERNAME, SPRING_DATASOURCE_PASSWORD,
-#   SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI, SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_AUDIENCES
+#   SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI, SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_AUDIENCES,
+#   ATLAS_SECURITY_SUBJECT_CLAIM, and for the web sign-in (BFF) SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_OIDC_CLIENT_ID,
+#   SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_OIDC_CLIENT_SECRET, SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_OIDC_ISSUER_URI
 # See README.md#configuration.
 spring:
   application:
@@ -48,10 +50,30 @@ spring:
   # them, and without the local identity, the application does not start; nor with an issuer but no audience.
   lifecycle:
     timeout-per-shutdown-phase: 20s
+  session:
+    # Browser sessions of the web BFF (bff-session.md §2.4, §2.7): idle timeout; the absolute lifetime is
+    # atlas.security.session.absolute-timeout. Only sign-in creates a session; bearer requests never do.
+    timeout: 30m
+    jdbc:
+      # Flyway owns the tables (V120); clean-up of expired sessions runs every minute (default cron).
+      initialize-schema: never
+      table-name: spring_session
 
 server:
   port: 8080
   shutdown: graceful
+  # Traefik ends TLS: X-Forwarded-Proto makes the OIDC redirect_uri https and cookies Secure (bff-session.md §2.8).
+  forward-headers-strategy: native
+  servlet:
+    session:
+      # The BFF session cookie (bff-session.md §3.4): `__Host-` keeps sibling subdomains from overwriting it, and
+      # `Lax` lets it accompany the provider's redirect back to the callback. No Max-Age: it ends with the browser.
+      cookie:
+        name: __Host-atlas-session
+        http-only: true
+        secure: true
+        same-site: lax
+        path: /
 
 management:
   endpoints:
@@ -66,6 +88,14 @@ management:
 
 atlas:
   security:
+    # Claim that identifies the owner together with `iss` (ADR-0005 §5): `oid` for Entra on test and prod, whose
+    # `sub` differs per application (bff-session.md §2.2, BFF-1).
+    subject-claim: sub
+    session:
+      # Browser sessions end after this regardless of activity (BFF-3, ASVS 3.3.2); idle: spring.session.timeout.
+      absolute-timeout: 12h
+      # Idle timeout of a session that only carries a started sign-in (BFF-9).
+      pre-login-timeout: 10m
     dev-identity:
       # Fixed local identity for development without an identity provider; only 'local' and tests (ADR-0005 §6).
       enabled: false
@@ -83,6 +113,8 @@ springdoc:
   writer-with-order-by-keys: true
   writer-with-default-pretty-printer: true
   paths-to-match: /api/**
+  # Sign-in navigation endpoints answer with redirects and are documented in API-CONTRACT instead (BFF-8).
+  paths-to-exclude: /api/auth/**
 
 logging:
   structured:

@@ -8,15 +8,21 @@ import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.NoSuchAlgorithmException;
 import java.security.interfaces.RSAPrivateKey;
+import java.security.interfaces.RSAPublicKey;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.Date;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.UUID;
 
 import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
 import com.nimbusds.jose.crypto.RSASSASigner;
+import com.nimbusds.jose.jwk.JWKSet;
+import com.nimbusds.jose.jwk.KeyUse;
+import com.nimbusds.jose.jwk.RSAKey;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 
@@ -30,6 +36,8 @@ public final class TestJwt {
 	public static final String ISSUER = "https://issuer.test.atlas";
 
 	public static final String AUDIENCE = "atlas-api";
+
+	static final String KEY_ID = "atlas-test";
 
 	private static final KeyPair KEYS = generate();
 
@@ -51,6 +59,14 @@ public final class TestJwt {
 
 	public static Builder builder() {
 		return new Builder();
+	}
+
+	/** The public signing key as a JWK set, as an OIDC provider publishes it at {@code jwks_uri}. */
+	static String jwkSetJson() {
+		return new JWKSet(new RSAKey.Builder((RSAPublicKey) KEYS.getPublic()).keyID(KEY_ID)
+			.keyUse(KeyUse.SIGNATURE)
+			.algorithm(JWSAlgorithm.RS256)
+			.build()).toString();
 	}
 
 	static synchronized Path publicKeyFile() {
@@ -94,6 +110,8 @@ public final class TestJwt {
 
 		private boolean foreignKey;
 
+		private final Map<String, Object> extraClaims = new LinkedHashMap<>();
+
 		public Builder issuer(String issuer) {
 			this.issuer = issuer;
 			return this;
@@ -114,6 +132,12 @@ public final class TestJwt {
 			return this;
 		}
 
+		/** An additional claim, for example {@code oid} or {@code name}. */
+		public Builder claim(String name, Object value) {
+			this.extraClaims.put(name, value);
+			return this;
+		}
+
 		public Builder signedWithForeignKey() {
 			this.foreignKey = true;
 			return this;
@@ -131,7 +155,9 @@ public final class TestJwt {
 			if (subject != null) {
 				claims.subject(subject);
 			}
-			SignedJWT jwt = new SignedJWT(new JWSHeader(JWSAlgorithm.RS256), claims.build());
+			this.extraClaims.forEach(claims::claim);
+			SignedJWT jwt = new SignedJWT(new JWSHeader.Builder(JWSAlgorithm.RS256).keyID(KEY_ID).build(),
+					claims.build());
 			try {
 				jwt.sign(new RSASSASigner((RSAPrivateKey) (foreignKey ? OTHER_KEYS : KEYS).getPrivate()));
 			}

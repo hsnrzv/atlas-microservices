@@ -21,7 +21,7 @@ class DevIdentityFilterTest {
 	private static final Instant NOW = Instant.parse("2026-11-28T10:00:00Z");
 
 	private final DevIdentityFilter filter = new DevIdentityFilter(
-			new DevIdentityProperties(true, "urn:test", "dev-user"), Clock.fixed(NOW, ZoneOffset.UTC));
+			new DevIdentityProperties(true, "urn:test", "dev-user"), "oid", Clock.fixed(NOW, ZoneOffset.UTC));
 
 	@AfterEach
 	void clear() {
@@ -35,6 +35,7 @@ class DevIdentityFilterTest {
 		JwtAuthenticationToken token = (JwtAuthenticationToken) seen;
 		assertThat(token.getToken().getClaimAsString("iss")).isEqualTo("urn:test");
 		assertThat(token.getToken().getSubject()).isEqualTo("dev-user");
+		assertThat(token.getToken().getClaimAsString("oid")).isEqualTo("dev-user");
 		assertThat(token.getToken().getIssuedAt()).isEqualTo(NOW);
 		assertThat(token.getToken().getExpiresAt()).isEqualTo(NOW.plusSeconds(3600));
 	}
@@ -45,6 +46,7 @@ class DevIdentityFilterTest {
 		request.addHeader(DevIdentityFilter.USER_HEADER, "e2e-1a2b.c_d:3");
 		JwtAuthenticationToken token = (JwtAuthenticationToken) run(request);
 		assertThat(token.getToken().getSubject()).isEqualTo("e2e-1a2b.c_d:3");
+		assertThat(token.getToken().getClaimAsString("oid")).isEqualTo("e2e-1a2b.c_d:3");
 		assertThat(token.getToken().getClaimAsString("iss")).isEqualTo("urn:test");
 	}
 

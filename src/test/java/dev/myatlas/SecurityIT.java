@@ -115,6 +115,10 @@ class SecurityIT extends GoalApiTest {
 				.map(method -> Arguments.of(method.toUpperCase(), path.getKey())));
 	}
 
+	static Stream<Arguments> unsafeOperations() throws IOException {
+		return operations().filter(operation -> !"GET".equals(operation.get()[0]));
+	}
+
 	static Stream<Arguments> goalScopedOperations() throws IOException {
 		return operations().filter(operation -> ((String) operation.get()[1]).contains("{goalId}"));
 	}
@@ -139,6 +143,83 @@ class SecurityIT extends GoalApiTest {
 			.expectHeader().valueEquals(HttpHeaders.WWW_AUTHENTICATE, "Bearer")
 			.expectHeader().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON)
 			.expectBody().jsonPath("$.code").isEqualTo("UNAUTHENTICATED");
+	}
+
+	/**
+	 * CSRF matrix (bff-session.md §2.5, §6): a session's write needs the {@code X-XSRF-TOKEN} header matching the
+	 * {@code XSRF-TOKEN} cookie; neither a missing header nor a {@code _csrf} parameter is accepted.
+	 */
+	@ParameterizedTest(name = "{0} {1}")
+	@MethodSource("unsafeOperations")
+	void everyUnsafeOperationOfASessionNeedsTheCsrfHeader(String method, String path) {
+		String session = sessionCookie();
+		String csrf = UUID.randomUUID().toString();
+		String uri = path.replaceAll("\\{[^}]+}", UUID.randomUUID().toString());
+		sessionRequest(method, uri, session + "; XSRF-TOKEN=" + csrf).exchange()
+			.expectStatus().isForbidden()
+			.expectHeader().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON)
+			.expectBody().jsonPath("$.code").isEqualTo("CSRF_REJECTED");
+		sessionRequest(method, uri + "?_csrf=" + csrf, session + "; XSRF-TOKEN=" + csrf).exchange()
+			.expectStatus().isForbidden();
+		sessionRequest(method, uri, session + "; XSRF-TOKEN=" + csrf).header("X-XSRF-TOKEN", "other").exchange()
+			.expectStatus().isForbidden();
+		sessionRequest(method, uri, session + "; XSRF-TOKEN=" + csrf).header("X-XSRF-TOKEN", csrf).exchange()
+			.expectStatus().value(status -> assertThat(status).isNotIn(401, 403));
+	}
+
+	@Test
+	void aSessionReadsAndWritesAsItsOwnerAndGetsTheCsrfCookie() {
+		String session = sessionCookie();
+		http.get().uri("/api/v1/goals").header(HttpHeaders.COOKIE, session).exchange()
+			.expectStatus().isOk()
+			.expectHeader().value(HttpHeaders.SET_COOKIE, cookie -> assertThat(cookie)
+				.startsWith("XSRF-TOKEN=").contains("Path=/", "SameSite=Lax").doesNotContain("HttpOnly"));
+		String goal = read(http.post().uri("/api/v1/goals").header(HttpHeaders.COOKIE, session + "; XSRF-TOKEN=t")
+			.header("X-XSRF-TOKEN", "t").contentType(MediaType.APPLICATION_JSON)
+			.body("{ \"title\": \"Session goal\", \"primaryAreaKey\": \"HEALTH\" }")
+			.exchange().expectStatus().isCreated()).read("$.id");
+		assertThat(getJson("/api/v1/goals").<List<String>>read("$.content[*].id")).containsExactly(goal);
+	}
+
+	@Test
+	void signInIsNotFoundWithoutAWebClientAndCreatesNoSession() {
+		for (String entry : List.of("/api/auth/login", "/api/auth/signup", "/api/auth/oauth2/authorization/oidc")) {
+			http.get().uri(entry).exchange()
+				.expectStatus().isNotFound()
+				.expectHeader().value(HttpHeaders.SET_COOKIE,
+						cookie -> assertThat(cookie).doesNotStartWith(TestSessions.COOKIE));
+		}
+	}
+
+	@Test
+	void aWriteWithoutASessionIsUnauthenticatedNotACsrfFailure() {
+		http.post().uri("/api/v1/goals").header(HttpHeaders.COOKIE, TestSessions.cookie("unknown-session"))
+			.contentType(MediaType.APPLICATION_JSON).body("{}").exchange()
+			.expectStatus().isUnauthorized()
+			.expectBody().jsonPath("$.code").isEqualTo("UNAUTHENTICATED");
+	}
+
+	@Test
+	void aBearerRequestNeedsNoCsrfTokenAndIgnoresASessionCookie() {
+		String otherOwnersSession = TestSessions.signedIn(sessionRepository, "sub",
+				Map.of("sub", "user-" + UUID.randomUUID()));
+		http.put().uri("/api/v1/profile").headers(h -> h.setBearerAuth(tokenA))
+			.header(HttpHeaders.COOKIE, otherOwnersSession).header(IF_MATCH, "\"0\"")
+			.contentType(MediaType.APPLICATION_JSON).body("{}").exchange()
+			.expectStatus().value(status -> assertThat(status).isNotIn(401, 403));
+		http.get().uri("/api/v1/profile").headers(h -> h.setBearerAuth(tokenA))
+			.header(HttpHeaders.COOKIE, otherOwnersSession).exchange()
+			.expectStatus().isOk()
+			.expectHeader().doesNotExist(HttpHeaders.SET_COOKIE)
+			.expectBody().jsonPath("$.displayName").isEqualTo("Owner A");
+	}
+
+	@Test
+	void theDevelopmentUserHeaderIsNoCsrfExemptionWhileTheDevelopmentIdentityIsOff() {
+		http.post().uri("/api/v1/goals").header(HttpHeaders.COOKIE, sessionCookie())
+			.header("X-Atlas-Dev-User", "e2e-user").contentType(MediaType.APPLICATION_JSON).body("{}").exchange()
+			.expectStatus().isForbidden()
+			.expectBody().jsonPath("$.code").isEqualTo("CSRF_REJECTED");
 	}
 
 	static Stream<Arguments> invalidTokens() {
@@ -348,6 +429,18 @@ class SecurityIT extends GoalApiTest {
 			})
 			.contentType(type)
 			.body(body(method, template));
+	}
+
+	private RestTestClient.RequestBodySpec sessionRequest(String method, String uri, String cookies) {
+		MediaType type = "PATCH".equals(method) ? MediaType.valueOf("application/merge-patch+json")
+				: MediaType.APPLICATION_JSON;
+		RestTestClient.RequestBodySpec spec = http.method(HttpMethod.valueOf(method)).uri(uri)
+			.header(HttpHeaders.COOKIE, cookies)
+			.header(IF_MATCH, ifMatch(0))
+			.header(IdempotencyExecutor.HEADER, UUID.randomUUID().toString())
+			.contentType(type);
+		spec.body("{}");
+		return spec;
 	}
 
 	private String body(String method, String template) {

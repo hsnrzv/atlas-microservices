@@ -290,14 +290,14 @@ with one commit per item. Flyway V120–V129 are reserved for Phase 9.
 
 | ID | Item | Status |
 |---|---|---|
-| BE-9.00 | Plan, owner decisions BFF-1…BFF-13, and a local framework check (JSON session attributes with `SecurityJacksonModules`, Spring Session JDBC on Flyway tables, stub OIDC provider); `prompt=create` checked in the test tenant | planned 2026-12-23; decisions open |
-| BE-9.01 | Owner key: configurable subject claim (`oid` on test and prod, so web and native map to one owner); `AuthenticatedSubject` for JWT and OIDC users | planned |
-| BE-9.02 | Spring Session JDBC: V120 `spring_session*` (project naming, `jsonb` attributes), session cookie `__Host-atlas-session` | planned |
-| BE-9.03 | Two filter chains (bearer stateless, browser session) and CSRF (`XSRF-TOKEN` cookie, header-only token, new code `CSRF_REJECTED`) | planned |
-| BE-9.04 | `GET /api/auth/login?returnTo=` and `GET /api/auth/signup?returnTo=` (`prompt=create`), Authorization Code with PKCE, callback `/api/auth/login/oauth2/code/oidc`, `authError` redirects, start-up guard | planned |
-| BE-9.05 | `GET /api/v1/me` → `{displayName}` (in `profile`; snapshot, additive) | planned |
-| BE-9.06 | `POST /api/auth/logout` → `200 {logoutUrl}` (RP-initiated logout at Entra) | planned |
-| BE-9.07 | Session lifetime (idle 30 min, absolute 12 h, pre-login 10 min) and security event logs | planned |
+| BE-9.00 | Plan, owner decisions BFF-1…BFF-13, and a local framework check (JSON session attributes with `SecurityJacksonModules`, Spring Session JDBC on Flyway tables, stub OIDC provider); `prompt=create` checked in the test tenant | done 2026-12-24: decisions approved, local check green (findings in the plan §4a); the test-tenant checks move to BE-9.08 |
+| BE-9.01 | Owner key: configurable subject claim (`oid` on test and prod, so web and native map to one owner); `AuthenticatedSubject` for JWT and OIDC users | done 2026-12-24 |
+| BE-9.02 | Spring Session JDBC: V120 `spring_session*` (project naming, `jsonb` attributes), session cookie `__Host-atlas-session` | done 2026-12-24 |
+| BE-9.03 | Two filter chains (bearer stateless, browser session) and CSRF (`XSRF-TOKEN` cookie, header-only token, new code `CSRF_REJECTED`) | done 2026-12-24 |
+| BE-9.04 | `GET /api/auth/login?returnTo=` and `GET /api/auth/signup?returnTo=` (`prompt=create`), Authorization Code with PKCE, callback `/api/auth/login/oauth2/code/oidc`, `authError` redirects, start-up guard | done 2026-12-24 |
+| BE-9.05 | `GET /api/v1/me` → `{displayName}` (in `profile`; snapshot, additive) | done 2026-12-24 |
+| BE-9.06 | `POST /api/auth/logout` → `200 {logoutUrl}` (RP-initiated logout at Entra) | done 2026-12-24 |
+| BE-9.07 | Session lifetime (idle 30 min, absolute 12 h, pre-login 10 min) and security event logs | done 2026-12-24 |
 | BE-9.08 | Configuration, README, infra hand-off, and verification on the test stage | planned |
 | BE-9.09 | Exit: ADR-0005 amendment, API-CONTRACT, PLAN-BACKEND, PLAN-DATABASE, DOMAIN-MODULES | planned |
 | BE-9.10…9.19 | Account export and deletion (covers every table that exists then; deletion also ends sessions and deletes the Entra user). **Required by the App Store and Google Play**: the last step before the first store submission (owner, 2026-12-23) | to plan (needs the §4.1 Phase 7/8 decision) |

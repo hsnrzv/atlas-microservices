@@ -15,6 +15,7 @@ public enum ErrorCode {
 	VALIDATION_FAILED(HttpStatus.BAD_REQUEST, "Request validation failed"),
 	UNAUTHENTICATED(HttpStatus.UNAUTHORIZED, "Authentication required"),
 	FORBIDDEN(HttpStatus.FORBIDDEN, "Access denied"),
+	CSRF_REJECTED(HttpStatus.FORBIDDEN, "CSRF token rejected"),
 	RESOURCE_NOT_FOUND(HttpStatus.NOT_FOUND, "Resource not found"),
 	METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "Method not allowed"),
 	NOT_ACCEPTABLE(HttpStatus.NOT_ACCEPTABLE, "Not acceptable"),

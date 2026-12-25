@@ -1,6 +1,7 @@
 # Phase 9, part 1 — public accounts and web sign-in through the backend (BFF) (BE-9.00…BE-9.09)
 
-- Status: **Planned 2026-12-23.** No code yet. Revised the same day for public sign-up (§2.9). The owner decided
+- Status: **In progress since 2026-12-24** (BE-9.00…BE-9.07 on `feat/phase-9-bff-session`; findings in §4a).
+  Planned 2026-12-23. Revised the same day for public sign-up (§2.9). The owner decided
   BFF-11…BFF-13 on 2026-12-23 and asked to keep the first working version simple:
   - Entra's hosted pages;
   - email with password only;
@@ -9,7 +10,7 @@
   - automated e2e with an owner-created e2e user;
   - legal texts later.
 
-  BFF-1…BFF-10 await approval (§4).
+  BFF-1…BFF-10 approved with the recommended defaults on 2026-12-24 (§4, §4a).
 - Product requirement (owner, 2026-12-23): Atlas is published on the web, the App Store and Google Play, so **anyone
   can create an account**, then sign in and sign out. This replaces B-8 ("sign-up disabled, the owner account is
   created by an admin"). Data stays private per owner, and there is still no sharing between users.
@@ -180,7 +181,7 @@ identity, or no session), `logoutUrl` is `null`. Logout is idempotent.
   short-lived rows, which the per-minute clean-up deletes.
 - Security events are logged without tokens, codes or names (§13.2): `auth.sign-in.succeeded` with the owner ID,
   `auth.sign-in.failed` with the `authError` code and the provider's error code (for example `AADSTS7000222`, an
-  expired client secret), and `auth.signed-out`.
+  expired client secret), `auth.signed-out`, and `auth.session.expired` when the absolute lifetime ends a session.
 
 ### 2.8 Configuration and start-up guards
 
@@ -189,9 +190,9 @@ identity, or no session), `logoutUrl` is `null`. Logout is idempotent.
 | `spring.security.oauth2.client.registration.oidc.client-id` (`SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_OIDC_CLIENT_ID`) | Client ID of `atlas-web-test` / `atlas-web` | infra overlay (not secret) |
 | `…registration.oidc.client-secret` (`SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_OIDC_CLIENT_SECRET`) | Key Vault `atlas-web-client-secret` | ExternalSecret |
 | `spring.security.oauth2.client.provider.oidc.issuer-uri` (`SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_OIDC_ISSUER_URI`) | Same value as the resource server's issuer | infra overlay |
-| `…registration.oidc.scope` | `openid,profile` | `application.yaml` |
-| `…registration.oidc.redirect-uri` | `{baseUrl}/api/auth/login/oauth2/code/{registrationId}` | `application.yaml` |
-| `…provider.oidc.user-name-attribute` | `${atlas.security.subject-claim}` (so `principal_name` holds the owner key) | `application.yaml` |
+| `…registration.oidc.scope` | `openid,profile` | code (`BffClientConfiguration`; not configurable) |
+| `…registration.oidc.redirect-uri` | `{baseUrl}/api/auth/login/oauth2/code/{registrationId}` | code (`BffClientConfiguration`; not configurable) |
+| `…provider.oidc.user-name-attribute` | the value of `atlas.security.subject-claim` (so `principal_name` holds the owner key) | code (`BffClientConfiguration`) |
 | `atlas.security.subject-claim` (`ATLAS_SECURITY_SUBJECT_CLAIM`) | `oid` on test and prod, `sub` by default | infra overlay |
 | `server.forward-headers-strategy` | `native` (explicit; Traefik ends TLS, so `{baseUrl}` must be `https://<host>`) | `application.yaml` |
 
@@ -201,7 +202,8 @@ Start-up fails (`BffGuard`, next to `ResourceServerGuard`) in these cases:
 - a registration other than `oidc`;
 - a client issuer that differs from the resource-server issuer;
 - the development identity enabled together with a client registration;
-- a `__Host-` session cookie that is not `Secure`.
+- a client registration without `provider.oidc.issuer-uri`;
+- a `__Host-` session cookie that is not `Secure`, has a path other than `/` or sets a domain.
 
 `test` runs without the client until the infra overlay sets it.
 
@@ -336,6 +338,55 @@ or `{"logoutUrl": null}`. Without the header, or with a wrong one, it answers `4
 | BFF-12 | Sign-in methods at launch | **Decided 2026-12-23 (owner).** Email with password (plus password reset); no social login, so App Store guideline 4.8 does not apply | Email one-time code only (no password): simpler for users, but every sign-in waits for an email. Google or Apple login: fewer passwords, but Sign in with Apple becomes mandatory with any other social provider, and each provider is another app registration and secret to rotate |
 | BFF-13 | Account deletion scope | **Decided 2026-12-23 (owner):** the last step before the first store submission. In-app deletion plus a web deletion link; deletes Atlas data, sessions and the Entra user (Graph, isolated credential), planned in BE-9.1x | Delete only Atlas data and leave the Entra user: no Graph permission, but the email stays at the provider and signing in again creates an empty account |
 
+### 4a. Findings (BE-9.00, 2026-12-24)
+
+The owner started implementation on 2026-12-24 after finishing the Entra test-tenant setup (runbook §2.1 and §2.2,
+browser check passed). This approves BFF-1…BFF-10 as recommended above.
+
+- **JSON round trip through `jsonb`: works, with two allow-list additions.** `SecurityJacksonModules` round-trips
+  `SecurityContextImpl` with an `OAuth2AuthenticationToken`/`DefaultOidcUser` and an `OAuth2AuthorizationRequest`.
+  Spring Security's type allow-list rejects two value types that real ID tokens carry: the `iss` claim is a
+  `java.net.URL` (`OidcIdTokenDecoderFactory` converts it), and claims built with `List.of`/`Map.of` are
+  `java.util.ImmutableCollections$…`. `JsonSessionAttributes` adds exactly these two; everything else outside the
+  allow-list still reads as absent (`JsonSessionAttributesTest`).
+- **Spring Session JDBC on Flyway tables: works.** V120 creates lowercase tables with the PLAN-DATABASE names and
+  `attribute_bytes jsonb`. The insert and update queries wrap the parameter in `convert_from(?, 'UTF8')::jsonb`; reads
+  need no change. Boot's own customizer resets the queries when it sets the table name, so ours runs last
+  (`@Order(LOWEST_PRECEDENCE)`).
+- **Expiry uses the system clock.** `JdbcIndexedSessionRepository` checks expiry and cleans up with `Instant.now()`,
+  not a `Clock` bean. Idle-timeout tests therefore age rows in the database; only the absolute timeout (our own filter)
+  uses the `Clock` bean.
+- **Client registration built in code.** Boot maps `spring.security.oauth2.client.*` but cannot express the callback
+  path, scopes and name attribute without defaults in `application.yaml`. A `ClientRegistrationRepository` bean (same
+  condition as Boot's) takes Boot's mapped registration and fixes `redirect_uri`, `openid profile` and the subject
+  claim, so the environment supplies only the client ID, secret and issuer. The user-info call is switched off: the
+  ID token carries every claim Atlas needs.
+- **Corrupted row and stored tokens:** the HTTP-level checks (`401` for an unreadable row, no access or refresh token
+  in the row) need the session chain and the sign-in flow, so they run in BE-9.04 (`BffLoginIT`); BE-9.02 covers the
+  repository level (`SessionStoreIT`).
+- **Sign-in (BE-9.04).** Spring Security applies PKCE by itself only to public clients, so the authorization request
+  resolver adds it (S256) for our confidential client and adds `prompt=create` for sign-up. With
+  `forward-headers-strategy: native`, Tomcat trusts `X-Forwarded-Proto` only from internal addresses (Traefik), and
+  `{baseUrl}` becomes `https://<host>` without a port. Logs use the SLF4J key-value API; ECS output nests the keys
+  (`event.action`, `atlas.owner_id`, `atlas.auth_error`, `error.code`, `atlas.provider_error`). The provider's error
+  description is never logged, only an `AADSTS…` code found in it. The guard refuses `prod` without the client, so the
+  infra `prod` overlay must set the client values (INF-9.x) before this backend version reaches `prod`.
+- **Sign-out (BE-9.06).** Spring Security's `OidcClientInitiatedLogoutSuccessHandler` builds the URL from the
+  discovered `end_session_endpoint` with `id_token_hint` and `post_logout_redirect_uri`, but without `client_id`, so
+  `SignOutHandlers` appends it. Spring Session expires the `__Host-` cookie with its configured attributes when the
+  session is invalidated; Spring Security's `CsrfLogoutHandler` drops the old `XSRF-TOKEN`, and the response sets a
+  new one.
+- **Lifetime (BE-9.07).** `SessionLifetimeFilter` runs in the browser chain before the security context is loaded
+  and compares the session's creation time plus `atlas.security.session.absolute-timeout` with the `Clock` bean; an
+  expired session is invalidated, so the request continues anonymous (`401`) and Spring Session deletes the row and
+  expires the cookie. Because the creation time is stored, `SessionLifetimeIT` ages the row (as for the idle timeout)
+  rather than moving a fixed `Clock`. A started sign-in whose pre-login session has expired ends with
+  `authError=sign_in_failed` (the authorization request is gone). A capture of the whole log over sign-up, sign-out
+  and a failed token request shows no ID token, code, access or refresh token, client secret, display name or
+  provider error description.
+- **Still open for BE-9.08 (test tenant):** `prompt=create` opens the sign-up form, and a new account's ID token
+  carries `name` and `oid`; Entra's `end_session_endpoint` with `id_token_hint` and `post_logout_redirect_uri`.
+
 ## 5. Items
 
 One PR (`feat/phase-9-bff-session`), one commit per item, as in Phases 6 and 7. Every commit passes `./mvnw verify`.
@@ -349,7 +400,7 @@ One PR (`feat/phase-9-bff-session`), one commit per item, as in Phases 6 and 7. 
 | BE-9.04 | Sign-in and sign-up (§2.3, §2.9, §3.1): `GET /api/auth/login` and `GET /api/auth/signup` (`prompt=create`), `returnTo` validation, PKCE S256, callback, ID rotation, `authError` redirects, no-op authorized-client repository, `BffGuard`, `server.forward-headers-strategy: native` | `BffLoginIT` against the stub provider: full flow for both entry points (the stub records `prompt=create` only for sign-up), PKCE and `nonce` checked by the stub, open-redirect cases, failure codes, `https` `redirect_uri` behind `X-Forwarded-Proto`; `BffGuardTest` |
 | BE-9.05 | `GET /api/v1/me` (§3.2) in `profile` | `MeIT` (session, bearer, development identity, `401`, just-in-time owner); snapshot updated (additive); `SecurityIT` covers it through the snapshot |
 | BE-9.06 | Logout (§2.6, §3.3): JSON success handler built on Spring's OIDC client-initiated logout URL builder | `LogoutIT`: row deleted, cookies expired, `logoutUrl` with `id_token_hint` and `post_logout_redirect_uri`, `null` without an IdP session, `403` without the header, idempotent |
-| BE-9.07 | Lifetime and limits (§2.7): idle and absolute timeouts, pre-login 10 min, security event logs | `SessionLifetimeIT` with a fixed `Clock`; a log assertion that no token or code is logged |
+| BE-9.07 | Lifetime and limits (§2.7): idle and absolute timeouts, pre-login 10 min, security event logs | `SessionLifetimeIT` (stored session aged in the database); a log assertion that no token or code is logged |
 | BE-9.08 | Configuration and rollout: README "Configuration" and "Sign-in (BFF)"; infra hand-off values (§7); the owner verifies on test after the infra overlay change | On `test.myatlas.dev`: a new account signs up from `/sign-in` (email code, password, display name) and lands in onboarding; sign out, then sign in again with the same account and get the same data; password reset works; `/me` shows the display name; a write succeeds with XSRF; logout ends the Entra session; `npm run e2e:test-stage` (bearer) still green; app-only `oid` equals `sub`, or the e2e owner is recreated (§2.2) |
 | BE-9.09 | Exit: docs and gate | ADR-0005 amendment (BFF-1…BFF-13); API-CONTRACT §1, §4 (`CSRF_REJECTED`), new §9.0 "Session and identity", §12–§13; PLAN-BACKEND §4.5, §10 (replicas now share sessions) and B-8; PLAN-DATABASE (V120, framework tables); DOMAIN-MODULES (`/me` in `profile`); roadmap |
 

@@ -18,7 +18,8 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * Authenticates requests without an {@code Authorization} header as the local identity. A request may name another
+ * Authenticates requests without an {@code Authorization} header as the local identity, whose subject is written to
+ * {@code sub} and the configured subject claim. A request may name another
  * local subject in {@value #USER_HEADER}, so automated tests (the frontend's Playwright suite) get one fresh owner,
  * with its own demo data, per test. The header is read only while the local identity is enabled, which is never on a
  * deployed stage ({@link DevIdentityGuard}).
@@ -31,10 +32,13 @@ class DevIdentityFilter extends OncePerRequestFilter {
 
 	private final DevIdentityProperties properties;
 
+	private final String subjectClaim;
+
 	private final Clock clock;
 
-	DevIdentityFilter(DevIdentityProperties properties, Clock clock) {
+	DevIdentityFilter(DevIdentityProperties properties, String subjectClaim, Clock clock) {
 		this.properties = properties;
+		this.subjectClaim = subjectClaim;
 		this.clock = clock;
 	}
 
@@ -55,6 +59,7 @@ class DevIdentityFilter extends OncePerRequestFilter {
 				.header("alg", "none")
 				.issuer(properties.issuer())
 				.subject(subject)
+				.claim(subjectClaim, subject)
 				.issuedAt(now)
 				.expiresAt(now.plusSeconds(3600))
 				.build();
