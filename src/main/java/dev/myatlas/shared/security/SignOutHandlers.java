@@ -1,6 +1,8 @@
 package dev.myatlas.shared.security;
 
 import java.io.IOException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -14,6 +16,7 @@ import org.springframework.security.oauth2.client.authentication.OAuth2Authentic
 import org.springframework.security.oauth2.client.oidc.web.logout.OidcClientInitiatedLogoutSuccessHandler;
 import org.springframework.security.oauth2.client.registration.ClientRegistration;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
+import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.security.web.authentication.logout.LogoutHandler;
 import org.springframework.security.web.authentication.logout.LogoutSuccessHandler;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
@@ -27,11 +30,14 @@ import dev.myatlas.shared.CurrentOwner;
  * expires the session cookie, and this answers {@code 200 {"logoutUrl": …}} with a fresh {@code XSRF-TOKEN}. The URL
  * is the provider's {@code end_session_endpoint} with {@code id_token_hint}, {@code client_id} and
  * {@code post_logout_redirect_uri={baseUrl}/}; it is {@code null} without a provider session, so a repeated or
- * unauthenticated sign-out succeeds as well.
+ * unauthenticated sign-out succeeds as well. When the ID token carries Entra's optional {@code login_hint} claim, the
+ * URL also carries it as {@code logout_hint}; without it Entra asks the user which account to sign out.
  */
 final class SignOutHandlers implements LogoutHandler, LogoutSuccessHandler {
 
 	static final String LOGOUT_PATH = "/api/auth/logout";
+
+	static final String LOGIN_HINT_CLAIM = "login_hint";
 
 	private static final AuthenticationTrustResolver TRUST = new AuthenticationTrustResolverImpl();
 
@@ -85,10 +91,19 @@ final class SignOutHandlers implements LogoutHandler, LogoutSuccessHandler {
 		if (registration == null || url.startsWith("/")) {
 			return null;
 		}
-		return UriComponentsBuilder.fromUriString(url)
-			.queryParam("client_id", registration.getClientId())
-			.build(true)
-			.toUriString();
+		UriComponentsBuilder logoutUrl = UriComponentsBuilder.fromUriString(url)
+			.queryParam("client_id", encode(registration.getClientId()));
+		if (token.getPrincipal() instanceof OidcUser user) {
+			String loginHint = user.getIdToken().getClaimAsString(LOGIN_HINT_CLAIM);
+			if (loginHint != null && !loginHint.isBlank()) {
+				logoutUrl.queryParam("logout_hint", encode(loginHint));
+			}
+		}
+		return logoutUrl.build(true).toUriString();
+	}
+
+	private static String encode(String value) {
+		return URLEncoder.encode(value, StandardCharsets.UTF_8);
 	}
 
 	/**
