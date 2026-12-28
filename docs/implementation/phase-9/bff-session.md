@@ -1,6 +1,7 @@
 # Phase 9, part 1 — public accounts and web sign-in through the backend (BFF) (BE-9.00…BE-9.09)
 
-- Status: **In progress since 2026-12-24** (BE-9.00…BE-9.07 on `feat/phase-9-bff-session`; findings in §4a).
+- Status: **BE-9.00…BE-9.07 merged 2026-12-25 (PR #46) and running on test since 2026-12-27**; BE-9.08 README and
+  external checks on test done, the owner's checks on test still open (§4a). Gate 9.1 is not met until they pass.
   Planned 2026-12-23. Revised the same day for public sign-up (§2.9). The owner decided
   BFF-11…BFF-13 on 2026-12-23 and asked to keep the first working version simple:
   - Entra's hosted pages;
@@ -384,8 +385,52 @@ browser check passed). This approves BFF-1…BFF-10 as recommended above.
   `authError=sign_in_failed` (the authorization request is gone). A capture of the whole log over sign-up, sign-out
   and a failed token request shows no ID token, code, access or refresh token, client secret, display name or
   provider error description.
-- **Still open for BE-9.08 (test tenant):** `prompt=create` opens the sign-up form, and a new account's ID token
-  carries `name` and `oid`; Entra's `end_session_endpoint` with `id_token_hint` and `post_logout_redirect_uri`.
+- **Test tenant (BE-9.08, 2026-12-28).** Test runs backend `main-afd1656fc689` with the client configured
+  (`atlas-infra` #75, #76) and frontend `main-683d7b29ba3f` with `auth: true` (`atlas` #55, `atlas-infra` #77).
+  Checked from outside without an account (curl and a headless browser):
+  - `prompt=create` is honoured: "Create account" on `/sign-in` opens Entra's branded "Create account" form (email
+    first), so the fallback in §2.9 is not needed. "Sign in" opens the sign-in form without `prompt`, with "No
+    account? Create one".
+  - The authorization request carries `scope=openid profile`, `code_challenge_method=S256`, `nonce` and
+    `redirect_uri=https://test.myatlas.dev/api/auth/login/oauth2/code/oidc` (`https` behind Traefik).
+  - A visitor without a session who opens `/destinations` lands on `/sign-in?returnTo=%2Fdestinations`. Both
+    buttons carry the `returnTo`, and `authError=access_denied|sign_in_failed` shows its message. The browser then
+    holds only `XSRF-TOKEN` (`Secure`, `SameSite=Lax`, readable by JavaScript), and local and session storage are
+    empty. Starting a sign-in adds `__Host-atlas-session` (`HttpOnly; Secure; SameSite=Lax; Path=/`).
+  - `GET /api/v1/me` without a session gives `401 UNAUTHENTICATED`. `POST /api/auth/logout` without the header
+    gives `403 CSRF_REJECTED`, and with the header but no session it gives `200 {"logoutUrl":null}`. A write
+    without a session gives `401` whether or not the header is sent, because the missing session is the problem
+    (`ProblemResponses`). With a bearer token the browser chain is not involved.
+  - Entra's discovery document advertises `end_session_endpoint`
+    (`…/oauth2/v2.0/logout`), which `logoutUrl` uses.
+  - Both `ATLAS_SECURITY_SUBJECT_CLAIM` (as infra sets it) and the canonical `ATLAS_SECURITY_SUBJECTCLAIM` bind to
+    `atlas.security.subject-claim` in Boot 4.2.
+
+  `oid` and `name` in a new account's ID token cannot be seen from outside. A successful sign-up shows both: the
+  callback refuses an ID token without `oid` (`authError=sign_in_failed`), and `/me` returns `name`.
+- **Still open for BE-9.08: the owner's checks on test.** Each needs an account, a mailbox or a secret:
+  1. **Sign-up:** in a private window, open `https://test.myatlas.dev/` → `/sign-in` → "Create account". Enter the
+     email, the one-time code, a password and a display name. You land in onboarding (`/welcome`).
+  2. **`/me`:** `https://test.myatlas.dev/api/v1/me` shows the display name.
+  3. **Write with XSRF:** finish onboarding or create a destination. In DevTools, the `POST`/`PUT` carries
+     `X-XSRF-TOKEN` and succeeds. The browser holds only `__Host-atlas-session` and `XSRF-TOKEN`.
+  4. **Logout ends the Entra session:** sign out from the profile menu. The browser visits
+     `…ciamlogin.com/…/oauth2/v2.0/logout` and comes back to `/`, which shows `/sign-in`. "Sign in" then asks for
+     the email again instead of signing in silently.
+  5. **Same data:** sign in again with the same account. You skip onboarding and see the destination from step 3.
+  6. **Password reset:** "Sign in" → email → "Forgot password?" → code → new password → signed in, same data.
+  7. **Bearer path:** since `atlas` #55, `npm run e2e:test-stage` signs in as the e2e user, so the bearer check is
+     now a script call:
+     `ATLAS_TOKEN="$(../atlas-infra/scripts/test-token.sh)"`, then
+     `curl -s -H "Authorization: Bearer $ATLAS_TOKEN" https://test.myatlas.dev/api/v1/me` gives `200`, and
+     `ATLAS_BASE_URL=https://test.myatlas.dev ATLAS_TOKEN=$ATLAS_TOKEN scripts/perf-check.sh` stays green.
+  8. **Owner ID:** `../atlas-infra/scripts/test-token.sh | cut -d. -f2 | tr '_-' '/+' | base64 -d 2>/dev/null |
+     grep -oE '"(oid|sub)":"[^"]*"'` shows equal values. If they differ, the token now maps to a new, empty owner
+     (§2.2). The scripts create their own data, so nothing needs to be moved; the old owner's rows stay unused.
+  9. **Test-stage e2e in CI:** create the e2e user (`atlas-infra` runbook §2.1 step 5). Add the `atlas`
+     environment `test` with `ATLAS_E2E_EMAIL` and `ATLAS_E2E_PASSWORD` (it does not exist yet, so
+     `e2e-test-stage` has never run). Then run `gh workflow run e2e-test-stage.yml --repo hsnrzv/atlas` and expect
+     green.
 
 ## 5. Items
 
