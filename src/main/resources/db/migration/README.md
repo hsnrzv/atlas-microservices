@@ -122,3 +122,9 @@ Merged after relationship took V100–V101, so the migrations moved into the nex
 | `V111__tradinglearning_create_journal_entry.sql` | `trading_journal_entry`: dated study/reflection/rule-change entries with optional study minutes and an owner-checked topic FK (`SET NULL` on topic deletion). |
 | `V112__tradinglearning_create_paper_trade.sql` | `trading_paper_trade`: paper or real trades as entered (prices, quantity, stop, fees, currency, setup, rationale, lessons); results are derived, never stored. |
 | `V113__tradinglearning_create_risk_review.sql` | `trading_risk_review`: periodic reviews (period, rules followed, max risk per trade percent). |
+
+## Phase 9
+
+| Migration | Content |
+|---|---|
+| `V120__session_create_spring_session.sql` | `spring_session` and `spring_session_attributes`: browser sessions of the web sign-in (Spring Session JDBC 4.2.0 schema, names per PLAN-DATABASE §4, `attribute_bytes JSONB`; framework tables without owner FK; PLAN-DATABASE §6.3h). |

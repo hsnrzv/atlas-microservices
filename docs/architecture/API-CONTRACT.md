@@ -4,7 +4,7 @@
   committed OpenAPI snapshot [`docs/api/openapi.json`](../api/openapi.json) ([§11](#11-openapi-generation-implemented-phase-3)).
   Where the implementation differs from this draft, [§11.1](#111-published-snapshot-phase-3) lists it. §9.7b–§9.9
   carry their own status; §9.10 (Career) is implemented in Phase 8; §9.11–§9.16 (extensions 2–7) are implemented
-  (2026-12-23); §9.17 is still planned.
+  (2026-12-23); §9.0 (session and identity) is implemented in Phase 9 part 1 (2026-12-25); §9.17 is still planned.
 - Decision record: [ADR-0006](../adr/0006-rest-api-openapi-problem-details.md) (REST + OpenAPI + Problem
   Details). Authentication: [ADR-0005](../adr/0005-authentication-provider-neutral-oidc.md).
 - Source: `project-instruction.md` §3, §5, §7, §11.5–§11.6, §12.4, §13.4.
@@ -29,7 +29,7 @@
 | Instants | ISO 8601 UTC with `Z`, e.g. `"2026-11-12T09:30:00Z"` (`Instant`), for created/updated/completed timestamps and audit data. |
 | Money | `{ "amount": "1000.00", "currency": "EUR" }` with `amount` as a **decimal string**; see [§5](#5-money-dates-and-units). |
 | Timezone | The owner's IANA timezone (`Europe/Berlin`) is a profile preference. Date-only values are never shifted by timezone. "Today" is computed in the owner's timezone. |
-| Authentication | From Phase 3: required for every `/api/**` request (BFF session cookie + CSRF header for web, `Authorization: Bearer` for native). `401` unauthenticated, `403` authenticated but missing scope. |
+| Authentication | Required for every `/api/v1/**` request: the web sends the BFF session cookie `__Host-atlas-session` plus `X-XSRF-TOKEN` on writes (Phase 9, §9.0); scripts and native send `Authorization: Bearer`. `401` unauthenticated, `403` authenticated but missing scope or CSRF token rejected. Sign-in and sign-out live under `/api/auth/**` (§9.0). |
 | Ownership | Every resource belongs to the authenticated owner. A resource of another owner returns `404` (no existence leak). |
 
 ## 2. UI vocabulary mapping
@@ -105,6 +105,7 @@ verified by `AtlasApplicationIT`). Phase 3 adds one global `@RestControllerAdvic
   | `VALIDATION_FAILED` | `400` | Field violations in `errors[]` |
   | `UNAUTHENTICATED` | `401` | No or invalid credentials (Phase 3, BE-3.03) |
   | `FORBIDDEN` | `403` | Authenticated but missing scope |
+  | `CSRF_REJECTED` | `403` | Session request (web) that changes state without a valid `X-XSRF-TOKEN` header (Phase 9, §9.0). Without a signed-in user the answer is `401 UNAUTHENTICATED` instead |
   | `RESOURCE_NOT_FOUND` | `404` | Also for other owners' data |
   | `NODE_LOCKED` | `409` | Completing a locked node without override |
   | `NODE_HAS_CHILDREN` | `409` | Deleting a node with children without `cascade=true` |
@@ -264,6 +265,42 @@ Server behaviour:
 
 Phase = implementation phase from `project-instruction.md` §18. Sketches show the main fields only; the
 OpenAPI document is authoritative once generated.
+
+### 9.0 Session and identity (Phase 9 part 1, implemented BE-9.03…BE-9.07)
+
+The web signs in through the backend (BFF; ADR-0005 §3 and its amendment of 2026-12-28,
+[phase-9/bff-session.md](../implementation/phase-9/bff-session.md)). The `/api/auth/**` endpoints are browser
+navigation targets, not API calls, so they are **not** in the OpenAPI document (BFF-8); `GET /api/v1/me` is.
+
+| Method | Path | Answer |
+|---|---|---|
+| `GET` | `/api/auth/login[?returnTo=/path]` | `302` to Entra's sign-in page (through `/api/auth/oauth2/authorization/oidc`), or `302 <returnTo>` when already signed in. `404 RESOURCE_NOT_FOUND` when the stage has no web client and no development identity |
+| `GET` | `/api/auth/signup[?returnTo=/path]` | The same with `prompt=create`, so Entra opens the sign-up form |
+| `GET` | `/api/auth/login/oauth2/code/oidc` | Callback, called by Entra: `302 <returnTo>` (default `/`), or `302 /sign-in?authError=<code>`; never `401` (BFF-7) |
+| `POST` | `/api/auth/logout` | Needs `X-XSRF-TOKEN`. Ends the session (idempotent) and answers `200 {"logoutUrl": "<Entra end-session URL>" \| null}`; the SPA navigates to `logoutUrl`, which returns to `/`. `null` without an Entra session (BFF-6) |
+| `GET` | `/api/v1/me` | `200 {"displayName": "…" \| null}`: the provider's `name` claim (at most 200 characters). The first call of a new account creates its owner |
+
+Rules:
+
+- `returnTo` must be a relative SPA path: one leading `/`, not `//`, not `/api` or `/api/…`, no backslash,
+  whitespace or control character, at most 512 characters. Anything else becomes `/`.
+- `authError` codes: `access_denied` (the user cancelled at the provider) and `sign_in_failed` (anything else:
+  `state` mismatch, failed token exchange, missing subject claim). The SPA shows a message on `/sign-in`.
+- Cookies:
+
+  | Cookie | Attributes | Life |
+  |---|---|---|
+  | `__Host-atlas-session` | `HttpOnly; Secure; SameSite=Lax; Path=/`, no `Max-Age` | Set when sign-in starts, rotated on success, removed at logout; ends after 30 minutes idle or 12 hours in total (a started sign-in after 10 minutes idle) |
+  | `XSRF-TOKEN` | readable by JavaScript; `Secure` on deployed stages; `SameSite=Lax; Path=/` | Set on the first browser response, replaced after sign-in and logout |
+
+- CSRF: on the browser chain, `POST`, `PUT`, `PATCH` and `DELETE` need the header `X-XSRF-TOKEN` with the cookie's
+  value (Angular's `HttpClient` sends it). A form parameter `_csrf` is never accepted. A missing or wrong header
+  gives `403 CSRF_REJECTED`, or `401 UNAUTHENTICATED` when nobody is signed in.
+- A request to `/api/**` with an `Authorization` header is handled as bearer only: no CSRF, and a session cookie
+  is ignored. A session that ended or cannot be read answers `401`, never a redirect; the SPA navigates to
+  `/sign-in`.
+- The owner is `iss` plus the configured subject claim (`oid` on Entra), so a session and a bearer token of the
+  same person reach the same data.
 
 ### 9.1 Dashboard (Phase 3, step 7)
 
@@ -944,7 +981,7 @@ Differences from the draft in §9, decided during implementation:
 
 | Area | Implementation |
 |---|---|
-| Security | No scope check yet; the owner scope arrives with the identity provider (ADR-0005 §2, Phase 9). Every other owner's goal resource answers `404` (`SecurityIT`). |
+| Security | No scope check yet; the owner scope arrives with the identity provider (ADR-0005 §2). Every other owner's goal resource answers `404` (`SecurityIT`). Phase 9 added the web session next to the bearer token (§9.0); `/api/auth/**` is not in the snapshot, `GET /api/v1/me` is. |
 | `If-Match` | Operations where `If-Match` is optional (create-or-replace on first write) still document `412`/`428`. |
 | Onboarding | `PUT /onboarding/steps/{stepKey}` with `status: COMPLETED` and `payload: null` confirms the stored data. |
 | Ikigai | `sortOrder` is 1-based. |
@@ -992,13 +1029,15 @@ snapshot, which `OpenApiSnapshotIT` keeps equal to the served document:
 | `GET /actuator/health/readiness` | `200 {"status":"UP"}` (`503` when not ready, e.g. during shutdown) | Kubernetes readiness/startup probe |
 | `GET /actuator/info` | build info (artifact, version, name, group) | Diagnostics |
 
-All other actuator endpoints return `404`. When Spring Security is added, these four stay public.
-Everything else is authenticated.
+All other actuator endpoints return `404`. These four are public, and so are the sign-in endpoints under
+`/api/auth/**` (§9.0) and `/v3/api-docs`. Everything else is authenticated.
 
 ## 13. CORS
 
 - Web (production and the local full stack) is same-origin behind the edge proxy/ingress, so no CORS
-  configuration is needed.
+  configuration is needed. The session and `XSRF-TOKEN` cookies (§9.0) depend on it: the `__Host-` cookie has no
+  `Domain`, and `SameSite=Lax` keeps it off cross-site requests except top-level navigations such as the sign-in
+  callback.
 - The Angular dev server proxies `/api` to `http://localhost:8080`, so no CORS is needed there either.
 - Capacitor apps run in a WebView with their own origin (`capacitor://localhost` on iOS,
   `https://localhost` on Android by default; to verify for Capacitor 8). Either an explicit CORS

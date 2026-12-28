@@ -1,7 +1,9 @@
 # Phase 9, part 1 — public accounts and web sign-in through the backend (BFF) (BE-9.00…BE-9.09)
 
 - Status: **BE-9.00…BE-9.07 merged 2026-12-25 (PR #46) and running on test since 2026-12-27**; BE-9.08 README and
-  external checks on test done, the owner's checks on test still open (§4a). Gate 9.1 is not met until they pass.
+  external checks on test done, the owner's checks on test still open (§4a). BE-9.09 exit docs done 2026-12-28
+  (ADR-0005 amendment, API-CONTRACT §9.0, PLAN-BACKEND, PLAN-DATABASE §6.3h, DOMAIN-MODULES). Gate 9.1 is not met
+  until the owner's checks pass.
   Planned 2026-12-23. Revised the same day for public sign-up (§2.9). The owner decided
   BFF-11…BFF-13 on 2026-12-23 and asked to keep the first working version simple:
   - Entra's hosted pages;

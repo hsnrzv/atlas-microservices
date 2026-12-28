@@ -14,7 +14,7 @@ packages). Phase numbers refer to `project-instruction.md` §18.
 | Module | Package | Owns | Main public operations | Table prefix | Phase |
 |---|---|---|---|---|---|
 | `shared` (open) | `dev.myatlas.shared` | Cross-cutting **value types and SPIs only**: `OwnerId`, `CurrentOwner`, `Money`/`CurrencyCode`, `Frequency`, `DatePrecision`/`PlannedDate`, `Clock` access, paging types, base error types, `OwnerDataEraser`/`OwnerDataExporter` SPIs | none (library) | none | 3 |
-| `profile` | `dev.myatlas.profile` | Internal user (`owner_id`) and IdP subject mapping, profile, preferences (locale, timezone, currency, units, week start, theme), optional personal context, baseline snapshots, account export/deletion orchestration | Read/update profile and preferences; resolve current owner | `profile_` | 3 |
+| `profile` | `dev.myatlas.profile` | Internal user (`owner_id`) and IdP subject mapping, profile, preferences (locale, timezone, currency, units, week start, theme), optional personal context, baseline snapshots, account export/deletion orchestration | Read/update profile and preferences; resolve current owner; `GET /api/v1/me` (the signed-in user's display name; Phase 9) | `profile_` | 3 |
 | `onboarding` | `dev.myatlas.onboarding` | Wizard step state, completion/reopen, baseline-capture workflow (delegates data to owning modules) | Read/save step, complete, reopen | `onboarding_` | 3 |
 | `ikigai` | `dev.myatlas.ikigai` | Per-owner Life Dimension (Ikigai area) settings: label, colour token, order, hidden and focus flags for the 7 canonical keys | List/update areas; set focus areas; validate area keys | `ikigai_` | 3 |
 | `goals` | `dev.myatlas.goals` | Goals, goal-node tree (MILESTONE/TASK/CHECKPOINT), statuses, progress policy and roll-up, node dependencies + unlock state + overrides, notes, rewards, goal links, goal-area assignment, change log | CRUD goals/nodes, complete/reopen, dependencies, focus tree, progress explanation, timeline read model | `goal_` | 3 |
@@ -214,7 +214,8 @@ Delivery rules:
 
 | Concern | Location | Notes |
 |---|---|---|
-| Current owner | `shared.security.CurrentOwner` (interface); implementation in `profile` | Maps OIDC `iss` + `sub` to `owner_id` (ADR-0005) |
+| Current owner | `shared.security.CurrentOwner` (interface); implementation in `profile` | Maps OIDC `iss` + the configured subject claim (`atlas.security.subject-claim`, `oid` on Entra) to `owner_id`, the same for a bearer token and a web session (ADR-0005 and its 2026-12-28 amendment) |
+| Web sign-in (BFF) | `shared.security` (security chains, OIDC client, session store, CSRF, `/api/auth/**`); no domain module | Phase 9: sessions in the framework tables `spring_session*` (PLAN-DATABASE §6.3h); `/me` stays in `profile` |
 | Account export / deletion (§12.5) | SPIs `OwnerDataExporter` / `OwnerDataEraser` in `shared`; each module implements them; `profile` orchestrates | `owner_id` FKs with `ON DELETE RESTRICT` prove that deletion was complete (ADR-0004) |
 | Error model | `shared.web` base exceptions + global `@RestControllerAdvice` | RFC 9457 Problem Details (ADR-0006) |
 | Money and dates | `shared.money`, `shared.time` | `BigDecimal` + ISO 4217; `LocalDate` + `DatePrecision`; `Instant` for events |

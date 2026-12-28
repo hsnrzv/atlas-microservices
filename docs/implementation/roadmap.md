@@ -24,8 +24,8 @@
   **Phase 9, part 1 (public accounts and web sign-in through the backend)** is in
   [phase-9/bff-session.md](phase-9/bff-session.md) (BE-9.00…BE-9.09). The owner decided BFF-11…BFF-13 on
   2026-12-23 and approved BFF-1…BFF-10 on 2026-12-24. BE-9.00…BE-9.07 were merged on 2026-12-25 (PR #46), and test
-  has run the BFF with `auth: true` since 2026-12-27. Gate 9.1 waits for the owner's
-  checks on test (BE-9.08). **Owner requirement 2026-12-23:** Atlas is a public app on the web, the App Store and Google Play.
+  has run the BFF with `auth: true` since 2026-12-27. The exit docs are done (BE-9.09, 2026-12-28); Gate 9.1 waits
+  for the owner's checks on test (BE-9.08). **Owner requirement 2026-12-23:** Atlas is a public app on the web, the App Store and Google Play.
   Anyone can sign up, then sign in and sign out, so B-8 (sign-up disabled) is revised. The first working version stays
   simple:
   - Entra's hosted pages;
@@ -301,7 +301,7 @@ with one commit per item. Flyway V120–V129 are reserved for Phase 9.
 | BE-9.06 | `POST /api/auth/logout` → `200 {logoutUrl}` (RP-initiated logout at Entra) | done 2026-12-24 |
 | BE-9.07 | Session lifetime (idle 30 min, absolute 12 h, pre-login 10 min) and security event logs | done 2026-12-24 |
 | BE-9.08 | Configuration, README, infra hand-off, and verification on the test stage | README "Configuration" and "Sign-in (BFF)" done 2026-12-28; infra hand-off done (`atlas-infra` #75, test runs the BFF since 2026-12-27); external checks on test green (`prompt=create`, PKCE, cookies, CSRF, logout; plan §4a). **Open: the owner's checks on test** (sign-up, same data, password reset, write with XSRF, Entra logout, bearer script, `oid` = `sub`, e2e user and the `atlas` CI run; plan §4a) |
-| BE-9.09 | Exit: ADR-0005 amendment, API-CONTRACT, PLAN-BACKEND, PLAN-DATABASE, DOMAIN-MODULES | planned |
+| BE-9.09 | Exit: ADR-0005 amendment, API-CONTRACT, PLAN-BACKEND, PLAN-DATABASE, DOMAIN-MODULES | done 2026-12-28 (ADR-0005 "Amendment 2026-12-28", API-CONTRACT §9.0 and `CSRF_REJECTED`, PLAN-BACKEND §4.5/§4.8/§10/B-8/R-2, PLAN-DATABASE §6.3h/§9/§11, DOMAIN-MODULES, migration README V120). Gate 9.1 waits for the BE-9.08 owner checks |
 | BE-9.10…9.19 | Account export and deletion (covers every table that exists then; deletion also ends sessions and deletes the Entra user). **Required by the App Store and Google Play**: the last step before the first store submission (owner, 2026-12-23) | to plan (needs the §4.1 Phase 7/8 decision) |
 | BE-9.20…9.29 | Migrate-only mode for the PreSync Job and the two database roles (B-7, infra ADR-0008) | to plan |
 | BE-9.30…9.39 | Tracing and metrics export | to plan |
