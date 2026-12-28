@@ -277,7 +277,7 @@ navigation targets, not API calls, so they are **not** in the OpenAPI document (
 | `GET` | `/api/auth/login[?returnTo=/path]` | `302` to Entra's sign-in page (through `/api/auth/oauth2/authorization/oidc`), or `302 <returnTo>` when already signed in. `404 RESOURCE_NOT_FOUND` when the stage has no web client and no development identity |
 | `GET` | `/api/auth/signup[?returnTo=/path]` | The same with `prompt=create`, so Entra opens the sign-up form |
 | `GET` | `/api/auth/login/oauth2/code/oidc` | Callback, called by Entra: `302 <returnTo>` (default `/`), or `302 /sign-in?authError=<code>`; never `401` (BFF-7) |
-| `POST` | `/api/auth/logout` | Needs `X-XSRF-TOKEN`. Ends the session (idempotent) and answers `200 {"logoutUrl": "<Entra end-session URL>" \| null}`; the SPA navigates to `logoutUrl`, which returns to `/`. `null` without an Entra session (BFF-6) |
+| `POST` | `/api/auth/logout` | Needs `X-XSRF-TOKEN`. Ends the session (idempotent) and answers `200 {"logoutUrl": "<Entra end-session URL>" \| null}`; the SPA navigates to `logoutUrl`, which returns to `/`. The URL carries `logout_hint` when the ID token has Entra's optional `login_hint` claim, so Entra signs out without asking which account. `null` without an Entra session (BFF-6) |
 | `GET` | `/api/v1/me` | `200 {"displayName": "…" \| null}`: the provider's `name` claim (at most 200 characters). The first call of a new account creates its owner |
 
 Rules:

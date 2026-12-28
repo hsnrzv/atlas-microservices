@@ -1,9 +1,10 @@
 # Phase 9, part 1 — public accounts and web sign-in through the backend (BFF) (BE-9.00…BE-9.09)
 
 - Status: **BE-9.00…BE-9.07 merged 2026-12-25 (PR #46) and running on test since 2026-12-27**; BE-9.08 README and
-  external checks on test done, the owner's checks on test still open (§4a). BE-9.09 exit docs done 2026-12-28
-  (ADR-0005 amendment, API-CONTRACT §9.0, PLAN-BACKEND, PLAN-DATABASE §6.3h, DOMAIN-MODULES). Gate 9.1 is not met
-  until the owner's checks pass.
+  external checks on test done; the owner's checks on test passed 2026-12-28 except the CI e2e run, whose sign-out
+  hit Entra's account picker (fixed with `logout_hint`, §4a). BE-9.09 exit docs done 2026-12-28 (ADR-0005
+  amendment, API-CONTRACT §9.0, PLAN-BACKEND, PLAN-DATABASE §6.3h, DOMAIN-MODULES). Gate 9.1 is met once
+  `e2e-test-stage.yml` runs green.
   Planned 2026-12-23. Revised the same day for public sign-up (§2.9). The owner decided
   BFF-11…BFF-13 on 2026-12-23 and asked to keep the first working version simple:
   - Entra's hosted pages;
@@ -170,7 +171,9 @@ because the backend calls no API on the user's behalf.
 - answers `200 {"logoutUrl": …}` (§3.3).
 
 The SPA then navigates to `logoutUrl`, which is Entra's `end_session_endpoint` from discovery, with `id_token_hint`,
-`client_id` and `post_logout_redirect_uri={baseUrl}/`. A `302` would not work: the SPA calls logout with `fetch`,
+`client_id` and `post_logout_redirect_uri={baseUrl}/`. When the ID token carries Entra's optional `login_hint` claim,
+the URL also carries it as `logout_hint`; without it Entra asks "Pick an account" before it signs out (found on test,
+2026-12-28, §4a). A `302` would not work: the SPA calls logout with `fetch`,
 and `connect-src 'self'` blocks following a redirect to `ciamlogin.com` (BFF-6). Without an IdP session (development
 identity, or no session), `logoutUrl` is `null`. Logout is idempotent.
 
@@ -314,7 +317,8 @@ owner just in time. It works on both chains and sets the `XSRF-TOKEN` cookie on 
 ### 3.3 `POST /api/auth/logout`
 
 Needs the `X-XSRF-TOKEN` header. Answers `200 {"logoutUrl": "https://<tenant>.ciamlogin.com/<tenant>/oauth2/v2.0/logout?id_token_hint=…&client_id=…&post_logout_redirect_uri=https%3A%2F%2Fmyatlas.dev%2F"}`,
-or `{"logoutUrl": null}`. Without the header, or with a wrong one, it answers `403 CSRF_REJECTED`.
+or `{"logoutUrl": null}`. The URL ends with `&logout_hint=…` when the ID token has a `login_hint` claim. Without the
+header, or with a wrong one, it answers `403 CSRF_REJECTED`.
 
 ### 3.4 Cookies
 
@@ -376,7 +380,8 @@ browser check passed). This approves BFF-1…BFF-10 as recommended above.
   infra `prod` overlay must set the client values (INF-9.x) before this backend version reaches `prod`.
 - **Sign-out (BE-9.06).** Spring Security's `OidcClientInitiatedLogoutSuccessHandler` builds the URL from the
   discovered `end_session_endpoint` with `id_token_hint` and `post_logout_redirect_uri`, but without `client_id`, so
-  `SignOutHandlers` appends it. Spring Session expires the `__Host-` cookie with its configured attributes when the
+  `SignOutHandlers` appends it, and `logout_hint` from the ID token's `login_hint` claim when present (added
+  2026-12-28 after the account picker on test; `LogoutIT`). Spring Session expires the `__Host-` cookie with its configured attributes when the
   session is invalidated; Spring Security's `CsrfLogoutHandler` drops the old `XSRF-TOKEN`, and the response sets a
   new one.
 - **Lifetime (BE-9.07).** `SessionLifetimeFilter` runs in the browser chain before the security context is loaded
@@ -410,29 +415,38 @@ browser check passed). This approves BFF-1…BFF-10 as recommended above.
 
   `oid` and `name` in a new account's ID token cannot be seen from outside. A successful sign-up shows both: the
   callback refuses an ID token without `oid` (`authError=sign_in_failed`), and `/me` returns `name`.
-- **Still open for BE-9.08: the owner's checks on test.** Each needs an account, a mailbox or a secret:
-  1. **Sign-up:** in a private window, open `https://test.myatlas.dev/` → `/sign-in` → "Create account". Enter the
-     email, the one-time code, a password and a display name. You land in onboarding (`/welcome`).
-  2. **`/me`:** `https://test.myatlas.dev/api/v1/me` shows the display name.
-  3. **Write with XSRF:** finish onboarding or create a destination. In DevTools, the `POST`/`PUT` carries
-     `X-XSRF-TOKEN` and succeeds. The browser holds only `__Host-atlas-session` and `XSRF-TOKEN`.
-  4. **Logout ends the Entra session:** sign out from the profile menu. The browser visits
-     `…ciamlogin.com/…/oauth2/v2.0/logout` and comes back to `/`, which shows `/sign-in`. "Sign in" then asks for
-     the email again instead of signing in silently.
-  5. **Same data:** sign in again with the same account. You skip onboarding and see the destination from step 3.
-  6. **Password reset:** "Sign in" → email → "Forgot password?" → code → new password → signed in, same data.
-  7. **Bearer path:** since `atlas` #55, `npm run e2e:test-stage` signs in as the e2e user, so the bearer check is
-     now a script call:
-     `ATLAS_TOKEN="$(../atlas-infra/scripts/test-token.sh)"`, then
-     `curl -s -H "Authorization: Bearer $ATLAS_TOKEN" https://test.myatlas.dev/api/v1/me` gives `200`, and
-     `ATLAS_BASE_URL=https://test.myatlas.dev ATLAS_TOKEN=$ATLAS_TOKEN scripts/perf-check.sh` stays green.
-  8. **Owner ID:** `../atlas-infra/scripts/test-token.sh | cut -d. -f2 | tr '_-' '/+' | base64 -d 2>/dev/null |
-     grep -oE '"(oid|sub)":"[^"]*"'` shows equal values. If they differ, the token now maps to a new, empty owner
-     (§2.2). The scripts create their own data, so nothing needs to be moved; the old owner's rows stay unused.
-  9. **Test-stage e2e in CI:** create the e2e user (`atlas-infra` runbook §2.1 step 5). Add the `atlas`
-     environment `test` with `ATLAS_E2E_EMAIL` and `ATLAS_E2E_PASSWORD` (it does not exist yet, so
-     `e2e-test-stage` has never run). Then run `gh workflow run e2e-test-stage.yml --repo hsnrzv/atlas` and expect
-     green.
+- **The owner's checks on test (2026-12-28).** Done with a new account and the e2e user:
+  1. **Sign-up:** "Create account" on `/sign-in` → email, one-time code, password, display name → onboarding
+     (`/welcome`). Passed.
+  2. **`/me`:** `https://test.myatlas.dev/api/v1/me` shows the display name. Passed.
+  3. **CSRF:** the browser holds only `__Host-atlas-session` and `XSRF-TOKEN`, and requests send `X-XSRF-TOKEN`
+     and succeed. Writes succeed, as finishing onboarding and step 5 show. Passed.
+  4. **Logout ends the Entra session:** after signing out, "Sign in" asks for the email again. Passed.
+  5. **Same data:** signed in again, same data. Passed.
+  6. **Password reset:** "Forgot password?" → code → new password → signed in, same data. Passed.
+  7. **Bearer path:** with a token from `atlas-infra/scripts/test-token.sh`, `/api/v1/me` gives `200` and
+     `scripts/perf-check.sh` stays green. Passed.
+  8. **Owner ID:** the app-only token of `atlas-e2e-test` has `oid` = `sub`
+     (`5ae888f9-3e6c-4efe-b83f-fbe4a6aa168a`), so its owner is unchanged and nothing has to be recreated (§2.2).
+     Passed.
+  9. **Test-stage e2e in CI:** the owner created the e2e user `e2e@myatlas.dev` and the `atlas` environment `test`
+     with `ATLAS_E2E_EMAIL` and `ATLAS_E2E_PASSWORD`. The first run of `e2e-test-stage.yml` (run 52304362472)
+     passed 11 of 12 tests: sign-in, `/sign-in`, the session API, XSRF rejection and the data specs. The sign-out
+     teardown failed. After "Sign out", Entra showed "Pick an account — Which account do you want to sign out of?"
+     and waited for a click. The test never returned to `/sign-in`, and real users see the same picker on every
+     sign-out.
+
+     Entra skips the picker only when the logout request carries `logout_hint` set to the ID token's optional
+     `login_hint` claim. `id_token_hint` alone is not enough. The fix has three parts:
+     - this backend appends `logout_hint` when the claim is present (`SignOutHandlers`, `LogoutIT`);
+     - `atlas-infra` #79 documents enabling the optional ID-token claim `login_hint` on `atlas-web-test`
+       (runbook §2.1, §2.3 step 8; an owner step in the Entra admin center);
+     - `atlas` #58 makes the teardown pick the e2e user if the picker appears anyway, and records an
+       `entra-account-picker` annotation, so CI does not depend on the claim.
+
+     **Open:** merge `atlas` #58, then re-run `gh workflow run e2e-test-stage.yml --repo hsnrzv/atlas` and expect
+     green. After this backend version is on test and the claim is on, sign-out goes straight back to `/sign-in`,
+     and the run has no `entra-account-picker` annotation.
 
 ## 5. Items
 

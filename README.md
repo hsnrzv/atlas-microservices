@@ -215,7 +215,8 @@ the `__Host-` cookie; none is set up.
 Vault secret `atlas-web-client-secret`),
 `ATLAS_SECURITY_SUBJECT_CLAIM=oid`, the Entra user flow with sign-up enabled and the display name collected,
 Atlas branding, the redirect URI `https://<host>/api/auth/login/oauth2/code/oidc`, the post-logout URI
-`https://<host>/`, and an Ingress rate limit on `/api/auth/**` (Traefik, 20 requests per minute per client
+`https://<host>/`, the optional ID-token claim `login_hint` (sent back as `logout_hint`, so Entra signs out without
+asking "Pick an account"), and an Ingress rate limit on `/api/auth/**` (Traefik, 20 requests per minute per client
 address). Traefik ends TLS, and
 `server.forward-headers-strategy: native` turns its `X-Forwarded-Proto` into an `https` redirect URI. Prod repeats
 this in its own tenant before the first prod release.
