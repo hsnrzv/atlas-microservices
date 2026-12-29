@@ -1,10 +1,10 @@
 # Phase 9, part 1 — public accounts and web sign-in through the backend (BFF) (BE-9.00…BE-9.09)
 
 - Status: **BE-9.00…BE-9.07 merged 2026-12-25 (PR #46) and running on test since 2026-12-27**; BE-9.08 README and
-  external checks on test done; the owner's checks on test passed 2026-12-28 except the CI e2e run, whose sign-out
-  hit Entra's account picker (fixed with `logout_hint`, §4a). BE-9.09 exit docs done 2026-12-28 (ADR-0005
-  amendment, API-CONTRACT §9.0, PLAN-BACKEND, PLAN-DATABASE §6.3h, DOMAIN-MODULES). Gate 9.1 is met once
-  `e2e-test-stage.yml` runs green.
+  external checks on test done; the owner's checks on test passed 2026-12-28, and the CI e2e run is green since
+  2026-12-29 after the `logout_hint` fix (§4a). BE-9.09 exit docs done 2026-12-28 (ADR-0005 amendment,
+  API-CONTRACT §9.0, PLAN-BACKEND, PLAN-DATABASE §6.3h, DOMAIN-MODULES). Gate 9.1 is met except the restart check
+  (§9).
   Planned 2026-12-23. Revised the same day for public sign-up (§2.9). The owner decided
   BFF-11…BFF-13 on 2026-12-23 and asked to keep the first working version simple:
   - Entra's hosted pages;
@@ -444,9 +444,11 @@ browser check passed). This approves BFF-1…BFF-10 as recommended above.
      - `atlas` #58 makes the teardown pick the e2e user if the picker appears anyway, and records an
        `entra-account-picker` annotation, so CI does not depend on the claim.
 
-     **Open:** merge `atlas` #58, then re-run `gh workflow run e2e-test-stage.yml --repo hsnrzv/atlas` and expect
-     green. After this backend version is on test and the claim is on, sign-out goes straight back to `/sign-in`,
-     and the run has no `entra-account-picker` annotation.
+     **Done 2026-12-29:** with `atlas` #58 merged, `e2e-test-stage.yml` is green. The owner turned on the
+     `login_hint` claim, and test runs this backend (PR #47). Sign-out now goes straight back to `/sign-in`.
+  10. **"Stay signed in?"** (found 2026-12-29): after the password, Entra asks "Stay signed in?" before it returns
+      to Atlas. It is a tenant setting, not a backend one. `atlas-infra` #82 turns it off (runbook §2.1 step 6):
+      the backend session decides how long a user stays signed in (BFF-3). The e2e sign-in passes either way.
 
 ## 5. Items
 
@@ -526,6 +528,9 @@ lands in onboarding, signs out, and signs in again to the same data. The browser
 display name. Writes without the CSRF header get `403`. Logout ends both the backend session and the Entra session.
 The bearer path still works. Sessions survive a backend restart. `atlas` runs with `auth: true` against test, and its test-stage e2e suite runs in GitHub Actions as the e2e user, including the `/sign-in` page and sign-out (§6).
 Every item in §5 is done with green CI. ADR-0005 and API-CONTRACT describe the delivered behaviour.
+
+**Status 2026-12-29: met, except that a session survives a backend restart.** Sessions are rows in PostgreSQL
+(Spring Session JDBC), so a restart should keep them, but nobody has checked this on test yet. Check: `kubectl -n atlas-test rollout restart deployment atlas-backend` while signed in, then reload: still signed in.
 
 ## 10. Rest of Phase 9 (planned when started)
 
