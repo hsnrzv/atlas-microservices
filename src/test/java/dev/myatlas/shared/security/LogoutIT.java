@@ -2,6 +2,7 @@ package dev.myatlas.shared.security;
 
 import java.net.URI;
 import java.net.http.HttpResponse;
+import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
@@ -49,6 +50,19 @@ class LogoutIT extends BffIntegrationTest {
 		assertThat(browser.cookie(TestSessions.COOKIE)).isNull();
 		assertThat(browser.cookie("XSRF-TOKEN")).isNotBlank().isNotEqualTo(csrf);
 		assertThat(browser.get("/api/v1/me").statusCode()).isEqualTo(401);
+	}
+
+	@Test
+	void theLoginHintClaimBecomesTheLogoutHint() {
+		String loginHint = "O.aHR0cHM6Ly9sb2dpbi+/hint==";
+		provider.signInAs(Map.of("oid", subject, "name", DISPLAY_NAME, SignOutHandlers.LOGIN_HINT_CLAIM, loginHint));
+		signIn();
+
+		HttpResponse<String> logout = browser.post("/api/auth/logout", "X-XSRF-TOKEN", browser.cookie("XSRF-TOKEN"));
+
+		String logoutUrl = JsonPath.read(logout.body(), "$.logoutUrl");
+		assertThat(StubOidcProvider.query(URI.create(logoutUrl))).containsEntry("logout_hint", loginHint)
+			.containsEntry("client_id", StubOidcProvider.CLIENT_ID);
 	}
 
 	@Test

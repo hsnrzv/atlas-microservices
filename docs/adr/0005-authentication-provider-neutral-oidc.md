@@ -1,6 +1,8 @@
 # ADR-0005: Authentication: provider-neutral OIDC, BFF session for web, PKCE system browser for Capacitor
 
-- Status: Accepted (2026-11-27, owner review BE-2.2; provider Microsoft Entra External ID accepted 2026-11-12)
+- Status: Accepted (2026-11-27, owner review BE-2.2; provider Microsoft Entra External ID accepted 2026-11-12).
+  Amended 2026-12-01 (stages), 2026-12-23 (public sign-up) and 2026-12-28 (web sign-in as built in Phase 9,
+  BFF-1…BFF-13; see [Amendment 2026-12-28](#amendment-2026-12-28-web-sign-in-as-built-phase-9-part-1))
 - Date: 2026-11-12
 - Deciders: @hsnrzv (owner); proposed by the backend planning agent
 
@@ -49,11 +51,13 @@ Proposed default:
      access-denied handler return Problem Details (`UNAUTHENTICATED`, `FORBIDDEN`) instead.
 3. **Web uses a BFF session.** The backend acts as a confidential OAuth2 client
    (`spring-boot-starter-security-oauth2-client`, Authorization Code + PKCE):
-   - Tokens stay on the server.
+   - Tokens stay on the server. (Amended 2026-12-28: the server keeps only the ID token, for logout; no access or
+     refresh token, BFF-2.)
    - The browser receives only a `__Host-` prefixed `Secure; HttpOnly; SameSite=Lax` session cookie.
    - Sessions are stored in PostgreSQL via Spring Session JDBC, so they survive restarts and rolling
      updates.
-   - CSRF protection is on: cookie-to-header token for the Angular `HttpClient` XSRF support.
+   - CSRF protection is on: cookie-to-header token for the Angular `HttpClient` XSRF support. (Amended
+     2026-12-28: the token is accepted only from the header, never from a form parameter, BFF-5.)
    - Login/callback/logout endpoints are mapped under `/api/auth/**` so the existing edge routing works
      unchanged.
 4. **Native (Capacitor) uses Authorization Code + PKCE in the system browser** (RFC 8252) as a public
@@ -62,7 +66,8 @@ Proposed default:
      `Authorization: Bearer` to the resource server.
    - The `atlas` repository owns the plugin choice (to verify for Capacitor 8 compatibility).
 5. **One owner model for both channels.** The authenticated principal (`iss`, `sub`) is mapped to an
-   internal `owner_id` UUID (`profile_app_user`, created on first login). Application services take the
+   internal `owner_id` UUID (`profile_app_user`, created on first login). (Amended 2026-12-28: `iss` plus a
+   configurable subject claim, `oid` on Entra, because Entra's `sub` differs per application, BFF-1.) Application services take the
    owner from a `CurrentOwner` abstraction in `shared`, never from request bodies or paths. Every
    repository query is owner-scoped. Cross-owner access returns `404` (no existence leak).
 6. **Tests and local development.**
@@ -115,7 +120,51 @@ configuration. No Microsoft SDK is added to the backend.
 - Same-origin hosting (edge routes `/api/` and `/` on one host) is required for the cookie model. This
   matches the local edge and the planned Kubernetes ingress.
 - Changing the identity provider later is a configuration change plus a subject-mapping migration
-  (`profile_app_user` keeps `issuer` + `subject`).
+  (`profile_app_user` keeps `issuer` + `subject`; `subject` holds the configured subject claim since Phase 9).
+
+## Amendment 2026-12-28: web sign-in as built (Phase 9, part 1)
+
+The owner decided BFF-11…BFF-13 on 2026-12-23 and approved BFF-1…BFF-10 with the recommended defaults on
+2026-12-24 ([phase-9/bff-session.md](../implementation/phase-9/bff-session.md) §4). The code was merged on 2026-12-25
+(PR #46) and runs on the test stage since 2026-12-27. Decisions 3 and 5 above now read as follows; the rest is
+unchanged.
+
+| ID | Decision as built |
+|---|---|
+| BFF-1 | **Owner key:** `iss` plus the claim named by `atlas.security.subject-claim` (default `sub`, `oid` on test and prod). Entra issues a pairwise `sub` per application, so web (ID token of the web client) and native (access token for the API) would otherwise map to two owners; `oid` is the same in every application of the tenant. A token or ID token without the claim gets `401`, or `authError=sign_in_failed` at the callback. `profile_app_user.subject` keeps its column. The client's issuer must equal the resource server's issuer (start-up guard), so both channels produce the same `iss` |
+| BFF-2 | **Tokens kept:** only the ID token in the session, for logout. Scopes `openid profile`; no `offline_access`, no API scope; authorized clients go to a no-op repository, because the backend calls no API on the user's behalf |
+| BFF-3 | **Session lifetime:** idle 30 minutes (`spring.session.timeout`), absolute 12 hours (`atlas.security.session.absolute-timeout`; OWASP ASVS L2) |
+| BFF-4 | **Session format:** Spring Session JDBC on Flyway migration V120 (`spring_session`, `spring_session_attributes`); attributes as `jsonb` through Spring Security's Jackson modules with an allow-list of types. A row that cannot be read means "signed out" (`401`), never `500` |
+| BFF-5 | **CSRF:** cookie `XSRF-TOKEN` (readable by JavaScript, `SameSite=Lax`), token only from the `X-XSRF-TOKEN` header, never from a `_csrf` parameter, which closes cookie tossing from a sibling subdomain. A rejected token gives `403 CSRF_REJECTED` (`401` when nobody is signed in). Exempt: the bearer chain, and the local `X-Atlas-Dev-User` header while the development identity is on |
+| BFF-6 | **Logout:** `POST /api/auth/logout` ends the session and answers `200 {"logoutUrl": …}`; the SPA navigates to Entra's `end_session_endpoint` (with `id_token_hint`, `client_id`, `post_logout_redirect_uri`, and `logout_hint` from the optional `login_hint` claim so Entra skips its account picker). A `302` would fail under `fetch` and the CSP `connect-src 'self'` |
+| BFF-7 | **Sign-in failure:** `302 /sign-in?authError=access_denied\|sign_in_failed`, never `401`, so the SPA cannot loop |
+| BFF-8 | **OpenAPI:** `/api/auth/**` is excluded (navigation endpoints), documented in API-CONTRACT §9.0; `GET /api/v1/me` is included |
+| BFF-9 | **Pre-login sessions:** a started sign-in lives in a session with a 10-minute idle timeout |
+| BFF-10 | **Required client:** `prod` refuses to start without the web client; `test` starts without it, with web sign-in off |
+| BFF-11 | **Public sign-up:** enabled in the Entra user flow, on Microsoft-hosted, Atlas-branded pages; `GET /api/auth/signup` adds `prompt=create` (confirmed on the test tenant 2026-12-28) |
+| BFF-12 | **Sign-in methods at launch:** email with password, with self-service password reset; no social login |
+| BFF-13 | **Account deletion:** in the app and through a web link, deleting Atlas data, sessions and the Entra user; the last step before the first store submission (Phase 9, BE-9.1x) |
+
+How the two entry points are separated: a request to `/api/**` (except `/api/auth/**`) with an `Authorization`
+header goes to a stateless bearer chain without CSRF, which ignores a session cookie. Every other request goes to
+the browser chain (session cookie `__Host-atlas-session`, `HttpOnly; Secure; SameSite=Lax; Path=/`, or the
+development identity in `local`). Sign-in starts at `GET /api/auth/login` or `/api/auth/signup`, uses Authorization
+Code with PKCE (S256, added explicitly because Spring Security applies PKCE by itself only to public clients) and
+returns through `/api/auth/login/oauth2/code/oidc`. `GET /api/v1/me` returns the display name from the session or
+token. Further start-up guards: only the registration `oidc`; the development identity and a client never together;
+the `__Host-` cookie must be `Secure`, `Path=/` and without a domain. Sign-in, failure, sign-out and expiry are
+logged as security events without tokens, codes or personal data.
+
+Consequences of the amendment:
+
+- Web and native sign-ins of one person share one owner, as long as both use the same tenant and the subject claim
+  stays `oid`. Changing the claim later is a subject-mapping migration.
+- For app-only tokens (the test client `atlas-e2e-test`) `oid` is the service principal's object ID; if it differed
+  from the old `sub`, the e2e owner on test is created again (test data only).
+- The backend now holds a client secret (180 days, Key Vault, rotated by `atlas-infra`). An expired secret shows up
+  as `auth.sign-in.failed` with `AADSTS7000222`.
+- Local development keeps the development identity; no local IdP is set up. A local IdP would need HTTPS for the
+  `__Host-` cookie.
 
 ## Alternatives considered
 
@@ -137,6 +186,7 @@ configuration. No Microsoft SDK is added to the backend.
 - RFC 9700, Best Current Practice for OAuth 2.0 Security: <https://datatracker.ietf.org/doc/html/rfc9700>
 - IETF draft, OAuth 2.0 for Browser-Based Applications:
   <https://datatracker.ietf.org/doc/draft-ietf-oauth-browser-based-apps/> (accessed 2026-11-12)
+- Phase 9 part 1 plan and findings: [phase-9/bff-session.md](../implementation/phase-9/bff-session.md)
 - ADR-0004 (owner FK), ADR-0006 (error format); see `atlas-infra` PLAN-INFRASTRUCTURE-CICD (secrets,
   ingress), `atlas-infra` ADR-0009 (Azure services) and the `atlas` PLAN-FRONTEND (Capacitor auth plugin)
 - Microsoft Entra External ID overview:

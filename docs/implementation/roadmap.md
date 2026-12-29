@@ -21,9 +21,12 @@
   owner decided to skip the `atlas` side of Phases 7 and 8 (export screens and extension screens): these features
   are personal, and it is still open whether they stay or the app stays generic so that users define their own
   extensions (§4.1). The endpoints stay in the API, but no screen uses them yet.
-  **Phase 9, part 1 (public accounts and web sign-in through the backend) is planned (2026-12-23)** in
-  [phase-9/bff-session.md](phase-9/bff-session.md) (BE-9.00…BE-9.09). The owner decided BFF-11…BFF-13 on 2026-12-23; BFF-1…BFF-10 are
-  open, and no code exists yet. **Owner requirement 2026-12-23:** Atlas is a public app on the web, the App Store and Google Play.
+  **Phase 9, part 1 (public accounts and web sign-in through the backend)** is in
+  [phase-9/bff-session.md](phase-9/bff-session.md) (BE-9.00…BE-9.09). The owner decided BFF-11…BFF-13 on
+  2026-12-23 and approved BFF-1…BFF-10 on 2026-12-24. BE-9.00…BE-9.07 were merged on 2026-12-25 (PR #46), and test
+  has run the BFF with `auth: true` since 2026-12-27. The exit docs are done (BE-9.09, 2026-12-28). The owner's checks on test
+  passed on 2026-12-28 except the CI e2e run, whose sign-out hit Entra's account picker; Gate 9.1 waits for that run
+  to be green (BE-9.08). **Owner requirement 2026-12-23:** Atlas is a public app on the web, the App Store and Google Play.
   Anyone can sign up, then sign in and sign out, so B-8 (sign-up disabled) is revised. The first working version stays
   simple:
   - Entra's hosted pages;
@@ -298,8 +301,8 @@ with one commit per item. Flyway V120–V129 are reserved for Phase 9.
 | BE-9.05 | `GET /api/v1/me` → `{displayName}` (in `profile`; snapshot, additive) | done 2026-12-24 |
 | BE-9.06 | `POST /api/auth/logout` → `200 {logoutUrl}` (RP-initiated logout at Entra) | done 2026-12-24 |
 | BE-9.07 | Session lifetime (idle 30 min, absolute 12 h, pre-login 10 min) and security event logs | done 2026-12-24 |
-| BE-9.08 | Configuration, README, infra hand-off, and verification on the test stage | planned |
-| BE-9.09 | Exit: ADR-0005 amendment, API-CONTRACT, PLAN-BACKEND, PLAN-DATABASE, DOMAIN-MODULES | planned |
+| BE-9.08 | Configuration, README, infra hand-off, and verification on the test stage | README "Configuration" and "Sign-in (BFF)" done 2026-12-28; infra hand-off done (`atlas-infra` #75, test runs the BFF since 2026-12-27); external checks on test green (`prompt=create`, PKCE, cookies, CSRF, logout; plan §4a). owner's checks on test passed 2026-12-28 (sign-up, `/me`, CSRF, Entra logout, same data, password reset, bearer script, `oid` = `sub`; plan §4a). The first `atlas` CI e2e run failed only at sign-out, on Entra's "Pick an account": the backend now sends `logout_hint` (`login_hint` claim, `atlas-infra` #79) and the teardown handles the picker (`atlas` #58). **Open: a green `e2e-test-stage.yml` run** |
+| BE-9.09 | Exit: ADR-0005 amendment, API-CONTRACT, PLAN-BACKEND, PLAN-DATABASE, DOMAIN-MODULES | done 2026-12-28 (ADR-0005 "Amendment 2026-12-28", API-CONTRACT §9.0 and `CSRF_REJECTED`, PLAN-BACKEND §4.5/§4.8/§10/B-8/R-2, PLAN-DATABASE §6.3h/§9/§11, DOMAIN-MODULES, migration README V120). Gate 9.1 waits for a green CI e2e run (BE-9.08) |
 | BE-9.10…9.19 | Account export and deletion (covers every table that exists then; deletion also ends sessions and deletes the Entra user). **Required by the App Store and Google Play**: the last step before the first store submission (owner, 2026-12-23) | to plan (needs the §4.1 Phase 7/8 decision) |
 | BE-9.20…9.29 | Migrate-only mode for the PreSync Job and the two database roles (B-7, infra ADR-0008) | to plan |
 | BE-9.30…9.39 | Tracing and metrics export | to plan |
@@ -322,7 +325,7 @@ IDs are assigned when a phase is planned in detail (one PR per item, as above).
 | 6 | Done 2026-12-23 (BE-6.00…BE-6.30 above, PR #29; Gate 6 met): `finance` (baseline, impacts, realise, scenarios, projection, snapshots) and `capacity`; onboarding financial step (B-10); dashboard tiles; `POSSIBLE_IMPACT` entries in `GET /connections` (FQ-15) | Gate 4; PLAN-DATABASE §6.3 |
 | 7 | Closed 2026-12-23 (BE-7.00…BE-7.10 above, PR #33; Gate 7 backend met; `atlas` export screens skipped by the owner): `export` module, `GET /exports/roadmap` and `GET /exports/calendar` | Phases 5–6 |
 | 8 | Closed 2026-12-23 (Gates 8.1…8.7 met; `atlas` extension screens skipped by the owner): `career` (BE-8.00…BE-8.09, PR #34); hobbies, fitness, freelance, property, relationship and trading learning planned together and built in parallel (BE-8.10…BE-8.69, PRs #36–#41, [phase-8](phase-8/README.md)) | Phase 6 |
-| 9 | Part 1 planned 2026-12-23 (BE-9.00…BE-9.09 above, [phase-9/bff-session.md](phase-9/bff-session.md)): public self-service sign-up (B-8 revised), BFF login and sign-up under `/api/auth/**`, `GET /api/v1/me`, logout and CSRF cookie (answers FQ-22), Spring Session JDBC tables. Still to plan: production Entra External ID; account export/deletion; migrate-only mode for the PreSync Job (infra ADR-0008); tracing/metrics export; threat model | Gate 4; infra Phase 9 (INF-9.1) |
+| 9 | Part 1 (BE-9.00…BE-9.09 above, [phase-9/bff-session.md](phase-9/bff-session.md); code merged 2026-12-25, PR #46; on test since 2026-12-27; owner's checks passed 2026-12-28; Gate 9.1 waits for a green CI e2e run): public self-service sign-up (B-8 revised), BFF login and sign-up under `/api/auth/**`, `GET /api/v1/me`, logout and CSRF cookie (answers FQ-22), Spring Session JDBC tables. Still to plan: production Entra External ID; account export/deletion; migrate-only mode for the PreSync Job (infra ADR-0008); tracing/metrics export; threat model | Gate 4; infra Phase 9 (INF-9.1) | self-service sign-up (B-8 revised), BFF login and sign-up under `/api/auth/**`, `GET /api/v1/me`, logout and CSRF cookie (answers FQ-22), Spring Session JDBC tables. Still to plan: production Entra External ID; account export/deletion; migrate-only mode for the PreSync Job (infra ADR-0008); tracing/metrics export; threat model | Gate 4; infra Phase 9 (INF-9.1) |
 | 10 | Native auth support (CORS/bearer) for Capacitor builds | Phase 9 |
 | 11 | `ai` module (dry-run suggestions, audit, apply through use cases) | Phase 9 |
 
@@ -344,7 +347,7 @@ IDs are assigned when a phase is planned in detail (one PR per item, as above).
 | Phase 8 `career` endpoints (API-CONTRACT §9.10) | `atlas` professional-development screens (profile, skills with levels, learning items) from generated types; skipped by the owner 2026-12-23 (§4.1) |
 | Phase 8 extensions 2–7 (API-CONTRACT §9.11–§9.16), each on its own merge | `atlas` screens per extension from generated types; skipped by the owner 2026-12-23 (§4.1) |
 | Phase 9 BFF (FQ-22, BE-9.04…BE-9.06) | `atlas` sets `auth: true` (the F4-5 client is ready and off by default). It adds a public `/sign-in` page ("Create account", "Sign in", privacy and terms links) and a sign-out button. It signs out through `logoutUrl`, handles `?authError=` and `403 CSRF_REJECTED`, and does not sign in again automatically after sign-out ([bff-session §7](phase-9/bff-session.md#7-cross-repository-hand-offs)) |
-| Phase 9 BFF configuration (BE-9.08) | infra INF-9.1: user flow with sign-up enabled (display name collected) and Atlas branding; e2e user (owner); test NSG open to the Internet (INF-9.11); Ingress rate limits on `/api/auth/**`; test overlay: web client ID, client issuer, `ATLAS_SECURITY_SUBJECT_CLAIM=oid`, ExternalSecret `atlas-web-client-secret`. Prod repeats this in its own tenant |
+| Phase 9 BFF configuration (BE-9.08) | infra INF-9.1: user flow with sign-up enabled (display name collected) and Atlas branding; e2e user (owner); test NSG open to the Internet (INF-9.11); Ingress rate limits on `/api/auth/**`; test overlay: web client ID, client issuer, `ATLAS_SECURITY_SUBJECT_CLAIM=oid`, ExternalSecret `atlas-backend-oidc` (Key Vault `atlas-web-client-secret`). Done for test 2026-12-27 (`atlas-infra` #75); optional ID-token claim `login_hint` for sign-out without the account picker (`atlas-infra` #79, owner step); prod repeats this in its own tenant |
 
 **Critical path:** BE-2.2 / BE-2.1 → BE-3.0x → BE-3.3x → BE-3.82 → `atlas` F4-1 → F4-6 → staging e2e
 (BE-4.5 with infra Phase 4).
@@ -363,7 +366,7 @@ Boot 4.x, Maven Wrapper); identity provider Microsoft Entra External ID (B-1, 20
 | Test access before Phase 9 (R-2) | **Decided 2026-12-03:** test allow-listed (NSG) plus the test-only confidential client `atlas-e2e-test` (client credentials; `atlas-infra/scripts/test-token.sh`) | done |
 | Breaking-change check tool (BE-4.1) | **Decided 2026-11-30:** oasdiff (Apache-2.0, OpenAPI 3.1), release binary pinned by SHA-256 | done |
 | Migration execution (B-7, infra ADR-0008) | Start-up Flyway until Phase 9, then PreSync Job | Phase 9 |
-| Web sign-in design BFF-1…BFF-13 (owner key `oid`, no tokens kept, session lifetime, `jsonb` session format, header-only CSRF, logout JSON, failure redirect, OpenAPI scope, pre-login sessions, start-up guards, hosted sign-up pages, email with password at launch, account deletion including the Entra user) | Defaults in [phase-9/bff-session.md §4](phase-9/bff-session.md#4-decisions-for-the-owner-recommended-defaults) | BE-9.01 |
+| Web sign-in design BFF-1…BFF-13 (owner key `oid`, no tokens kept, session lifetime, `jsonb` session format, header-only CSRF, logout JSON, failure redirect, OpenAPI scope, pre-login sessions, start-up guards, hosted sign-up pages, email with password at launch, account deletion including the Entra user) | **Decided** (BFF-11…13 on 2026-12-23, BFF-1…10 on 2026-12-24) as in [phase-9/bff-session.md §4](phase-9/bff-session.md#4-decisions-for-the-owner-recommended-defaults); recorded in the ADR-0005 amendment | done |
 | Phase 7/8 personal features (2026-12-23): keep the `export` module and the seven extension modules, or replace the extensions with generic user-defined extensions | Open (owner). Until then the modules stay and are covered like any other module; the frontend skips them | Phase 9 account export and deletion, which must cover every table that exists then |
 
 ## 5. Risks

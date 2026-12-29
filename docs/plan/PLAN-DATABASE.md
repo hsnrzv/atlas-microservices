@@ -96,7 +96,7 @@ FKs except `owner_id` → `profile_app_user`.**
 | `relationship` (planned) | `relationship_` | `relationship_living_plan`, `relationship_plan_requirement` | 8 |
 | `tradinglearning` | `trading_` | `trading_topic`, `trading_journal_entry`, `trading_paper_trade`, `trading_risk_review` | 8 |
 | `dashboard` | `dashboard_` | none (computed per request, PLAN-BACKEND B-13) | — |
-| framework | — | `flyway_schema_history` (Phase 1); `spring_session*` (Phase 9 BFF) and the Spring Modulith event publication table (PLAN-BACKEND B-5), both created by Flyway migrations, not by framework auto-initialisers | 1 / later |
+| framework | — | `flyway_schema_history` (Phase 1); `spring_session`, `spring_session_attributes` (Phase 9 BFF, V120, §6.3h); later the Spring Modulith event publication table (PLAN-BACKEND B-5). All created by Flyway migrations, not by framework auto-initialisers | 1 / 9 / later |
 
 Mapping from §12.2 conceptual names: `app_user` → `profile_app_user`; `user_profile` +
 `user_preferences` → `profile_app_user.display_name` + `profile_preferences`;
@@ -279,6 +279,22 @@ named constraints are in the plan files (§2 there); every table has `owner_id`,
 `ON DELETE SET NULL (topic_id)`; trade checks for the closed pair, close after open, positive prices and the stop
 side), `trading_risk_review` (period and 0–100 percentage checks). Owner FKs are `RESTRICT`; every constraint has a
 negative test in `TradingLearningConstraintsIT` — [plan](../implementation/phase-8/trading-learning.md) §2.
+
+### 6.3h Phase 9 framework tables: browser sessions (V120, implemented 2026-12-25)
+
+Spring Session JDBC stores the web's sessions (ADR-0005 §3 and its 2026-12-28 amendment,
+[phase-9/bff-session.md](../implementation/phase-9/bff-session.md) §2.4). V120 is Spring Session 4.2.0's
+`schema-postgresql.sql` with two changes: constraint and index names follow §4, and `attribute_bytes` is `JSONB`
+instead of `BYTEA` (BFF-4). The tables keep Spring Session's names and have no prefix and no owner FK.
+
+| Table | Key columns and rules |
+|---|---|
+| `spring_session` | `primary_id CHAR(36)` (`pk_spring_session`), `session_id CHAR(36)` (`ux_spring_session_session_id`), `creation_time`, `last_access_time`, `expiry_time` (epoch milliseconds, `BIGINT`; `ix_spring_session_expiry_time` for the clean-up), `max_inactive_interval` (seconds), `principal_name VARCHAR(100)` (the owner's subject claim, a logical reference to `profile_app_user.subject`; `NULL` before sign-in; `ix_spring_session_principal_name`, so account deletion can end the owner's sessions) |
+| `spring_session_attributes` | PK (`session_primary_id`, `attribute_name`); `fk_spring_session_attributes_session` CASCADE; `attribute_bytes JSONB`: the security context with the ID token, and during sign-in the authorization request and return path. No access or refresh token (BFF-2) |
+
+The application writes `jsonb` through custom insert and update SQL; a value it cannot read counts as absent (the
+user is signed out). Expired rows are deleted every minute by Spring Session (DML only, so it fits the runtime role
+of D-4).
 
 ### 6.4 Validated DDL sketch (goals)
 
@@ -555,9 +571,9 @@ parallel Phase 7 PR merges first with its own migrations, this PR renumbers befo
 in parallel and each owns a range: hobbies `V23`–`V29`, fitness `V30`–`V39`, freelance `V40`–`V49`, property
 `V50`–`V59`, relationship `V60`–`V69`, trading learning `V70`–`V79`; they merge in that order, or a PR merging out of
 order renumbers into the next free range above the highest version on `main` (`V80`+), because Flyway runs without
-`outOfOrder` ([phase-8](../implementation/phase-8/README.md) §3); Phase 9 adds the Spring Session JDBC tables if the
-BFF is accepted (DDL taken from the Spring Session jar for the managed version, reviewed like any other
-migration).
+`outOfOrder` ([phase-8](../implementation/phase-8/README.md) §3); Phase 9 added `V120__session_create_spring_session.sql`
+(the next free range above V113) with the Spring Session JDBC tables (DDL taken from the Spring Session 4.2.0 jar,
+reviewed like any other migration; §6.3h).
 
 ## 10. Test approach (§17.3)
 
@@ -586,6 +602,7 @@ integration tests did not run).
 | Projection snapshots | Cache; can be deleted at any time | The latest 12 per owner and scenario (or without one); older ones are removed when a new snapshot is stored (BE-6.06) |
 | Baseline snapshots | Kept for traceability of historical forecasts (§6.1) | Lifetime of the account |
 | Export | JSON export via `OwnerDataExporter` per module (Phase 9) | — |
+| Browser sessions (`spring_session*`) | Deleted at logout, by the per-minute clean-up after 30 minutes idle (10 minutes for a started sign-in), and by the absolute-lifetime filter after 12 hours; account deletion (Phase 9, BE-9.1x) deletes the owner's sessions through `principal_name` | At most 12 hours; in backups until they expire |
 
 Soft delete (`deleted_at` columns) is **not** used (D-5); archiving is a business status, not a deletion.
 
@@ -627,6 +644,9 @@ decision. The heading is kept for stable links.
 - Sensitive values (amounts, notes, health data) never appear in logs, error messages, change-log
   details or event payloads.
 - Least privilege per D-4; no superuser for the application in any environment.
+- Session rows (§6.3h) hold the ID token (with the display name) but never an access or refresh token. Session
+  attributes are JSON with allow-listed types, so a tampered row cannot make the application create arbitrary
+  Java objects (BFF-4).
 
 ## 14. Deployment implications
 
@@ -634,7 +654,8 @@ decision. The heading is kept for stable links.
   schema `atlas` or the schema must be pre-created and owned by it.
 - Start-up runs pending migrations before the application reports ready; the readiness probe stays
   failing until Flyway has finished, so the start-up probe needs enough time for migrations.
-- Several replicas are safe: Flyway uses a database lock, and only one applies migrations.
+- Several replicas are safe: Flyway uses a database lock, and only one applies migrations. Browser sessions are
+  rows in `spring_session*`, so every replica serves every session and sessions survive restarts.
 - Rollback = deploy the previous image. This works because migrations are expand/contract; the schema is
   never rolled back.
 - Connection budget: 10 connections per replica (Hikari). Hosting tiers with low connection limits must
